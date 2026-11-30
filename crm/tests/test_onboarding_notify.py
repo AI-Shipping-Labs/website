@@ -222,8 +222,11 @@ class OnboardingFormNotifiesStaffTest(TestCase):
     ONBOARDING_AI_ENABLED='false',
     SLACK_ENABLED=True,
     SLACK_BOT_TOKEN='xoxb-fake',
+    SLACK_ENVIRONMENT='test',
+    SLACK_TEAM_REQUESTS_CHANNEL_ID='C123',
+    SLACK_TEST_TEAM_REQUESTS_CHANNEL_ID='C999INTTEST',
 )
-class OnboardingSlackChannelTest(TestCase):
+class OnboardingSlackDmTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.member = create_user_with_membership(
@@ -252,17 +255,18 @@ class OnboardingSlackChannelTest(TestCase):
             {f'question_{self.required.pk}': 'a'},
         )
 
-    def test_posts_to_slack_and_skips_email_when_enabled(self):
-        with patch(
-            'community.slack_config.get_slack_team_requests_channel_id',
-            return_value='C123',
-        ):
-            with patch('requests.post') as mock_post:
-                mock_post.return_value.json.return_value = {'ok': True}
-                self._submit()
+    @override_settings(SLACK_ONBOARDING_NOTIFY_USER_ID='U01ALEXEY99')
+    def test_posts_to_slack_dm_and_skips_email_when_enabled(self):
+        with patch('requests.post') as mock_post:
+            mock_post.return_value.json.return_value = {'ok': True}
+            self._submit()
         self.assertEqual(mock_post.call_count, 1)
         payload = mock_post.call_args.kwargs['json']
-        self.assertEqual(payload['channel'], 'C123')
+        # Must target a DM user ID (U.../W...), never a shared channel (C.../G...).
+        self.assertEqual(payload['channel'], 'U01ALEXEY99')
+        self.assertRegex(payload['channel'], r'^[UW][A-Z0-9]{2,}$')
+        self.assertNotIn(payload['channel'], {'C123', 'C999INTTEST'})
+        self.assertIn('bob@test.com', json.dumps(payload))
         self.assertIn('onboarding', json.dumps(payload).lower())
         self.assertIn('Open onboarding in CRM', json.dumps(payload))
         # Slack succeeded -> email fallback NOT used.
@@ -275,19 +279,32 @@ class OnboardingSlackChannelTest(TestCase):
             1,
         )
 
-    def test_email_fallback_when_no_channel_configured(self):
-        with patch(
-            'community.slack_config.get_slack_team_requests_channel_id',
-            return_value='',
-        ):
-            with patch('requests.post') as mock_post:
-                with self.assertLogs('crm.services.onboarding_notify', 'WARNING') as logs:
-                    self._submit()
-        # No channel -> never attempts the Slack API, and the skip is logged.
+    @override_settings(SLACK_ONBOARDING_NOTIFY_USER_ID='')
+    def test_email_fallback_when_no_dm_user_configured(self):
+        with patch('requests.post') as mock_post:
+            with self.assertLogs('crm.services.onboarding_notify', 'WARNING') as logs:
+                self._submit()
+        # No user ID -> never attempts the Slack API, and the skip is logged.
         self.assertEqual(mock_post.call_count, 0)
         self.assertTrue(any('skipped' in m for m in logs.output))
         self.assertEqual(len(mail.outbox), 1)
         self.assertTrue(mail.outbox[0].body)
+        self.assertEqual(
+            Notification.objects.filter(
+                notification_type='onboarding_submitted',
+            ).count(),
+            1,
+        )
+
+    @override_settings(SLACK_ONBOARDING_NOTIFY_USER_ID='C01SHAREDCH')
+    def test_never_posts_to_channel_id_even_if_misconfigured(self):
+        with patch('requests.post') as mock_post:
+            with self.assertLogs('crm.services.onboarding_notify', 'WARNING') as logs:
+                self._submit()
+        # Channel IDs must be rejected so member emails never land in a channel.
+        self.assertEqual(mock_post.call_count, 0)
+        self.assertTrue(any('skipped' in m for m in logs.output))
+        self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(
             Notification.objects.filter(
                 notification_type='onboarding_submitted',

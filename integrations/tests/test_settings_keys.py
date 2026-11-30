@@ -65,12 +65,36 @@ RELAY_KEY_RENAMES = {
 
 
 def _project_email_cleanup(groups):
-    """Apply the approved email-key delta to the immutable donor snapshot."""
+    """Apply the approved email-key and slack-key deltas to the immutable donor snapshot."""
     for group in groups:
         if group["name"] == "relay":
             _project_relay_group(group)
+        if group["name"] == "slack":
+            _project_slack_group(group)
         _project_email_descriptions(group)
     return groups
+
+
+def _project_slack_group(group):
+    after_team_requests = next(
+        (
+            index + 1
+            for index, key_def in enumerate(group["keys"])
+            if key_def["key"] == "SLACK_TEST_TEAM_REQUESTS_CHANNEL_ID"
+        ),
+        None,
+    )
+    if after_team_requests is not None:
+        group["keys"].insert(after_team_requests, {
+            "key": "SLACK_ONBOARDING_NOTIFY_USER_ID",
+            "is_secret": False,
+            "description": (
+                "Slack user ID (U... or W...) to receive onboarding-submitted DM notifications. "
+                "Leave blank to skip the Slack DM; staff email + in-app notifications still run."
+            ),
+            "docs_url": "_docs/integrations/slack.md#slack_onboarding_notify_user_id",
+            "optional": True,
+        })
 
 
 def _project_relay_group(group):
@@ -184,7 +208,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 178)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 179)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

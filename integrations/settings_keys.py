@@ -221,6 +221,7 @@ _KEY_ORDER = {
         "SLACK_TEAM_REQUESTS_CHANNEL_ID",
         "SLACK_DEV_TEAM_REQUESTS_CHANNEL_ID",
         "SLACK_TEST_TEAM_REQUESTS_CHANNEL_ID",
+        "SLACK_ONBOARDING_NOTIFY_USER_ID",
         "PLAN_SPRINTS_FIRST_RUN_LOOKBACK_DAYS",
         "PLAN_SPRINTS_THREAD_REFRESH_DAYS",
         "PLAN_SPRINTS_INGEST_LEASE_MINUTES",
@@ -1324,6 +1325,17 @@ SLACK_TEST_TEAM_REQUESTS_CHANNEL_ID = declare(
     secret=False,
     optional=True,
     docs_url="_docs/integrations/slack.md#slack_test_team_requests_channel_id",
+)
+SLACK_ONBOARDING_NOTIFY_USER_ID = declare(
+    key="SLACK_ONBOARDING_NOTIFY_USER_ID",
+    group="slack",
+    label="Slack Onboarding Notify User ID",
+    description="Slack user ID (U... or W...) to receive onboarding-submitted DM notifications. Leave blank to skip the Slack DM; staff email + in-app notifications still run.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/slack.md#slack_onboarding_notify_user_id",
 )
 PLAN_SPRINTS_FIRST_RUN_LOOKBACK_DAYS = declare(
     key="PLAN_SPRINTS_FIRST_RUN_LOOKBACK_DAYS",

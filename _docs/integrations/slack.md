@@ -451,13 +451,11 @@ Test vs live: This key is the test counterpart to
 ## SLACK_TEAM_REQUESTS_CHANNEL_ID
 
 Purpose: Production channel ID of the team-requests channel — where staff
-notifications land for two member-initiated flows. Read by
-`community/slack_config.py:get_slack_team_requests_channel_id` and consumed by:
-
-- the plan-request ping ("Ask the team to plan with me", issue #585) in
-  `plans/views/sprints.py`, and
-- the onboarding-submitted staff heads-up (issue #882) in
-  `crm/services/onboarding_notify.py`.
+notifications land for the plan-request ping ("Ask the team to plan with me",
+issue #585) in `plans/views/sprints.py`. (Onboarding-submitted notifications
+moved to DM via `SLACK_ONBOARDING_NOTIFY_USER_ID` so private member emails
+never post in a shared channel.) Read by
+`community/slack_config.py:get_slack_team_requests_channel_id`.
 
 Used only when `SLACK_ENVIRONMENT=production`.
 
@@ -519,6 +517,33 @@ Rotation: Same as `SLACK_TEAM_REQUESTS_CHANNEL_ID`.
 
 Test vs live: This key is the test counterpart to
 `SLACK_TEAM_REQUESTS_CHANNEL_ID`.
+
+## SLACK_ONBOARDING_NOTIFY_USER_ID
+
+Purpose: Slack user ID (`U...` or `W...`) that receives onboarding-submitted
+staff notifications as a direct message via `chat.postMessage`. Read by
+`community/slack_config.py:get_slack_onboarding_notify_user_id` and consumed by
+`crm/services/onboarding_notify.py` so member emails are sent only in a DM and
+never posted to a shared channel.
+
+Without it (blank or invalid): The Slack DM is skipped and logged as a warning,
+and staff still receive the email fallback plus in-app notifications. Channel
+IDs (`C...` / `G...`) are rejected so private member emails cannot land in a
+shared channel even if misconfigured.
+
+Where to find it: In Slack, open the target user's profile > click the three
+dots ("More") > "Copy member ID" (looks like `U01ABC234` or `W01ABC234`).
+
+Prereqs:
+- `SLACK_ENABLED` must be true and `SLACK_BOT_TOKEN` set.
+- The bot token must have the `chat:write` scope (no channel membership is
+  required for a DM).
+
+Rotation: Permanent for the user. Replace the value if a different staff member
+should receive onboarding DMs.
+
+Test vs live: Set per environment in Studio settings (or env var) so test/dev
+environments do not DM the production recipient.
 
 ## SLACK_INVITE_URL
 

@@ -4,6 +4,7 @@ from community.slack_config import (
     get_slack_announcements_channel_id,
     get_slack_community_channel_ids,
     get_slack_environment,
+    get_slack_onboarding_notify_user_id,
     get_slack_plan_sprints_channel_id,
     get_slack_plan_sprints_user_token,
     slack_api_enabled,
@@ -98,3 +99,11 @@ class SlackConfigTest(SimpleTestCase):
     @override_settings(SLACK_ENABLED=True, SLACK_BOT_TOKEN="xoxb-test")
     def test_slack_api_enabled_accepts_enabled_with_token(self):
         self.assertTrue(slack_api_enabled())
+
+    @override_settings(SLACK_ONBOARDING_NOTIFY_USER_ID=" u01alexey99 ")
+    def test_onboarding_notify_user_id_normalizes_valid_user_id(self):
+        self.assertEqual(get_slack_onboarding_notify_user_id(), "U01ALEXEY99")
+
+    @override_settings(SLACK_ONBOARDING_NOTIFY_USER_ID="C01CHANNEL")
+    def test_onboarding_notify_user_id_rejects_channel_id(self):
+        self.assertEqual(get_slack_onboarding_notify_user_id(), "")

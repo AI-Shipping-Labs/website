@@ -1,5 +1,9 @@
 """Environment-aware Slack routing helpers."""
 
+from accounts.services.slack_identity import (
+    is_valid_slack_user_id,
+    normalize_slack_user_id,
+)
 from integrations.config import get_config, is_enabled
 
 SLACK_ENV_PRODUCTION = "production"
@@ -100,6 +104,21 @@ def get_slack_plan_sprints_user_token():
     posting, history, and profile calls retain their current identity.
     """
     return str(get_config("SLACK_PLAN_SPRINTS_USER_TOKEN", "")).strip()
+
+
+def get_slack_onboarding_notify_user_id():
+    """Return the Slack user ID to DM for onboarding notifications.
+
+    Returns an empty string when unconfigured or not a valid Slack user ID
+    (``U...`` / ``W...``), so onboarding notifications never target a shared
+    channel.
+    """
+    user_id = normalize_slack_user_id(
+        get_config("SLACK_ONBOARDING_NOTIFY_USER_ID", ""),
+    )
+    if not user_id or not is_valid_slack_user_id(user_id):
+        return ""
+    return user_id
 
 
 def slack_api_enabled():

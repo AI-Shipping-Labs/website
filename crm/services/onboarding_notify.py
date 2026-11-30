@@ -4,9 +4,10 @@ Mirrors the plan-request fan-out (``plans.views.sprints``): when a member
 finishes onboarding -- via the #802 form OR the #804 AI chat -- the team
 is notified the same three ways:
 
-- Slack: best-effort Block Kit post to the team-requests channel when
-  configured. Returns ``False`` (so the caller falls back to email) on a
-  network failure, when Slack is disabled, or when no channel/token is set.
+- Slack: best-effort Block Kit DM to the configured Slack user ID
+  (``SLACK_ONBOARDING_NOTIFY_USER_ID``). Returns ``False`` (so the caller
+  falls back to email) on a network failure, when Slack is disabled, or when
+  no valid Slack user ID/token is set. Never posts to a shared channel.
 - Email fallback: ONLY when the Slack post did not happen, email every
   active staff user.
 - In-app: ALWAYS create one ``Notification`` (type ``onboarding_submitted``)
@@ -110,47 +111,16 @@ def _event_phrase(updated):
     return 'just completed onboarding'
 
 
-def _post_onboarding_to_slack(*, member, target_url, updated=False):
-    """Best-effort Block Kit post to the team-requests channel.
-
-    Returns ``True`` when posted, ``False`` (so the caller emails instead)
-    when Slack is disabled, no channel/token is configured, or the post
-    fails.
-    """
-    from community.slack_config import get_slack_team_requests_channel_id
-
-    if not is_enabled('SLACK_ENABLED'):
-        return False
-    channel_id = get_slack_team_requests_channel_id()
-    if not channel_id:
-        logger.warning(
-            'Onboarding-submitted Slack post skipped: no team-requests '
-            'channel configured for the active Slack environment; '
-            'falling back to staff email.',
-        )
-        return False
-    bot_token = get_config('SLACK_BOT_TOKEN')
-    if not bot_token:
-        logger.warning(
-            'Onboarding-submitted Slack post skipped: SLACK_BOT_TOKEN is '
-            'not configured; falling back to staff email.',
-        )
-        return False
-
-    import requests  # noqa: PLC0415 -- network dep, kept off module top.
-
+def _build_onboarding_slack_blocks(*, member, target_url, updated=False):
+    """Build Block Kit payload blocks for the onboarding DM."""
     member_name = _member_display_name(member)
     phrase = _event_phrase(updated)
-    text_fallback = f'{member_name} {phrase}'
-    blocks = [
+    return [
         {
             'type': 'section',
             'text': {
                 'type': 'mrkdwn',
-                'text': (
-                    f'<{target_url}|{member_name}> (`{member.email}`) '
-                    f'{phrase}.'
-                ),
+                'text': f'<{target_url}|{member_name}> (`{member.email}`) {phrase}.',
             },
         },
         {
@@ -158,10 +128,7 @@ def _post_onboarding_to_slack(*, member, target_url, updated=False):
             'elements': [
                 {
                     'type': 'button',
-                    'text': {
-                        'type': 'plain_text',
-                        'text': 'Open onboarding in CRM',
-                    },
+                    'text': {'type': 'plain_text', 'text': 'Open onboarding in CRM'},
                     'url': target_url,
                     'action_id': 'open_onboarding_crm',
                 },
@@ -169,14 +136,15 @@ def _post_onboarding_to_slack(*, member, target_url, updated=False):
         },
     ]
 
+
+def _send_slack_dm(*, bot_token, target_user_id, text_fallback, blocks):
+    """Post a Block Kit DM to ``target_user_id`` via Slack ``chat.postMessage``."""
+    import requests  # noqa: PLC0415 -- network dep, kept off module top.
+
     try:
         response = requests.post(
             'https://slack.com/api/chat.postMessage',
-            json={
-                'channel': channel_id,
-                'text': text_fallback,
-                'blocks': blocks,
-            },
+            json={'channel': target_user_id, 'text': text_fallback, 'blocks': blocks},
             headers={
                 'Authorization': f'Bearer {bot_token}',
                 'Content-Type': 'application/json; charset=utf-8',
@@ -185,15 +153,51 @@ def _post_onboarding_to_slack(*, member, target_url, updated=False):
         )
         data = response.json()
         if not data.get('ok'):
-            logger.warning(
-                'Onboarding-submitted Slack post failed: %s',
-                data.get('error'),
-            )
+            logger.warning('Onboarding-submitted Slack DM failed: %s', data.get('error'))
             return False
         return True
     except Exception:
-        logger.exception('Failed to post onboarding notification to Slack')
+        logger.exception('Failed to send onboarding DM to Slack')
         return False
+
+
+def _post_onboarding_to_slack(*, member, target_url, updated=False):
+    """Best-effort Block Kit DM to the configured onboarding-notify Slack user.
+
+    Returns ``True`` when posted, ``False`` (so the caller emails instead)
+    when Slack is disabled, no valid user ID/token is configured, or the DM
+    fails. Never targets a shared channel.
+    """
+    from accounts.services.slack_identity import is_valid_slack_user_id
+    from community.slack_config import get_slack_onboarding_notify_user_id
+
+    if not is_enabled('SLACK_ENABLED'):
+        return False
+    user_id = get_slack_onboarding_notify_user_id()
+    if not user_id or not is_valid_slack_user_id(user_id):
+        logger.warning(
+            'Onboarding-submitted Slack DM skipped: SLACK_ONBOARDING_NOTIFY_USER_ID '
+            'is missing or not a valid Slack user ID; falling back to staff email.',
+        )
+        return False
+    bot_token = get_config('SLACK_BOT_TOKEN')
+    if not bot_token:
+        logger.warning(
+            'Onboarding-submitted Slack DM skipped: SLACK_BOT_TOKEN is '
+            'not configured; falling back to staff email.',
+        )
+        return False
+
+    text_fallback = f'{_member_display_name(member)} {_event_phrase(updated)}'
+    blocks = _build_onboarding_slack_blocks(
+        member=member, target_url=target_url, updated=updated,
+    )
+    return _send_slack_dm(
+        bot_token=bot_token,
+        target_user_id=user_id,
+        text_fallback=text_fallback,
+        blocks=blocks,
+    )
 
 
 def _onboarding_answers(member):

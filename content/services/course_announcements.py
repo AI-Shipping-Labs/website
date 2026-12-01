@@ -249,7 +249,7 @@ def send_course_announcement_email(announcement_id):
     with transaction.atomic():
         announcement = (
             CourseAnnouncement.objects
-            .select_for_update()
+            .select_for_update(of=('self',))
             .select_related('course', 'cohort')
             .filter(pk=announcement_id)
             .first()

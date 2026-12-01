@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from community_base.mail.models import EmailDelivery
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connection
+from django.test import TestCase, tag
 from django.urls import reverse
 from django.utils import timezone
 
@@ -548,3 +549,46 @@ class CohortFourAnnouncementEmailTest(TestCase):
             f'course-announcement:{row.pk}:{user.pk}'
             for user in self.members['4']
         })
+
+
+@tag('core', 'postgresql')
+class CourseAnnouncementEmailPostgresLockTest(TestCase):
+    """PostgreSQL regression: ``cohort`` is nullable so ``FOR UPDATE`` must lock
+    only the base ``CourseAnnouncement`` table (``of=('self',)``).
+    """
+
+    def setUp(self):
+        if connection.vendor != 'postgresql':
+            self.skipTest(
+                'FOR UPDATE over a nullable outer join is a PostgreSQL-only '
+                'failure; SQLite drops the locking clause entirely'
+            )
+        self.course = Course.objects.create(
+            title='PG Lock Buildcamp', slug='pg-lock-buildcamp',
+            status='published',
+        )
+        self.cohort = _cohort(self.course, '4')
+        self.staff = User.objects.create_user(
+            email='pg-staff@test.com', password='pw', is_staff=True,
+        )
+        self.learner = User.objects.create_user(
+            email='pg-learner@test.com', password='pw',
+        )
+        Enrollment.objects.create(user=self.learner, course=self.course)
+        CohortEnrollment.objects.create(user=self.learner, cohort=self.cohort)
+
+    def test_send_course_announcement_email_locks_base_table_only_on_postgres(self):
+        row = CourseAnnouncement.objects.create(
+            course=self.course,
+            cohort=self.cohort,
+            author=self.staff,
+            title='Deployment workshop ready',
+            body='Recording is live.',
+            status=CourseAnnouncement.STATUS_PUBLISHED,
+            published_at=timezone.now(),
+        )
+        result = send_course_announcement_email(row.pk)
+        self.assertEqual(result['status'], 'queued')
+        self.assertEqual(result['sent'], 1)
+        row.refresh_from_db()
+        self.assertIsNotNone(row.email_queued_at)

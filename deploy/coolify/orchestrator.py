@@ -1,6 +1,9 @@
 """Ordered, fail-closed deployment of AISL's source Service and public web."""
 
 import base64
+import logging
+import re
+import time
 from dataclasses import dataclass
 
 from .contracts import (
@@ -21,6 +24,28 @@ from .public_readiness import public_endpoints_ready
 from .source_readiness import (
     SourceReadinessWaiter,
 )
+
+logger = logging.getLogger("deploy.coolify.orchestrator")
+
+# Retryable source rollout failures. GHCR pulls over IPv6 reset mid-download
+# a few times a week (Coolify ``failed_jobs``: ``read: connection reset by
+# peer`` from 2606:50c0:8000::154:443); the failed CoolifyTask leaves the
+# desired compose on the new image while Docker still runs the old one, so
+# the waiter sees new-image/healthy with stale boot evidence. Diagnostics
+# can also briefly 503 while backends restart. All of these mean "re-trigger
+# the deploy and keep polling", not "the release is bad". Anything else
+# (contract mismatches, concurrent edits, auth) fails immediately.
+_SOURCE_RETRYABLE_REASONS = (
+    "source-image-mismatch",
+    "source-status-not-ready",
+    "source-boot-evidence-missing",
+    "source-boot-evidence-not-current",
+    "source-boot-evidence-stale",
+    "source-diagnostics-unavailable",
+    "source-runtime-not-ready",
+    "source-runtime-not-exact",
+)
+_SOURCE_DEPLOY_MAX_ATTEMPTS = 3
 from .verification import (
     application_deployment_uuid,
     describe_web_runtime_edit,
@@ -80,9 +105,7 @@ class ReleaseDeployer:
         compose, names = pin_runtime_images(source, self.config.image)
         app = self.coolify.call("GET", self.app_path)
         validate_web_application(app, self.config.web_app_uuid)
-        app_envs = without_release_identity(
-            self.coolify.call("GET", f"{self.app_path}/envs")
-        )
+        app_envs = without_release_identity(self.coolify.call("GET", f"{self.app_path}/envs"))
         validate_web_environment(app_envs)
         self._reject_active_web_deployments()
         fingerprint = web_runtime_fingerprint(app, app_envs)
@@ -140,14 +163,46 @@ class ReleaseDeployer:
         encoded = base64.b64encode(plan.source_compose.encode()).decode()
         self.coolify.call("PATCH", self.service_path, {"docker_compose_raw": encoded})
         self._verify_source_persisted(plan)
-        cutoff_payload = self.diagnostics.call("GET", "/api/diagnostics/boot-timing")
-        cutoff = diagnostics_cutoff(cutoff_payload)
-        cutoff_value = cutoff_payload["generated_at"]
-        response = self.coolify.call(
-            "POST", f"/api/v1/deploy?uuid={self.config.service_uuid}&force=true"
-        )
-        service_request_accepted(response, self.config.service_uuid)
-        return self._wait_for_source(plan, cutoff, cutoff_value, timeout, interval)
+        cutoff, cutoff_value = self._fetch_cutoff_with_retry(interval)
+        per_attempt = timeout / _SOURCE_DEPLOY_MAX_ATTEMPTS
+        last_error = None
+        for attempt in range(1, _SOURCE_DEPLOY_MAX_ATTEMPTS + 1):
+            response = self.coolify.call("POST", f"/api/v1/deploy?uuid={self.config.service_uuid}&force=true")
+            service_request_accepted(response, self.config.service_uuid)
+            try:
+                return self._wait_for_source(plan, cutoff, cutoff_value, per_attempt, interval)
+            except ReleaseError as error:
+                last_error = error
+                if attempt >= _SOURCE_DEPLOY_MAX_ATTEMPTS or not _is_retryable_source_error(error):
+                    raise
+                logger.info(
+                    "Coolify source deploy attempt %d/%d not ready, re-triggering: %s",
+                    attempt,
+                    _SOURCE_DEPLOY_MAX_ATTEMPTS,
+                    error,
+                )
+        raise last_error
+
+    def _fetch_cutoff_with_retry(self, interval):
+        """Read the diagnostics cutoff, retrying transient 5xx/transport errors.
+
+        The public diagnostics endpoint can briefly 503 while backends
+        restart. A 4xx (bad token, wrong path) is a configuration error and
+        fails immediately.
+        """
+        last_error = None
+        for _ in range(_SOURCE_DEPLOY_MAX_ATTEMPTS):
+            try:
+                cutoff_payload = self.diagnostics.call("GET", "/api/diagnostics/boot-timing")
+            except ReleaseError as error:
+                last_error = error
+                if _is_retryable_source_error(error):
+                    time.sleep(min(interval, 30))
+                    continue
+                raise
+            cutoff = diagnostics_cutoff(cutoff_payload)
+            return cutoff, cutoff_payload["generated_at"]
+        raise last_error
 
     @staticmethod
     def _guard_source_unchanged(before, current):
@@ -215,9 +270,7 @@ class ReleaseDeployer:
         }
         self.coolify.call("PATCH", self.app_path, payload)
         self._verify_web_runtime(plan, require_image=True)
-        response = self.coolify.call(
-            "POST", f"/api/v1/deploy?uuid={self.config.web_app_uuid}&force=true"
-        )
+        response = self.coolify.call("POST", f"/api/v1/deploy?uuid={self.config.web_app_uuid}&force=true")
         deployment_uuid = application_deployment_uuid(
             response,
             self.config.web_app_uuid,
@@ -253,9 +306,7 @@ class ReleaseDeployer:
         validate_web_environment(current_envs)
         actual_fingerprint = web_runtime_fingerprint(current, current_envs)
         if actual_fingerprint != plan.web_fingerprint:
-            raise ReleaseError(
-                describe_web_runtime_edit(plan.web_fingerprint, actual_fingerprint)
-            )
+            raise ReleaseError(describe_web_runtime_edit(plan.web_fingerprint, actual_fingerprint))
 
     def _wait_for_web_deployment(self, plan, deployment_uuid, timeout, interval):
         def deployment_finished():
@@ -287,3 +338,22 @@ class ReleaseDeployer:
         service = self._verify_source_persisted(plan)
         if not service_runtime_ready(service, self.config.image, plan.runtime_names):
             raise ReleaseError("source-runtime-not-exact")
+
+
+def _is_retryable_source_error(error):
+    """Return True when a source deploy failure merits a re-triggered deploy.
+
+    Transient GHCR pull resets and brief diagnostics 503s surface as
+    verification timeouts with a retryable reason, or as direct 5xx /
+    transport client errors. Contract mismatches, concurrent edits, and 4xx
+    diagnostics failures are fail-closed and never retried.
+    """
+    message = str(error)
+    if "api-transport-error" in message or "api-invalid-json" in message:
+        return True
+    if "api-http-error" in message:
+        match = re.search(r"status=(\d{3})", message)
+        if match:
+            return match.group(1).startswith("5")
+        return True
+    return any(reason in message for reason in _SOURCE_RETRYABLE_REASONS)

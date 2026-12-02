@@ -10,6 +10,7 @@ from .contracts import (
     TAG_PATTERN,
     service_runtime_issues,
 )
+from .errors import ReleaseError
 from .verification import boot_evidence_issues, source_boot_receipt
 
 logger = logging.getLogger("deploy.coolify.orchestrator")
@@ -25,6 +26,7 @@ _REASON_BY_CONDITION = {
     "missing": "source-boot-evidence-missing",
     "not-current": "source-boot-evidence-not-current",
     "stale": "source-boot-evidence-stale",
+    "diagnostics-unavailable": "source-diagnostics-unavailable",
 }
 _SAFE_SOURCE_STATUSES = {
     "created",
@@ -60,32 +62,60 @@ class SourceReadinessWaiter:
         issues = service_runtime_issues(service, self.config.image, self.plan.runtime_names)
         diagnostics = None
         if not issues:
-            diagnostics = self.diagnostics.call("GET", "/api/diagnostics/boot-timing")
-            boot_issues = boot_evidence_issues(diagnostics, self.config.sha, self.cutoff)
-            issues += boot_issues
-            if not boot_issues:
-                self.receipt = source_boot_receipt(
-                    diagnostics, self.config.sha, self.cutoff_value
-                )
+            try:
+                diagnostics = self.diagnostics.call("GET", "/api/diagnostics/boot-timing")
+            except ReleaseError as error:
+                transient = _transient_diagnostics_issue(error)
+                if transient is None:
+                    raise
+                issues = issues + (transient,)
+                diagnostics = None
+            else:
+                boot_issues = boot_evidence_issues(diagnostics, self.config.sha, self.cutoff)
+                issues += boot_issues
+                if not boot_issues:
+                    self.receipt = source_boot_receipt(diagnostics, self.config.sha, self.cutoff_value)
         self.last_reason, self.last_state = source_readiness_summary(
             issues, service, self.plan, self.config, diagnostics, self.cutoff_value
         )
-        self.previous_state = log_source_readiness_transition(
-            self.previous_state, self.last_state
-        )
+        self.previous_state = log_source_readiness_transition(self.previous_state, self.last_state)
         return not issues
 
     def timeout_message(self):
-        return (
-            f"verification-timeout reason={self.last_reason} "
-            f"last-observed={self.last_state}"
-        )
+        return f"verification-timeout reason={self.last_reason} last-observed={self.last_state}"
+
+
+def _transient_diagnostics_issue(error):
+    """Map transient diagnostics transport failures to a retryable issue.
+
+    Coolify pulls the new GHCR image over IPv6 from GitHub, which resets
+    mid-download a few times a week (``read: connection reset by peer`` in
+    ``failed_jobs``). While the replacement containers are still the old
+    ones, the public diagnostics endpoint can also briefly 503 (Traefik has
+    no healthy backend during the restart). Both surface here as
+    ``api-http-error``/``api-transport-error``/``api-invalid-json`` from the
+    JSON client. A 5xx, a transport failure, or an undecodable body means
+    "try again", not "the release is bad": return a retryable issue so the
+    waiter keeps polling (and the orchestrator re-triggers the deploy)
+    instead of failing closed on the first probe. A 4xx (bad token, wrong
+    path) is a configuration error and is re-raised by returning None.
+    """
+    message = str(error)
+    if "api-transport-error" in message or "api-invalid-json" in message:
+        return {"condition": "diagnostics-unavailable", "detail": "transient"}
+    if "api-http-error" in message:
+        match = re.search(r"status=(\d{3})", message)
+        if match and match.group(1).startswith("5"):
+            return {
+                "condition": "diagnostics-unavailable",
+                "detail": f"status={match.group(1)}",
+            }
+        return None
+    return None
 
 
 def source_readiness_summary(issues, service, plan, config, diagnostics, cutoff):
-    observed_state = _describe_source_state(
-        service, plan.runtime_names, config.image, diagnostics, config.sha, cutoff
-    )
+    observed_state = _describe_source_state(service, plan.runtime_names, config.image, diagnostics, config.sha, cutoff)
     if not issues:
         return "source-runtime-ready", f"ready {observed_state}"
     reasons = sorted({_REASON_BY_CONDITION[issue["condition"]] for issue in issues})
@@ -146,6 +176,8 @@ def _describe_boot_state(diagnostics):
 
 def _describe_issue(issue):
     condition = issue["condition"]
+    if condition == "diagnostics-unavailable":
+        return f"diagnostics-unavailable {issue.get('detail', 'transient')}"
     role = _safe_role(issue.get("role"))
     if condition == "image-mismatch":
         observed = _safe_image(issue.get("observed"))
@@ -162,10 +194,7 @@ def _describe_boot_issue(issue, role):
     expected_tag = _safe_sha(issue.get("expected_tag"))
     cutoff = _safe_timestamp(issue.get("cutoff"))
     if condition == "missing":
-        return (
-            f"boot-evidence-missing role={role} expected_tag={expected_tag} "
-            f"cutoff={cutoff}"
-        )
+        return f"boot-evidence-missing role={role} expected_tag={expected_tag} cutoff={cutoff}"
     tag = _safe_sha(issue.get("observed_tag"))
     recorded_at = _safe_timestamp(issue.get("recorded_at"))
     observed_role = _safe_role(issue.get("observed_role"))

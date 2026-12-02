@@ -303,7 +303,7 @@ jobs:
           # SQLite-safe after the serialized-rollback content-type fix, but its
           # authoritative run is the serial Postgres postgres-verification job
           # in deploy-dev.yml — it is not meaningful under SQLite --parallel.
-          uv run python manage.py test --parallel 2 --exclude-tag=visual_regression --exclude-tag=postgres_migration --keepdb 2>&1 | tee test-output.log
+          uv run coverage run --parallel-mode --concurrency=multiprocessing manage.py test --parallel 2 --exclude-tag=visual_regression --exclude-tag=postgres_migration --keepdb 2>&1 | tee test-output.log
           status=${PIPESTATUS[0]}
           set -e
           end=$(date +%s)
@@ -316,12 +316,75 @@ jobs:
           fi
           exit "${status}"
 
+      - name: Stage coverage data
+        if: success()
+        run: |
+          mkdir -p coverage-data
+          shopt -s nullglob
+          files=(.coverage .coverage.*)
+          count=0
+          for f in "${files[@]}"; do
+            if [ -f "$f" ]; then
+              cp -v "$f" "coverage-data/$(basename "$f")"
+              count=$((count + 1))
+            fi
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "No Coverage.py data files were produced for shard ${{ matrix.shard }}"
+            exit 1
+          fi
+          ls -la coverage-data
+
+      - name: Upload coverage data
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: coverage-data
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Report total job timing
         if: always()
         run: |
           now=$(date +%s)
           echo "CI_TIMING phase=job_total shard=${{ matrix.shard }}/${{ strategy.job-total }} seconds=$((now - CI_JOB_START)) source=runner_clock_excludes_post_job_steps"
           echo "CI_TIMING phase=post_job_overhead seconds=unavailable source=github_actions_native_step_timings note=cache_save_and_action_post_steps_run_after_final_step"
+
+  coverage:
+    name: Combined coverage (fail-under 85)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
+    needs: [unit-tests]
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Download shard coverage data
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-shard-*
+          merge-multiple: true
+          path: coverage-data
+
+      - name: Combine and report coverage
+        run: |
+          ls -la coverage-data
+          uv run coverage combine coverage-data
+          uv run coverage report --fail-under=85
 
   postgres-verification:
     name: PostgreSQL 16 Verification

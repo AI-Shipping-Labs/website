@@ -2,6 +2,12 @@ name: Deploy Dev
 
 on:
   workflow_dispatch:
+    inputs:
+      force_full_tests:
+        description: "Bypass exact-tree PR CI attestation reuse and run every test shard in full"
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main]
     paths-ignore:
@@ -202,6 +208,9 @@ jobs:
     concurrency:
       group: deploy-dev-validation-${{ github.ref }}-test-${{ matrix.shard }}
       cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: read
 
     steps:
       - name: Start CI timing profile
@@ -220,27 +229,41 @@ jobs:
           echo "CI_TIMING phase=checkout seconds=$((now - CI_PHASE_START)) source=runner_clock"
           echo "CI_PHASE_START=${now}" >> "$GITHUB_ENV"
 
+      - name: Check PR CI exact-tree attestation
+        id: ci-attestation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/check_ci_tree_attestation.py \
+            --mode ci-unit-tests \
+            --force-full "${{ inputs.force_full_tests || false }}"
+
       - name: Install uv
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: astral-sh/setup-uv@v7
 
       - name: Report setup-uv timing
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: |
           now=$(date +%s)
           echo "CI_TIMING phase=setup_uv seconds=$((now - CI_PHASE_START)) source=runner_clock"
           echo "CI_PHASE_START=${now}" >> "$GITHUB_ENV"
 
       - name: Set up Python
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
       - name: Report setup-python timing
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: |
           now=$(date +%s)
           echo "CI_TIMING phase=setup_python seconds=$((now - CI_PHASE_START)) source=runner_clock"
           echo "CI_PHASE_START=${now}" >> "$GITHUB_ENV"
 
       - name: Set up Node
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -248,6 +271,7 @@ jobs:
 
       # See the install-step comment in the `checks` job for why `--locked`.
       - name: Install dependencies
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: |
           start=$(date +%s)
           uv sync --locked
@@ -255,13 +279,16 @@ jobs:
           echo "CI_TIMING phase=uv_sync seconds=$((end - start))"
 
       - name: Build Tailwind CSS
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: make css-build
 
       - name: Start test database cache restore timing
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: echo "CI_PHASE_START=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Cache test database
         id: test-db-cache
+        if: steps.ci-attestation.outputs.verified != 'true'
         # Issue #532: DJANGO_TEST_DB_NAME below moves Django's SQLite test
         # database off the default in-memory URI so --keepdb has files to
         # preserve between runs. The cache key hashes every migration file in
@@ -278,12 +305,14 @@ jobs:
           key: test-db-v2-${{ runner.os }}-py3.13-shard${{ matrix.shard }}-${{ hashFiles('**/migrations/*.py') }}
 
       - name: Report test database cache restore timing
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: |
           now=$(date +%s)
           echo "CI_TIMING phase=test_db_cache_restore seconds=$((now - CI_PHASE_START)) cache_hit=${{ steps.test-db-cache.outputs.cache-hit }}"
           echo "CI_PHASE_START=${now}" >> "$GITHUB_ENV"
 
       - name: Validate cached test database
+        if: steps.ci-attestation.outputs.verified != 'true'
         # Issue #533: a restored --keepdb SQLite file can have migrations
         # marked applied while data-migration seed rows are missing. If the
         # canonical tiers are absent, discard the stale cache so Django builds
@@ -327,6 +356,7 @@ jobs:
           echo "CI_TIMING phase=cached_test_db_validation seconds=$((end - start)) cache_hit=${{ steps.test-db-cache.outputs.cache-hit }} restored_files=${restored_files} deleted=${deleted}"
 
       - name: Run unit and integration tests
+        if: steps.ci-attestation.outputs.verified != 'true'
         # Issue #762: --parallel is back. The 'cannot pickle traceback' worker
         # crash is now fixed by website/test_runner.py::PicklableTracebackRunner
         # which installs tblib's pickling support, so workers can ship failure
@@ -362,7 +392,7 @@ jobs:
           exit "${status}"
 
       - name: Stage coverage data
-        if: success()
+        if: success() && steps.ci-attestation.outputs.verified != 'true'
         run: |
           mkdir -p coverage-data
           shopt -s nullglob
@@ -383,7 +413,7 @@ jobs:
           ls -la coverage-data
 
       - name: Upload coverage data
-        if: success()
+        if: success() && steps.ci-attestation.outputs.verified != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-shard-${{ matrix.shard }}
@@ -410,23 +440,39 @@ jobs:
     concurrency:
       group: deploy-dev-validation-${{ github.ref }}-coverage
       cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: read
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
 
+      - name: Check PR CI exact-tree attestation
+        id: ci-attestation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/check_ci_tree_attestation.py \
+            --mode ci-coverage \
+            --force-full "${{ inputs.force_full_tests || false }}"
+
       - name: Install uv
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: astral-sh/setup-uv@v7
 
       - name: Set up Python
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
       - name: Install dependencies
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: uv sync --locked
 
       - name: Download shard coverage data
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: actions/download-artifact@v4
         with:
           pattern: coverage-shard-*
@@ -434,6 +480,7 @@ jobs:
           path: coverage-data
 
       - name: Combine and report coverage
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: |
           ls -la coverage-data
           uv run coverage combine coverage-data
@@ -449,6 +496,9 @@ jobs:
     concurrency:
       group: deploy-dev-validation-${{ github.ref }}-postgres-verification
       cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: read
     services:
       postgres:
         image: postgres:16
@@ -472,24 +522,48 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
 
+      - name: Check PR CI exact-tree attestation
+        id: pg-attestation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/check_ci_tree_attestation.py \
+            --mode ci-postgres-tagged \
+            --force-full "${{ inputs.force_full_tests || false }}"
+
+      - name: Check main R1 migration matrix attestation
+        id: r1-attestation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/check_ci_tree_attestation.py \
+            --mode main-r1-migration-matrix \
+            --force-full "${{ inputs.force_full_tests || false }}"
+
       - name: Point DATABASE_URL at the Postgres service port
+        if: steps.r1-attestation.outputs.verified != 'true' || steps.pg-attestation.outputs.verified != 'true'
         run: echo "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/aisl_r1_test" >> "$GITHUB_ENV"
 
       - name: Install uv
+        if: steps.r1-attestation.outputs.verified != 'true' || steps.pg-attestation.outputs.verified != 'true'
         uses: astral-sh/setup-uv@v7
 
       - name: Set up Python
+        if: steps.r1-attestation.outputs.verified != 'true' || steps.pg-attestation.outputs.verified != 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
       - name: Install dependencies
+        if: steps.r1-attestation.outputs.verified != 'true' || steps.pg-attestation.outputs.verified != 'true'
         run: uv sync --locked
 
       - name: Run serial production-baseline migration matrix
+        if: steps.r1-attestation.outputs.verified != 'true'
         run: uv run python manage.py test tests.test_r1_migration_compatibility --verbosity 2
 
       - name: Run PostgreSQL-tagged verification tests
+        if: steps.pg-attestation.outputs.verified != 'true'
         run: uv run python manage.py test --tag=postgresql --verbosity 2
 
   playwright-core:
@@ -510,6 +584,9 @@ jobs:
     concurrency:
       group: deploy-dev-validation-${{ github.ref }}-playwright-core-${{ matrix.shard_index }}
       cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -531,31 +608,47 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
 
+      - name: Check PR CI exact-tree attestation
+        id: ci-attestation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/check_ci_tree_attestation.py \
+            --mode ci-playwright-core \
+            --force-full "${{ inputs.force_full_tests || false }}"
+
       - name: Install uv
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: astral-sh/setup-uv@v7
 
       - name: Set up Python
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
       - name: Set up Node
+        if: steps.ci-attestation.outputs.verified != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
 
       - name: Install dependencies
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: uv sync --locked
 
       - name: Build Tailwind CSS
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: make css-build
 
       - name: Install Playwright browsers
+        if: steps.ci-attestation.outputs.verified != 'true'
         run: uv run playwright install chromium
 
       - name: Select Playwright core shard files
         id: shard
+        if: steps.ci-attestation.outputs.verified != 'true'
         shell: bash
         run: |
           mapfile -t files < <(
@@ -570,6 +663,7 @@ jobs:
           printf '  %s\n' "${files[@]}"
 
       - name: Run Playwright core shard
+        if: steps.ci-attestation.outputs.verified != 'true'
         shell: bash
         run: |
           mapfile -t files < .playwright-core-shard-files

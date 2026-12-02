@@ -257,10 +257,11 @@ class CohortSeriesWarningBannerTest(StaffMixin, TestCase):
         cls.course = Course.objects.create(
             title='Banner Course', slug='banner-course-cohorts', status='published',
         )
+        today = timezone.localdate()
         cls.unlinked = Cohort.objects.create(
             course=cls.course, name='Cohort 4',
-            start_date=datetime.date(2026, 9, 1),
-            end_date=datetime.date(2026, 12, 1),
+            start_date=today - datetime.timedelta(days=30),
+            end_date=today + datetime.timedelta(days=30),
         )
         cls.live_series = EventSeries.objects.create(
             name='Live series', slug='banner-live-series',

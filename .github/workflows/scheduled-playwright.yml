@@ -23,7 +23,7 @@ env:
 jobs:
   changes:
     name: Change Gate
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     outputs:
       skip: ${{ steps.changed.outputs.skip }}
 
@@ -90,7 +90,7 @@ jobs:
     name: Playwright Full Suite (${{ matrix.shard_name }})
     needs: changes
     if: needs.changes.outputs.skip != 'true'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 30
     env:
       DEBUG: "1"
@@ -180,7 +180,7 @@ jobs:
     name: Playwright Excluded Marker Suites
     needs: changes
     if: github.event_name == 'workflow_dispatch' && inputs.include_excluded && needs.changes.outputs.skip != 'true'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 30
     env:
       DEBUG: "1"
@@ -220,7 +220,7 @@ jobs:
     name: Django visual_regression suite
     needs: changes
     if: needs.changes.outputs.skip != 'true'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     # The leg is ~2s (51 tests). 15 minutes covers checkout + uv sync with
     # generous safety margin. No Playwright browser install is needed — this
     # is a pure `manage.py test` Django leg.
@@ -257,7 +257,7 @@ jobs:
     name: Scheduled Playwright Failure Issue
     needs: [changes, playwright-full, playwright-excluded-markers]
     if: always() && needs.changes.outputs.skip != 'true'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     permissions:
       actions: read
       contents: read
@@ -366,7 +366,7 @@ jobs:
     name: Django visual_regression Failure Issue
     needs: [changes, django-visual-regression]
     if: always() && needs.changes.outputs.skip != 'true'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     permissions:
       actions: read
       contents: read

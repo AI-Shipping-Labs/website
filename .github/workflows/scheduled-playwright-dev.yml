@@ -25,7 +25,7 @@ env:
 jobs:
   dev-readiness:
     name: Wait for Contabo dev endpoint
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -88,7 +88,7 @@ jobs:
   playwright-dev:
     name: Playwright Dev Suite (${{ matrix.shard_name }})
     needs: [dev-readiness]
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 45
     env:
       DEBUG: "1"
@@ -178,7 +178,7 @@ jobs:
     name: Scheduled Playwright (dev) Failure Issue
     needs: [dev-readiness, playwright-dev]
     if: always()
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-24.04"]') }}
     permissions:
       actions: read
       issues: write

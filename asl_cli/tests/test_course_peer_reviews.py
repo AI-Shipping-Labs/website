@@ -89,3 +89,19 @@ def test_course_peer_reviews_passes_incoming_detail_filters(client):
                     'submission': 42, 'details': '1', 'page': 2}},
     )]
     assert json.loads(result.output) == RESPONSE
+
+
+def test_course_peer_reviews_help_mentions_submission_details():
+    result = CliRunner().invoke(
+        cli, ["sprints", "course-peer-reviews", "--help"],
+    )
+    assert result.exit_code == 0, result.output
+    normalized = " ".join(result.output.split())
+    for field in (
+        "project_url",
+        "description",
+        "commit",
+        "learning_in_public_links",
+        "submitted_at",
+    ):
+        assert field in normalized

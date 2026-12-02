@@ -224,7 +224,11 @@ def sprints_course_certificates(slug, fmt):
 @click.option("--project", default=None, help="Project attempt slug (e.g. attempt-1).")
 @click.option("--submission", type=click.IntRange(min=1), default=None, help="Submission ID; include incoming reviews and scores.")
 @click.option("--student", default=None, help="Student email or full-name substring; include incoming reviews and scores.")
-@click.option("--details", is_flag=True, help="Include incoming submission breakdowns (20 per page).")
+@click.option(
+    "--details",
+    is_flag=True,
+    help="Include submission details (project_url, description, commit, learning_in_public_links, submitted_at) and incoming reviews (20 per page).",
+)
 @click.option("--page", type=click.IntRange(min=1), default=None, help="Incoming submissions page.")
 @format_option
 def sprints_course_peer_reviews(slug, cohort, project, submission, student, details, page, fmt):

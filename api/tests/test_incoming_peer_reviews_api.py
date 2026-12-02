@@ -7,6 +7,7 @@ from django.core import mail
 from django.test import TestCase
 
 from accounts.models import Token
+from api.openapi import build_spec
 from content.models import Course, PeerReview, ProjectSubmission
 from content.tests.incoming_peer_review_fixtures import IncomingReviewFixtures
 
@@ -79,3 +80,36 @@ class StaffIncomingReviewTest(IncomingReviewFixtures, TestCase):
         first_ids = [item['submission_id'] for item in data['submissions']]
         self.assertNotIn(second['submissions'][0]['submission_id'], first_ids)
         self.assertEqual(self._get({'details': '1', 'page': 3}).status_code, 404)
+
+    def test_details_return_submission_metadata_fields(self):
+        self.submission.description = 'End-to-end RAG evaluation pipeline'
+        self.submission.commit_id = 'abc1234'
+        self.submission.learning_in_public_links = ['https://x.com/george/1']
+        self.submission.save(
+            update_fields=['description', 'commit_id', 'learning_in_public_links'],
+        )
+        response = self._get({'project': 'attempt-1', 'details': '1'})
+        self.assertEqual(response.status_code, 200)
+        item = response.json()['submissions'][0]
+        self.assertEqual(item['project_url'], 'https://github.com/george/project')
+        self.assertEqual(item['description'], 'End-to-end RAG evaluation pipeline')
+        self.assertEqual(item['commit'], 'abc1234')
+        self.assertEqual(item['learning_in_public_links'], ['https://x.com/george/1'])
+        self.assertEqual(item['submitted_at'], self.submission.submitted_at.isoformat())
+        self.assertEqual(item['project']['slug'], 'attempt-1')
+        self.assertEqual(item['project']['title'], 'Capstone Project Attempt 1')
+
+    def test_openapi_documents_submission_detail_fields(self):
+        from api.urls import urlpatterns as api_urlpatterns
+
+        spec = build_spec(api_urlpatterns)
+        op = spec['paths']['/api/courses/{slug}/peer-reviews']['get']
+        desc = op['description']
+        for field in (
+            'project_url',
+            'description',
+            'commit',
+            'learning_in_public_links',
+            'submitted_at',
+        ):
+            self.assertIn(field, desc)

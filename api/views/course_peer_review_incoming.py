@@ -6,6 +6,7 @@ from django.db.models.functions import Concat
 from django.http import JsonResponse
 
 from api.safety import error_response
+from api.serializers.datetime import isoformat_or_none
 from content.models import ProjectSubmission
 from content.services.incoming_peer_reviews import incoming_breakdown
 
@@ -42,6 +43,11 @@ def _staff_submission(submission):
             'title': submission.course_project.title,
         }
     data['status'] = submission.status
+    data['project_url'] = submission.project_url
+    data['description'] = submission.description
+    data['commit'] = submission.commit_id
+    data['learning_in_public_links'] = list(submission.learning_in_public_links or [])
+    data['submitted_at'] = isoformat_or_none(submission.submitted_at)
     return data
 
 

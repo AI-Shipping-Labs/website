@@ -97,6 +97,20 @@ class StaffIncomingReviewTest(IncomingReviewFixtures, TestCase):
         self.assertEqual(item['project']['slug'], 'attempt-1')
         self.assertEqual(item['project']['title'], 'Capstone Project Attempt 1')
 
+    def test_details_return_empty_optional_metadata_fields(self):
+        self.submission.description = ''
+        self.submission.commit_id = ''
+        self.submission.learning_in_public_links = []
+        self.submission.save(
+            update_fields=['description', 'commit_id', 'learning_in_public_links'],
+        )
+        item = self._get({'project': 'attempt-1', 'details': '1'}).json()['submissions'][0]
+        self.assertEqual(item['project_url'], 'https://github.com/george/project')
+        self.assertEqual(item['description'], '')
+        self.assertEqual(item['commit'], '')
+        self.assertEqual(item['learning_in_public_links'], [])
+        self.assertEqual(item['submitted_at'], self.submission.submitted_at.isoformat())
+
     def test_openapi_documents_submission_detail_fields(self):
         from api.urls import urlpatterns as api_urlpatterns
 

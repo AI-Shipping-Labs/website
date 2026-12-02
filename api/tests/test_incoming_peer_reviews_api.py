@@ -88,9 +88,7 @@ class StaffIncomingReviewTest(IncomingReviewFixtures, TestCase):
         self.submission.save(
             update_fields=['description', 'commit_id', 'learning_in_public_links'],
         )
-        response = self._get({'project': 'attempt-1', 'details': '1'})
-        self.assertEqual(response.status_code, 200)
-        item = response.json()['submissions'][0]
+        item = self._get({'project': 'attempt-1', 'details': '1'}).json()['submissions'][0]
         self.assertEqual(item['project_url'], 'https://github.com/george/project')
         self.assertEqual(item['description'], 'End-to-end RAG evaluation pipeline')
         self.assertEqual(item['commit'], 'abc1234')

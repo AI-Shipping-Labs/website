@@ -500,7 +500,10 @@ jobs:
     # scheduled-playwright.yml. Every test_*.py file belongs to exactly one
     # matrix entry, while the marker expression keeps the selected test
     # semantics identical to the former single job.
-    timeout-minutes: 30
+    # Shard 2/4 took 29m03s and shard 4/4 was cancelled at 30m17s on run
+    # 46857175144, blocking Deploy to Dev. Raise the cap so slower Contabo
+    # runner runs do not abort before finishing; every core test still runs.
+    timeout-minutes: 45
     env:
       DEBUG: "1"
       SECRET_KEY: ci-django-only-not-a-real-secret

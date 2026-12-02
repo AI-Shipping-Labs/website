@@ -138,7 +138,7 @@ class DeployDevWakeWorkflowTest(SimpleTestCase):
         workflow = _load_yaml(DEPLOY_DEV_WORKFLOW_PATH)
         playwright_job = workflow["jobs"]["playwright-core"]
 
-        self.assertEqual(playwright_job["timeout-minutes"], 30)
+        self.assertEqual(playwright_job["timeout-minutes"], 45)
         browser_step = next(
             step
             for step in playwright_job["steps"]

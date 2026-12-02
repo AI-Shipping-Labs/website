@@ -16,7 +16,7 @@ jobs:
   checks:
     name: Lint & Static Checks
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     env:
       DEBUG: "0"
@@ -124,7 +124,7 @@ jobs:
   unit-tests:
     name: Unit & Integration Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     # Sharded test matrix (#888) — same fix applied to deploy-dev.yml. This PR
     # job ran the entire ~9908-test / ~1760s suite in one process under a 30m
     # cap, so it was the next job to hit the wall as the suite grows. We fan it
@@ -326,7 +326,7 @@ jobs:
   postgres-verification:
     name: PostgreSQL 16 Verification
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     services:
       postgres:
@@ -371,7 +371,7 @@ jobs:
   playwright-tests:
     name: Playwright E2E Tests (${{ matrix.shard_name }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 120
     # #888: gate on every test shard plus the checks job. A `needs` entry for a
     # matrix job only succeeds when all its shards succeed.

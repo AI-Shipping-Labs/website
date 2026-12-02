@@ -14,7 +14,7 @@ jobs:
   audit:
     name: Audit locked dependencies
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 5
     steps:
       - name: Check out repository

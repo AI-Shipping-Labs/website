@@ -12,7 +12,7 @@ permissions:
 jobs:
   request-deploy-dev:
     name: Request authoritative Deploy Dev workflow
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     steps:
       - name: Dispatch Deploy Dev on main
         env:

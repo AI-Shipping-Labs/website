@@ -17,7 +17,7 @@ jobs:
   # deploy because the `deploy` job `needs:` this job.
   checks:
     name: Deploy Gates (migrations / OpenAPI / system check / static)
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     env:
       DEBUG: "0"
@@ -172,7 +172,7 @@ jobs:
 
   test:
     name: Unit & Integration Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     # Sharded test matrix (#888). The Django suite grew to ~9908 tests / ~1760s
     # (~29m) in a single job and was creeping toward the timeout — run
     # 27158919559 passed ("Ran 9908 tests ... OK") then got cancelled at the
@@ -404,7 +404,7 @@ jobs:
   # (85). This job must not re-run the Django suite.
   coverage:
     name: Combined coverage (fail-under 85)
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     needs: [test]
     timeout-minutes: 10
     concurrency:
@@ -441,7 +441,7 @@ jobs:
 
   postgres-verification:
     name: PostgreSQL 16 Verification
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     # The serial migration matrix alone took 16 min on the last green run, so a
     # 20 min job cap cancels the job on a slightly slower runner and blocks the
     # deploy. Raise the cap only; every test still runs.
@@ -494,7 +494,7 @@ jobs:
 
   playwright-core:
     name: Playwright Core E2E (${{ matrix.shard_name }})
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     # The core partition is the deploy-critical Playwright smoke set. Shard
     # the sorted file inventory with the same proven round-robin selector as
     # scheduled-playwright.yml. Every test_*.py file belongs to exactly one
@@ -582,7 +582,7 @@ jobs:
 
   deploy:
     name: Deploy to Dev
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 45
     concurrency:
       group: deploy-prod

@@ -23,7 +23,7 @@ concurrency:
 jobs:
   deploy:
     name: Verify production promotion
-    runs-on: [self-hosted, contabo]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MODE == 'contabo' && '["self-hosted","contabo"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     environment: coolify-staging
     permissions:

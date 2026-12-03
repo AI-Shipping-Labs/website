@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -93,6 +94,7 @@ def write_summary(config, result):
 
 
 def run(args):
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     config = config_from_environment(args)
     config.validate()
     coolify = JsonClient(config.coolify_url, config.coolify_token)

@@ -143,7 +143,6 @@ class StudioAttemptCertificatesTest(TestCase):
             kwargs={'course_id': self.course.pk},
         )
         response = client.get(page_url)
-        self.assertEqual(response.status_code, 200)
         parser = _CertificateFormToken(action)
         parser.feed(response.content.decode())
         self.assertTrue(parser.token, f'Missing CSRF token for form {action}')

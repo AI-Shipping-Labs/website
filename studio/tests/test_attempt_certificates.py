@@ -1,6 +1,7 @@
 """Tests for staff Studio attempt certificate controls and views (intake 32366cde)."""
 
 from datetime import timedelta
+from html.parser import HTMLParser
 from unittest.mock import patch
 
 from community_base.coursework.attempt_certificates import PrivatePreviewArtifact
@@ -33,6 +34,25 @@ CRITERIA = [
         ],
     },
 ]
+
+
+class _CertificateFormToken(HTMLParser):
+    def __init__(self, action):
+        super().__init__()
+        self.action = action
+        self.in_target_form = False
+        self.token = None
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == 'form':
+            self.in_target_form = values.get('action') == self.action
+        if self.in_target_form and tag == 'input' and values.get('name') == 'csrfmiddlewaretoken':
+            self.token = values.get('value')
+
+    def handle_endtag(self, tag):
+        if tag == 'form':
+            self.in_target_form = False
 
 
 class StudioAttemptCertificatesTest(TestCase):
@@ -117,6 +137,18 @@ class StudioAttemptCertificatesTest(TestCase):
             criteria_scores={'quality': 1},
         )
 
+    def _rendered_form_data(self, client, action):
+        page_url = reverse(
+            'studio_peer_review_management',
+            kwargs={'course_id': self.course.pk},
+        )
+        response = client.get(page_url)
+        self.assertEqual(response.status_code, 200)
+        parser = _CertificateFormToken(action)
+        parser.feed(response.content.decode())
+        self.assertTrue(parser.token, f'Missing CSRF token for form {action}')
+        return {'csrfmiddlewaretoken': parser.token}
+
     def test_permissions_enforce_staff_only_on_generate_and_preview(self):
         gen_url = reverse(
             'studio_peer_review_generate_certificates',
@@ -171,7 +203,7 @@ class StudioAttemptCertificatesTest(TestCase):
                 f'https://cdn.aishippinglabs.com/banners/certificates/{cert.id}.pdf'
             )
         )
-        client = Client()
+        client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
         url = reverse(
             'studio_peer_review_generate_certificates',
@@ -181,13 +213,14 @@ class StudioAttemptCertificatesTest(TestCase):
             },
         )
 
-        first = client.post(url, follow=True)
+        form_data = self._rendered_form_data(client, url)
+        first = client.post(url, form_data, follow=True)
         self.assertContains(first, '2 created')
         self.assertEqual(CourseCertificate.objects.count(), 2)
         self.assertEqual(mock_render.call_count, 2)
         self.assertEqual(len(mail.outbox), 0)
 
-        second = client.post(url, follow=True)
+        second = client.post(url, form_data, follow=True)
         self.assertContains(second, '0 created')
         self.assertContains(second, '2 already issued')
         self.assertEqual(mock_render.call_count, 2)
@@ -199,7 +232,7 @@ class StudioAttemptCertificatesTest(TestCase):
             content_type='application/pdf',
             filename='buildcamp-preview.pdf',
         )
-        client = Client()
+        client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
         url = reverse(
             'studio_peer_review_preview_certificate',
@@ -209,7 +242,7 @@ class StudioAttemptCertificatesTest(TestCase):
             },
         )
 
-        response = client.post(url)
+        response = client.post(url, self._rendered_form_data(client, url))
 
         self.assertEqual(response['Content-Type'], 'application/pdf')
         self.assertEqual(response.content, b'%PDF-1.4 staff-preview')

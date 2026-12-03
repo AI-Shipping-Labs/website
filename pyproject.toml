@@ -27,6 +27,7 @@ dependencies = [
     "pyjwt[crypto]>=2.11.0",      # JWT signing/verification — GitHub App auth + API tokens
     "python-dotenv>=1.2.2",       # loads .env files for local/runtime configuration
     "python-frontmatter>=1.1.0",  # parses YAML frontmatter in synced content (github_sync/parsing.py)
+    "qrcode[pil]>=8.2",         # certificate verification QR images
     "requests>=2.33.0",           # HTTP client used by integrations and background tasks
     "stripe>=14.3.0",             # payments — checkout, subscriptions, webhooks (payments/*)
     "watchdog>=6.0.0",            # filesystem watching — content watch command + dev autoreload

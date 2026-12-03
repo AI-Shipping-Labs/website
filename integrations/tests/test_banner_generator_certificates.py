@@ -1,19 +1,24 @@
 """Tests for Banner Generator Buildcamp certificate PDF adapter."""
 
+import base64
 import uuid
 from datetime import datetime
 from datetime import timezone as dt_timezone
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import qrcode
 import requests
 from django.test import SimpleTestCase
+from PIL import Image
 
 from integrations.services.banner_generator import BannerGeneratorError
 from integrations.services.banner_generator.certificates import (
     CERTIFICATE_FORMAT,
     CERTIFICATE_SIZE,
     CERTIFICATE_TEMPLATE,
+    build_certificate_payload,
     certificate_s3_key,
     render_certificate_pdf_to_s3,
     render_certificate_preview_pdf,
@@ -22,9 +27,9 @@ from integrations.services.banner_generator.certificates import (
 
 def _fake_course():
     return SimpleNamespace(
-        title='AI Engineering Buildcamp',
+        title='AI Engineering Buildcamp: From RAG to Agents',
         slug='ai-buildcamp',
-        enroll_url='https://aishippinglabs.com/courses/ai-buildcamp',
+        enroll_url='https://maven.com/alexey-grigorev/from-rag-to-agents/self-paced/join?seats=1',
     )
 
 
@@ -43,6 +48,15 @@ def _fake_certificate():
 
 
 class BannerGeneratorCertificateAdapterTest(SimpleTestCase):
+    def assert_verification_qr(self, payload, expected_url):
+        header, encoded = payload['qr'].split(',', 1)
+        self.assertEqual(header, 'data:image/png;base64')
+        expected = qrcode.make(expected_url, error_correction=qrcode.constants.ERROR_CORRECT_H)
+        with Image.open(BytesIO(base64.b64decode(encoded, validate=True))) as actual:
+            self.assertEqual(actual.format, 'PNG')
+            self.assertEqual(actual.size, expected.size)
+            self.assertEqual(actual.tobytes(), expected.tobytes())
+
     def test_s3_key_uses_banners_prefix_and_pdf_extension(self):
         cert_id = uuid.uuid4()
         key = certificate_s3_key('ai-buildcamp', cert_id)
@@ -70,6 +84,11 @@ class BannerGeneratorCertificateAdapterTest(SimpleTestCase):
         self.assertEqual(call_kwargs['s3_key'], expected_key)
         self.assertEqual(call_kwargs['data']['name'], 'Jane Graduate')
         self.assertEqual(call_kwargs['data']['certificate_id'], str(cert.id))
+        certificate_url = f'https://aishippinglabs.com/certificates/{cert.id}'
+        self.assertEqual(call_kwargs['data']['certificate_url'], certificate_url)
+        self.assert_verification_qr(call_kwargs['data'], certificate_url)
+        self.assertEqual(call_kwargs['data']['course_name'], 'AI Engineering Buildcamp')
+        self.assertEqual(call_kwargs['data']['course_url'], 'https://maven.com/alexey-grigorev/from-rag-to-agents')
 
     @patch('integrations.services.banner_generator.certificates.cdn_url_for_key')
     @patch('integrations.services.banner_generator.certificates.render_to_s3')
@@ -120,6 +139,20 @@ class BannerGeneratorCertificateAdapterTest(SimpleTestCase):
         self.assertNotIn('s3', sent_payload)
         self.assertEqual(sent_payload['template'], CERTIFICATE_TEMPLATE)
         self.assertEqual(sent_payload['format'], 'pdf')
+        self.assertEqual(sent_payload['data']['course_name'], 'AI Engineering Buildcamp')
+        self.assertEqual(sent_payload['data']['course_url'], 'https://maven.com/alexey-grigorev/from-rag-to-agents')
+        self.assert_verification_qr(sent_payload['data'], 'https://aishippinglabs.com/certificates/preview')
+
+    def test_buildcamp_payload_preserves_qr_override(self):
+        payload = build_certificate_payload(
+            recipient_name='Owner Preview',
+            course=_fake_course(),
+            certificate_id='preview',
+            certificate_url='https://aishippinglabs.com/certificates/preview',
+            qr='https://example.com/custom-qr.png',
+        )
+
+        self.assertEqual(payload['qr'], 'https://example.com/custom-qr.png')
 
     @patch('integrations.services.banner_generator.certificates.requests.post')
     @patch('integrations.services.banner_generator.certificates.get_config')

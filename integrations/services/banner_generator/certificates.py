@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import base64
 import logging
+from io import BytesIO
 
+import qrcode
 import requests
 from community_base.coursework.attempt_certificates import PrivatePreviewArtifact
 from django.conf import settings
 from django.utils import timezone
+from qrcode.image.pil import PilImage
 
 from integrations.config import get_config
 from integrations.services.banner_generator import (
@@ -25,6 +28,9 @@ CERTIFICATE_TEMPLATE = 'ai-buildcamp-certificate'
 CERTIFICATE_SIZE = 'certificate'
 CERTIFICATE_FORMAT = 'pdf'
 CERTIFICATE_CONTENT_TYPE = 'application/pdf'
+BUILDCAMP_SLUG = 'ai-buildcamp'
+BUILDCAMP_SUBTITLE = ': From RAG to Agents'
+BUILDCAMP_COURSE_URL = 'https://maven.com/alexey-grigorev/from-rag-to-agents'
 
 
 def certificate_s3_key(course_slug, certificate_id):
@@ -39,10 +45,20 @@ def _site_base_url():
 
 
 def _course_public_url(course):
+    if course.slug == BUILDCAMP_SLUG:
+        return BUILDCAMP_COURSE_URL
     enroll_url = str(getattr(course, 'enroll_url', '') or '').strip()
     if enroll_url:
         return enroll_url
     return f'{_site_base_url()}/courses/{course.slug}'
+
+
+def _course_name_for_template(course):
+    title = str(course.title or '').strip()
+    if course.slug == BUILDCAMP_SLUG:
+        # Banner Generator supplies the subtitle in the Buildcamp template.
+        return title.removesuffix(BUILDCAMP_SUBTITLE)
+    return title
 
 
 def _format_certificate_date(when):
@@ -50,6 +66,15 @@ def _format_certificate_date(when):
     if dt is None:
         dt = timezone.now()
     return f'{dt.day} {dt.strftime("%B %Y")}'
+
+
+def _verification_qr_data_uri(url):
+    # High error correction helps when certificates are printed or resized.
+    image = qrcode.make(url, error_correction=qrcode.constants.ERROR_CORRECT_H, image_factory=PilImage)
+    buffer = BytesIO()
+    image.save(buffer, format='PNG')
+    encoded = base64.b64encode(buffer.getvalue()).decode('ascii')
+    return f'data:image/png;base64,{encoded}'
 
 
 def build_certificate_payload(
@@ -64,7 +89,7 @@ def build_certificate_payload(
     """Build the Banner Generator data payload for ``ai-buildcamp-certificate``."""
     payload = {
         'name': str(recipient_name or '').strip() or 'Graduate',
-        'course_name': str(course.title or '').strip(),
+        'course_name': _course_name_for_template(course),
         'dates': _format_certificate_date(issued_at),
         'course_url': _course_public_url(course),
         'certificate_id': str(certificate_id),
@@ -72,6 +97,8 @@ def build_certificate_payload(
     }
     if qr:
         payload['qr'] = str(qr)
+    elif course.slug == BUILDCAMP_SLUG:
+        payload['qr'] = _verification_qr_data_uri(payload['certificate_url'])
     return payload
 
 

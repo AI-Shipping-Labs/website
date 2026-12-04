@@ -8,7 +8,6 @@ from contextlib import contextmanager
 from community_base.coursework.attempt_certificates import (
     AttemptCertificateGenerationResult,
     AttemptCertificatePreview,
-    CompletionPolicyDecision,
     ExistingCertificate,
     PrivatePreviewArtifact,
     evaluate_attempt_certificates,
@@ -23,12 +22,6 @@ from content.models import (
     CourseCertificate,
     PeerReview,
     ProjectSubmission,
-    Unit,
-    UserCourseProgress,
-)
-from content.services.peer_review_service import (
-    certificate_required_units,
-    uses_project_pass_for_certificate,
 )
 from integrations.services.banner_generator.certificates import (
     render_certificate_pdf_to_s3,
@@ -47,35 +40,6 @@ def _to_existing_certificate(cert):
         issued_at=cert.issued_at,
         submission_id=cert.submission_id,
     )
-
-
-def _course_completion_policy(course, project):
-    if uses_project_pass_for_certificate(course, project):
-        return '', None
-
-    required_units = certificate_required_units(
-        Unit.objects.filter(module__course=course),
-        project,
-    )
-    required_ids = list(required_units.values_list('pk', flat=True))
-    total_required = len(required_ids)
-    if total_required == 0:
-        return '', None
-
-    def _check(submission):
-        completed = UserCourseProgress.objects.filter(
-            user_id=submission.user_id,
-            unit_id__in=required_ids,
-            completed_at__isnull=False,
-        ).count()
-        if completed >= total_required:
-            return CompletionPolicyDecision(allowed=True)
-        return CompletionPolicyDecision(
-            allowed=False,
-            reason=f'{completed} of {total_required} required units completed.',
-        )
-
-    return 'All required course units completed', _check
 
 
 def _reviews_for_project(project, submissions):
@@ -123,7 +87,6 @@ def preview_attempt_certificates(course, project) -> AttemptCertificatePreview:
         project, submissions,
     )
     existing_by_user = _existing_certificates_by_user(course, submissions)
-    policy_name, completion_policy = _course_completion_policy(course, project)
     passing_score = course.project_passing_score or 0
     criteria = project.evaluation_criteria or []
     return evaluate_attempt_certificates(
@@ -134,8 +97,6 @@ def preview_attempt_certificates(course, project) -> AttemptCertificatePreview:
         criteria=criteria,
         passing_score=passing_score,
         existing_by_user=existing_by_user,
-        completion_policy=completion_policy,
-        policy_name=policy_name,
     )
 
 

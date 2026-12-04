@@ -853,17 +853,9 @@ class CertificateEligibilityTest(TestCase):
         sub2.status = 'review_complete'
         sub2.save()
 
-        # Complete units
-        UserCourseProgress.objects.create(
-            user=self.user1, unit=self.unit, completed_at=timezone.now(),
-        )
-        UserCourseProgress.objects.create(
-            user=self.user2, unit=self.unit, completed_at=timezone.now(),
-        )
-
         return sub1, sub2
 
-    def test_certificate_issued_when_all_conditions_met(self):
+    def test_legacy_project_issues_certificate_without_unit_progress(self):
         self._setup_complete_scenario()
 
         cert = PeerReviewService.check_certificate_eligibility(
@@ -872,16 +864,6 @@ class CertificateEligibilityTest(TestCase):
         self.assertIsNotNone(cert)
         self.assertEqual(cert.user, self.user1)
         self.assertEqual(cert.course, self.course)
-
-    def test_no_certificate_if_units_incomplete(self):
-        self._setup_complete_scenario()
-        # Remove unit completion
-        UserCourseProgress.objects.filter(user=self.user1).delete()
-
-        cert = PeerReviewService.check_certificate_eligibility(
-            self.user1, self.course,
-        )
-        self.assertIsNone(cert)
 
     def test_no_certificate_if_own_reviews_incomplete(self):
         sub1 = ProjectSubmission.objects.create(
@@ -1002,7 +984,12 @@ class SubmissionStatusUpdateTest(TestCase):
             status='in_review',
         )
 
-    def test_status_changes_to_review_complete(self):
+    def test_status_changes_to_review_complete_while_assigned_review_is_pending(self):
+        peer_submission = ProjectSubmission.objects.create(
+            user=self.user2, course=self.course,
+            project_url='https://github.com/user2/project',
+        )
+        PeerReview.objects.create(submission=peer_submission, reviewer=self.user1)
         PeerReview.objects.create(
             submission=self.sub, reviewer=self.user2,
             is_complete=True, feedback='Good', completed_at=timezone.now(),

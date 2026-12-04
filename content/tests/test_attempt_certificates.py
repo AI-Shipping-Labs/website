@@ -126,33 +126,12 @@ class AttemptCertificateServiceTest(TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(CourseCertificate.objects.count(), 0)
 
-    def test_respects_course_unit_policy_and_communicates_difference(self):
-        self._create_passing_pair()
-        module = Module.objects.create(
-            course=self.course, title='Module 1', slug='m1', sort_order=0,
-        )
-        unit = Unit.objects.create(
-            module=module, title='Lesson 1', slug='l1', sort_order=0, kind='lesson',
-        )
-        UserCourseProgress.objects.create(
-            user=self.alice, unit=unit, completed_at=timezone.now(),
-        )
-
-        preview = preview_attempt_certificates(self.course, self.project)
-
-        self.assertEqual(preview.passed_attempt_count, 2)
-        self.assertEqual(preview.excluded_by_policy_count, 1)
-        self.assertEqual(preview.eligible_count, 1)
-        self.assertIn('1 excluded', preview.policy_difference_note)
-
-    def _buildcamp_required_unit(self):
-        self.course.slug = 'ai-buildcamp'
-        self.course.save(update_fields=['slug'])
+    def _curriculum_unit(self):
         module = Module.objects.create(course=self.course, title='Module', slug='module')
         return Unit.objects.create(module=module, title='Lesson', slug='lesson', kind='lesson')
 
-    def test_buildcamp_only_issues_for_passers_even_without_coursework(self):
-        unit = self._buildcamp_required_unit()
+    def test_issues_for_passers_without_coursework_and_skips_failed_or_pending(self):
+        unit = self._curriculum_unit()
         passed, failed = self._create_passing_pair()
         failed.reviews.update(criteria_scores={'quality': 0})
         UserCourseProgress.objects.create(user=self.bob, unit=unit, completed_at=timezone.now())
@@ -166,7 +145,6 @@ class AttemptCertificateServiceTest(TestCase):
 
         self.assertEqual(preview.passed_attempt_count, 1)
         self.assertEqual(preview.eligible_count, 1)
-        self.assertEqual(preview.excluded_by_policy_count, 0)
         result = generate_attempt_certificates(
             self.course, self.project, render_to_s3_fn=lambda cert, course: (
                 f'https://cdn.aishippinglabs.com/banners/certificates/{cert.id}.pdf'
@@ -178,8 +156,8 @@ class AttemptCertificateServiceTest(TestCase):
         self.assertTrue(certificate.pdf_url)
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_legacy_issuance_cannot_bypass_buildcamp_attempt_results(self):
-        unit = self._buildcamp_required_unit()
+    def test_legacy_issuance_cannot_bypass_scored_dated_attempt_results(self):
+        unit = self._curriculum_unit()
         _, failed = self._create_passing_pair()
         failed.reviews.update(criteria_scores={'quality': 0})
         UserCourseProgress.objects.create(user=self.bob, unit=unit, completed_at=timezone.now())
@@ -189,6 +167,16 @@ class AttemptCertificateServiceTest(TestCase):
         ))
         self.assertEqual(PeerReviewService.issue_certificates_for_course(self.course), 0)
         self.assertFalse(CourseCertificate.objects.filter(course=self.course).exists())
+
+    def test_scored_attempt_without_criteria_cannot_issue_certificate(self):
+        self._create_passing_pair()
+        self.project.evaluation_criteria = []
+        self.project.save(update_fields=['evaluation_criteria'])
+
+        preview = preview_attempt_certificates(self.course, self.project)
+
+        self.assertEqual(preview.eligible_count, 0)
+        self.assertEqual(PeerReviewService.issue_certificates_for_course(self.course), 0)
 
     def test_idempotent_generation_preserves_revoked_and_never_emails(self):
         sub_a, sub_b = self._create_passing_pair()
@@ -230,7 +218,7 @@ class AttemptCertificateServiceTest(TestCase):
         self.assertEqual(len(rendered), 1)
 
     def test_render_failure_retries_without_reissuing_credential(self):
-        self._buildcamp_required_unit()
+        self._curriculum_unit()
         self._create_passing_pair()
         should_fail = {'bob': True}
 

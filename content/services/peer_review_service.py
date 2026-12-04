@@ -9,11 +9,8 @@ from content.models import (
     CourseCertificate,
     PeerReview,
     ProjectSubmission,
-    Unit,
-    UserCourseProgress,
 )
 from content.models.cohort import COHORT_MODE_COHORT
-from content.models.course import UNIT_KIND_EVENT, non_bonus_units
 from content.services.peer_review_batches import (
     form_course_batches,
     form_dated_project_batch,
@@ -24,6 +21,7 @@ from content.services.peer_review_notifications import (
     notify_reviews_complete,
 )
 from content.services.project_criteria import settle_completion
+from content.services.project_results import project_result
 
 logger = logging.getLogger(__name__)
 
@@ -33,19 +31,14 @@ def _criteria(submission):
     return project.evaluation_criteria if project else []
 
 
-def certificate_required_units(queryset, course_project):
-    """Return units required by the certificate's qualifying attempt."""
-    units = non_bonus_units(queryset)
-    if course_project is not None and course_project.is_self_paced:
-        return units.exclude(kind=UNIT_KIND_EVENT)
-    return units
-
-
-def uses_project_pass_for_certificate(course, project):
-    """Use the final project result for dated Buildcamp cohort certificates."""
+def _uses_attempt_certificate_issuance(course, project):
+    """Use Studio's finalized, PDF-backed issuance for scored dated attempts."""
+    if project is None or project.is_self_paced:
+        return False
+    if course.project_passing_score > 0:
+        return True
     return (
         course.slug == 'ai-buildcamp'
-        and project is not None
         and project.cohort_id is not None
         and project.cohort.mode == COHORT_MODE_COHORT
     )
@@ -176,27 +169,13 @@ class PeerReviewService:
 
     @staticmethod
     def check_certificate_eligibility(user, course, course_project=None):
-        """Check if a student meets all requirements for a certificate.
-
-        Requirements:
-        1. All course units marked as completed
-        2. Project is submitted
-        3. All assigned peer reviews completed by the student
-        4. All reviews on the student's submission are complete
-
-        Returns:
-            CourseCertificate if issued, None otherwise.
-        """
+        """Issue a certificate for completed project work in the review workflow."""
         if CourseCertificate.objects.filter(user=user, course=course).exists():
             return None
         submission = PeerReviewService._qualifying_submission(
             user, course, course_project,
         )
         if submission is None:
-            return None
-        if not PeerReviewService._all_certificate_units_complete(
-            user, course, submission.course_project,
-        ):
             return None
         return PeerReviewService._issue_certificate(user, course, submission)
 
@@ -229,18 +208,6 @@ class PeerReviewService:
         return certificate
 
     @staticmethod
-    def _all_certificate_units_complete(user, course, course_project):
-        course_units = Unit.objects.filter(module__course=course)
-        units = certificate_required_units(course_units, course_project)
-        total = units.count()
-        if total == 0:
-            return False
-        completed = UserCourseProgress.objects.filter(
-            user=user, unit__in=units, completed_at__isnull=False,
-        ).count()
-        return completed >= total
-
-    @staticmethod
     def _qualifying_submission(user, course, course_project):
         submissions = ProjectSubmission.objects.filter(
             user=user, course=course,
@@ -248,8 +215,7 @@ class PeerReviewService:
         if course_project is not None:
             submissions = submissions.filter(course_project=course_project)
         for submission in submissions.order_by('submitted_at', 'pk'):
-            # Dated Buildcamp uses reviewed, PDF-backed issuance from its attempt.
-            if uses_project_pass_for_certificate(course, submission.course_project):
+            if _uses_attempt_certificate_issuance(course, submission.course_project):
                 continue
             if PeerReviewService._reviews_complete(user, course, submission):
                 return submission
@@ -274,7 +240,12 @@ class PeerReviewService:
         if not project or not project.is_self_paced:
             return True
         required = project.peer_review_count or course.peer_review_count
-        return len(assigned) >= required and len(received) >= required
+        if len(assigned) < required or len(received) < required:
+            return False
+        if course.project_passing_score > 0:
+            result = project_result(criteria, received, course.project_passing_score)
+            return result is not None and result.passed is True
+        return True
 
     @staticmethod
     def issue_certificates_for_course(course):

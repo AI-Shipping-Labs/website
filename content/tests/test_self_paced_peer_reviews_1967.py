@@ -220,10 +220,7 @@ class SelfPacedCertificateTest(TestCase):
 
         self.assertIsNone(certificate)
 
-    def test_final_received_review_triggers_owner_certificate(self):
-        UserCourseProgress.objects.create(
-            user=self.user, unit=self.core, completed_at=timezone.now(),
-        )
+    def test_final_received_review_issues_certificate_without_unit_progress(self):
         final = self.own.reviews.order_by('pk').last()
         final.is_complete = False
         final.save(update_fields=['is_complete'])
@@ -237,20 +234,8 @@ class SelfPacedCertificateTest(TestCase):
 
         self.assertEqual(CourseCertificate.objects.filter(user=self.user).count(), 1)
 
-    def test_last_core_completion_issues_once_and_bonus_is_irrelevant(self):
-        bonus_module = Module.objects.create(
-            course=self.course, title='Bonus', slug='bonus',
-            sort_order=1, is_bonus=True,
-        )
-        bonus = Unit.objects.create(
-            module=bonus_module, title='Bonus unit', slug='bonus-unit', sort_order=0,
-        )
-
-        completion_service.mark_completed(self.user, bonus)
+    def test_unit_completion_records_progress_without_issuing_certificate(self):
+        progress = completion_service.mark_completed(self.user, self.core)
+        self.assertEqual(completion_service.mark_completed(self.user, self.core), progress)
+        self.assertTrue(completion_service.is_completed(self.user, self.core))
         self.assertFalse(CourseCertificate.objects.filter(user=self.user).exists())
-        completion_service.mark_completed(self.user, self.core)
-        completion_service.mark_completed(self.user, self.core)
-
-        certificate = CourseCertificate.objects.get(user=self.user)
-        self.assertEqual(certificate.submission, self.own)
-        self.assertEqual(CourseCertificate.objects.filter(user=self.user).count(), 1)

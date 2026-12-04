@@ -291,6 +291,8 @@ Free member logs in -> sees dashboard with limited content -> browses blog and e
 ### 3. Member Takes a Course
 Member navigates to `/courses` -> browses course catalog with tag filters -> clicks into a course -> reads syllabus and description -> enrolls in a cohort (if available) -> starts first unit -> watches embedded video, reads lesson text, completes homework -> clicks "Mark as completed" -> proceeds to next unit via "Next" button -> progress bar updates on course detail page -> returns to dashboard and sees course in "Continue Learning" section -> eventually completes all units.
 
+Certificate eligibility comes from the completed project. Scored projects require a passing result, and unscored projects follow their peer-review completion rules. Staff generate certificates for finalized, scored dated attempts in Studio. The unit completion control records learning progress.
+
 ### 4. Member Registers for an Event
 Member navigates to `/events` -> sees upcoming events with spots remaining -> clicks into an event detail page -> reads description and schedule -> clicks "Register" button -> event appears in their dashboard under "Upcoming Events" -> receives notification before event -> attends via the join link near start time -> after the event ends, it becomes discoverable in the full history at `/events?filter=past`, with a recording highlighted when available. Workshop-linked recordings hand off to `/workshops/<slug>` and `/workshops/<slug>/video`; standalone recordings remain on the canonical event detail page.
 

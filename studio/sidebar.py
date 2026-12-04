@@ -176,6 +176,8 @@ SIDEBAR_ROUTE_FAMILIES = (
         'studio_peer_review_results_notifications_retry',
         'studio_peer_review_generate_certificates',
         'studio_peer_review_preview_certificate',
+        'studio_certificate_emails',
+        'studio_certificate_emails_send',
         # Issue #1683: read-only homework/submissions visibility, same
         # course-scoped nesting as peer reviews above.
         'studio_homework_list',

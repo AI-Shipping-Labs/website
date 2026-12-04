@@ -116,6 +116,7 @@ class CertificateEmailsTest(TestCase):
         ))
         payload = request.call_args.kwargs["json"]
         self.assertEqual(payload["audience"], "aisl")
+        self.assertEqual(payload["client"], "aisl-website")
         self.assertEqual(payload["idempotency_key"], self.reference)
         self.assertEqual(payload["list"]["key"], self.reference)
         self.assertEqual([member["source_object_key"] for member in payload["members"]], expected_keys)

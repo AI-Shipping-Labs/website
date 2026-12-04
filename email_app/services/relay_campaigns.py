@@ -1029,6 +1029,7 @@ def submit_transient_list(
     """Submit a transient recipient list and all members in ONE request to Relay."""
     payload = {
         "audience": audience,
+        "client": RELAY_CAMPAIGN_CLIENT,
         "list": {"key": list_key, "name": name},
         "template_key": template_key,
         "idempotency_key": idempotency_key,

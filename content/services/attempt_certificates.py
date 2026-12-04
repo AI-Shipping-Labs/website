@@ -26,7 +26,10 @@ from content.models import (
     Unit,
     UserCourseProgress,
 )
-from content.services.peer_review_service import certificate_required_units
+from content.services.peer_review_service import (
+    certificate_required_units,
+    uses_project_pass_for_certificate,
+)
 from integrations.services.banner_generator.certificates import (
     render_certificate_pdf_to_s3,
     render_certificate_preview_pdf,
@@ -47,6 +50,9 @@ def _to_existing_certificate(cert):
 
 
 def _course_completion_policy(course, project):
+    if uses_project_pass_for_certificate(course, project):
+        return '', None
+
     required_units = certificate_required_units(
         Unit.objects.filter(module__course=course),
         project,

@@ -12,6 +12,7 @@ from content.models import (
     Unit,
     UserCourseProgress,
 )
+from content.models.cohort import COHORT_MODE_COHORT
 from content.models.course import UNIT_KIND_EVENT, non_bonus_units
 from content.services.peer_review_batches import (
     form_course_batches,
@@ -38,6 +39,16 @@ def certificate_required_units(queryset, course_project):
     if course_project is not None and course_project.is_self_paced:
         return units.exclude(kind=UNIT_KIND_EVENT)
     return units
+
+
+def uses_project_pass_for_certificate(course, project):
+    """Use the final project result for dated Buildcamp cohort certificates."""
+    return (
+        course.slug == 'ai-buildcamp'
+        and project is not None
+        and project.cohort_id is not None
+        and project.cohort.mode == COHORT_MODE_COHORT
+    )
 
 
 class PeerReviewService:
@@ -237,6 +248,9 @@ class PeerReviewService:
         if course_project is not None:
             submissions = submissions.filter(course_project=course_project)
         for submission in submissions.order_by('submitted_at', 'pk'):
+            # Dated Buildcamp uses reviewed, PDF-backed issuance from its attempt.
+            if uses_project_pass_for_certificate(course, submission.course_project):
+                continue
             if PeerReviewService._reviews_complete(user, course, submission):
                 return submission
         return None

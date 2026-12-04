@@ -1,0 +1,65 @@
+{% extends "studio/base.html" %}
+{% load studio_filters %}
+
+{% block studio_title %}Certificate emails - {{ project.title }}{% endblock %}
+
+{% block studio_content %}
+{% url 'studio_peer_review_management' course_id=project.course_id as peer_reviews_url %}
+{% studio_header_actions title="Certificate emails" subtitle=project.title back_url=peer_reviews_url back_label="Peer Reviews" %}{% endstudio_header_actions %}
+
+<div class="space-y-6">
+  <p class="text-sm text-muted-foreground">{{ project.course.title }}{% if project.cohort %} · {{ project.cohort.name }}{% endif %}</p>
+
+  {% if review.recipients %}
+  <section class="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-6">
+    <h2 class="text-base font-semibold">Recipients ({{ review.recipients|length }})</h2>
+    <ul class="divide-y divide-border" data-testid="certificate-email-recipients">
+      {% for recipient in review.recipients %}
+      <li class="break-all py-2 font-mono text-sm">{{ recipient.email }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-6">
+    <h2 class="text-base font-semibold">Email preview</h2>
+    <div class="space-y-2 text-sm" data-testid="certificate-email-preview">
+      <p class="font-medium">{{ review.subject }}</p>
+      <p>{{ review.opening }}</p>
+      <p class="break-all text-muted-foreground">{{ review.recipients.0.verification_url }}</p>
+      <p class="text-muted-foreground">Each recipient receives their own certificate link.</p>
+    </div>
+    <form method="post" action="{% url 'studio_certificate_emails_send' course_id=project.course_id project_id=project.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="review_token" value="{{ review.token }}">
+      <button type="submit"
+              data-testid="queue-certificate-emails"
+              class="cb-button-primary w-full py-2 text-sm transition-opacity hover:opacity-90 sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+        Queue certificate emails
+      </button>
+    </form>
+  </section>
+  {% else %}
+    {% studio_empty_state 'fresh' entity_label='certificate email' entity_label_plural='certificate emails' empty_message='There are no issued certificates ready to email for this attempt.' testid_suffix='certificate-emails-empty' %}
+  {% endif %}
+
+  {% if previous_batch %}
+  <section class="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-6" data-testid="certificate-email-receipt">
+    <h2 class="text-base font-semibold">Last Relay submission</h2>
+    <p class="text-sm">{{ previous_batch.get_receipt_display }}</p>
+    <p class="text-sm text-muted-foreground"><time datetime="{{ previous_batch.created_at.isoformat }}">{{ previous_batch.created_at|operator_datetime_tz }}</time> · {{ previous_batch.recipient_count }} recipient{{ previous_batch.recipient_count|pluralize }}</p>
+    {% if previous_batch.receipt == 'acknowledged' %}
+    <dl class="flex flex-wrap gap-3 text-sm">
+      <div><dt class="text-muted-foreground">Queued</dt><dd class="font-mono">{{ previous_batch.queued_count }}</dd></div>
+      <div><dt class="text-muted-foreground">Skipped</dt><dd class="font-mono">{{ previous_batch.skipped_count }}</dd></div>
+      <div><dt class="text-muted-foreground">Already recorded</dt><dd class="font-mono">{{ previous_batch.replayed_count }}</dd></div>
+    </dl>
+    {% endif %}
+    <p class="break-all font-mono text-sm">{{ previous_batch.reference }}</p>
+    {% if review.relay_activity_url %}
+    <p class="text-sm text-muted-foreground">In Relay, select the aisl-website client. The message idempotency key combines the reference above and the certificate ID.</p>
+    <a class="inline-flex min-h-11 items-center text-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" href="{{ review.relay_activity_url }}">Open course email activity in Relay</a>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

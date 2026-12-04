@@ -97,6 +97,7 @@ from studio.views.campaigns import (
     campaign_unschedule,
     campaign_wave_release,
 )
+from studio.views.certificate_emails import certificate_emails, certificate_emails_send
 from studio.views.certificates import certificate_revoke, certificate_unrevoke
 from studio.views.cohorts import (
     cohort_create,
@@ -518,6 +519,8 @@ urlpatterns = [
     ),
     path('courses/<int:course_id>/peer-reviews/projects/<int:project_id>/certificates/generate', peer_review_generate_certificates, name='studio_peer_review_generate_certificates'),
     path('courses/<int:course_id>/peer-reviews/projects/<int:project_id>/certificates/preview', peer_review_preview_certificate, name='studio_peer_review_preview_certificate'),
+    path('courses/<int:course_id>/peer-reviews/projects/<int:project_id>/certificates/emails', certificate_emails, name='studio_certificate_emails'),
+    path('courses/<int:course_id>/peer-reviews/projects/<int:project_id>/certificates/emails/send', certificate_emails_send, name='studio_certificate_emails_send'),
     path('courses/<int:course_id>/peer-reviews/issue-certificates', peer_review_issue_certificates, name='studio_peer_review_issue_certificates'),
     path('courses/<int:course_id>/peer-reviews/extend-deadline', peer_review_extend_deadline, name='studio_peer_review_extend_deadline'),
     # Course certificate soft-revoke controls (issue #949). UUID pk; reached

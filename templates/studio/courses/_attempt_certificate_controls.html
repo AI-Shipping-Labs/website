@@ -1,3 +1,4 @@
+{% load studio_filters %}
 <div class="mt-2 rounded-lg border border-border bg-secondary/40 px-3 py-2.5 text-xs"
      data-testid="attempt-certificate-controls"
      data-project="{{ project.slug }}">
@@ -41,6 +42,10 @@
           Generate missing certificates
         </button>
       </form>
+      <a href="{% url 'studio_certificate_emails' course_id=course.pk project_id=project.pk %}"
+         class="{% studio_action_class 'secondary' %} min-h-11">
+        Certificate emails
+      </a>
     </div>
   </div>
 </div>

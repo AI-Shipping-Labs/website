@@ -53,10 +53,10 @@ def _course_public_url(course):
     return f'{_site_base_url()}/courses/{course.slug}'
 
 
-def _course_name_for_template(course):
+def certificate_display_title(course):
     title = str(course.title or '').strip()
     if course.slug == BUILDCAMP_SLUG:
-        # Banner Generator supplies the subtitle in the Buildcamp template.
+        # Match the title printed on prior issued Buildcamp certificates.
         return title.removesuffix(BUILDCAMP_SUBTITLE)
     return title
 
@@ -89,7 +89,7 @@ def build_certificate_payload(
     """Build the Banner Generator data payload for ``ai-buildcamp-certificate``."""
     payload = {
         'name': str(recipient_name or '').strip() or 'Graduate',
-        'course_name': _course_name_for_template(course),
+        'course_name': certificate_display_title(course),
         'dates': _format_certificate_date(issued_at),
         'course_url': _course_public_url(course),
         'certificate_id': str(certificate_id),

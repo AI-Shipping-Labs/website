@@ -1,4 +1,5 @@
 from .article import *
+from .certificate_email import *
 from .cohort import *
 from .completion import *
 from .course import *

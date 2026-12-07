@@ -18,6 +18,7 @@ from content.views.sitemap import sitemap
 from email_app.urls import api_urlpatterns as email_api_urlpatterns
 from notifications.urls import api_urlpatterns as notification_api_urlpatterns
 from notifications.urls import page_urlpatterns as notification_page_urlpatterns
+from website.indexnow import indexnow_key_txt
 from website.robots import robots_txt
 
 # Resolve the lazy default site before changing this flag. Otherwise the
@@ -80,6 +81,11 @@ urlpatterns = [
     path('register', signup_redirect_view, name='register_shortcut'),
     path('robots.txt', robots_txt, name='robots_txt'),
     path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
+    re_path(
+        r'^(?P<key>[A-Za-z0-9-]{8,128})\.txt$',
+        indexnow_key_txt,
+        name='indexnow_key_txt',
+    ),
     path('', include('payments.urls')),
     # Issue #1918: pod pages live under course Home; included before
     # content.urls so they win over the course unit catch-alls.

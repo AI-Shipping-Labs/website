@@ -71,8 +71,23 @@ def _project_email_cleanup(groups):
             _project_relay_group(group)
         if group["name"] == "slack":
             _project_slack_group(group)
+        if group["name"] == "site":
+            _project_site_group(group)
         _project_email_descriptions(group)
     return groups
+
+
+def _project_site_group(group):
+    group["keys"].append({
+        "key": "INDEXNOW_KEY",
+        "is_secret": False,
+        "description": (
+            "Public IndexNow verification key served at /<key>.txt for search engine URL "
+            "submission verification. 8 to 128 ASCII letters, digits, or dashes. Leave blank to disable."
+        ),
+        "docs_url": "_docs/integrations/site.md#indexnow_key",
+        "optional": True,
+    })
 
 
 def _project_slack_group(group):
@@ -208,7 +223,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 179)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 180)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

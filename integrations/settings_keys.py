@@ -199,6 +199,7 @@ _KEY_ORDER = {
         "SOCIAL_LINKEDIN_URL",
         "SOCIAL_GITHUB_URL",
         "SOCIAL_X_URL",
+        "INDEXNOW_KEY",
     ),
     "slack": (
         "SLACK_ENABLED",
@@ -1659,6 +1660,17 @@ SOCIAL_X_URL = declare(
     secret=False,
     optional=True,
     docs_url="_docs/integrations/site.md#social_x_url",
+)
+INDEXNOW_KEY = declare(
+    key="INDEXNOW_KEY",
+    group="site",
+    label="IndexNow Key",
+    description="Public IndexNow verification key served at /<key>.txt for search engine URL submission verification. 8 to 128 ASCII letters, digits, or dashes. Leave blank to disable.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/site.md#indexnow_key",
 )
 
 # --- Analytics (analytics) ---

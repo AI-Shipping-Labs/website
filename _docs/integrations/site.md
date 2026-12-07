@@ -622,3 +622,28 @@ Prereqs: None.
 Rotation: Safe to change at any time (no redeploy).
 
 Test vs live: Set per-environment values if needed.
+
+## INDEXNOW_KEY
+
+Purpose: Public IndexNow verification key served at `/<key>.txt` with the key
+itself as the plain-text body so search engines can verify URL submissions from
+post-deploy IndexNow pings. Read by `website.indexnow` via
+`get_config("INDEXNOW_KEY", "")`.
+
+Default: empty (endpoint returns 404 when unset).
+
+Without it (blank): `/<key>.txt` returns 404 and IndexNow verification is
+inactive.
+
+Where to find it: Generate a unique 32-character hexadecimal key (valid format:
+8 to 128 ASCII letters, digits, or dashes) and store the same value in
+Studio > Settings > Site (`INDEXNOW_KEY`) and the GitHub Actions secret
+`INDEXNOW_KEY`.
+
+Prereqs: None.
+
+Rotation: Safe to change at any time (no redeploy); update the GitHub Actions
+secret `INDEXNOW_KEY` to match.
+
+Test vs live: Production only; requests on `dev.aishippinglabs.com` always
+return 404.

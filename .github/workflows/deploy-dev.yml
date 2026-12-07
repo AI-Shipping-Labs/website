@@ -773,3 +773,30 @@ jobs:
             --image "${{ steps.identity.outputs.image }}" \
             --digest "${{ steps.image.outputs.digest }}" \
             --sha "${GITHUB_SHA}"
+
+      - name: Restore IndexNow sitemap state
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: .indexnow-state.json
+          key: indexnow-sitemap-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            indexnow-sitemap-state-v1-
+
+      - name: Ping IndexNow for new and updated sitemap URLs
+        continue-on-error: true
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: |
+          uv run python deploy/ping_indexnow.py \
+            --sitemap-url https://aishippinglabs.com/sitemap.xml \
+            --host aishippinglabs.com \
+            --state-file .indexnow-state.json
+
+      - name: Save IndexNow sitemap state
+        if: hashFiles('.indexnow-state.json') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: .indexnow-state.json
+          key: indexnow-sitemap-state-v1-${{ github.run_id }}-${{ github.run_attempt }}

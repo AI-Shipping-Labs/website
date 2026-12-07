@@ -67,7 +67,9 @@ class GatedCoolifyWorkflowTest(SimpleTestCase):
             environment["AISL_DEPLOY_VERIFICATION_API_TOKEN"],
             "${{ secrets.AISL_DEPLOY_VERIFICATION_API_TOKEN }}",
         )
-        for item in deploy["steps"][:-1]:
+        for item in deploy["steps"]:
+            if item.get("name") == "Deploy to Dev":
+                continue
             serialized = yaml.safe_dump(item)
             self.assertNotIn("COOLIFY_TOKEN", serialized)
             self.assertNotIn("AISL_DEPLOY_VERIFICATION_API_TOKEN", serialized)

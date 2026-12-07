@@ -30,7 +30,7 @@ class IndexNowKeyFileViewTest(TestCase):
 
         response = self.client.get(f'/{VALID_KEY}.txt', HTTP_HOST='aishippinglabs.com')
 
-        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, VALID_KEY)
         self.assertEqual(response.content.decode('utf-8'), VALID_KEY)
         self.assertTrue(response['Content-Type'].startswith('text/plain'))
         self.assertEqual(response['Cache-Control'], 'no-store, max-age=0')
@@ -41,7 +41,7 @@ class IndexNowKeyFileViewTest(TestCase):
             clear_config_cache()
             response = self.client.get(f'/{VALID_KEY}.txt', HTTP_HOST='aishippinglabs.com')
 
-        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, VALID_KEY)
         self.assertEqual(response.content.decode('utf-8'), VALID_KEY)
 
     def test_returns_404_when_key_unset(self):
@@ -89,5 +89,4 @@ class IndexNowKeyFileViewTest(TestCase):
 
         response = self.client.get('/robots.txt', HTTP_HOST='aishippinglabs.com')
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('User-agent: *', response.content.decode('utf-8'))
+        self.assertContains(response, 'User-agent: *')

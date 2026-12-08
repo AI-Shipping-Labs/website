@@ -200,3 +200,17 @@ def test_whoami_unreachable_server_is_an_error(monkeypatch):
     monkeypatch.setattr(auth_module, "get_client", lambda: BrokenClient())
     result = CliRunner().invoke(cli, ["whoami"])
     assert result.exit_code != 0
+
+
+def test_login_prompt_goes_to_stderr(monkeypatch):
+    from asl_cli.commands import auth as auth_module
+
+    def fake_login(base_url, **kwargs):
+        kwargs["printer"]("  Confirm this code:  BCDF-GHJK")
+        return {"token": "tok", "user": {"email": "op@example.com"}}
+
+    monkeypatch.setattr(auth_module, "device_login", fake_login)
+    result = CliRunner().invoke(cli, ["login"])
+    assert result.exit_code == 0, result.output
+    assert "Confirm this code:  BCDF-GHJK" in result.stderr
+    assert "Confirm this code" not in result.stdout

@@ -27,7 +27,14 @@ def login(label, timeout):
     """Sign in with the browser device flow and store the credential."""
     base_url = config.resolve_base_url()
     try:
-        credential = device_login(base_url, label=label or default_label("asl CLI"), timeout=timeout)
+        # The prompt goes to stderr unbuffered, like `dtc login`, so a piped or
+        # agent shell sees the code while the CLI is still waiting.
+        credential = device_login(
+            base_url,
+            label=label or default_label("asl CLI"),
+            timeout=timeout,
+            printer=lambda line: click.echo(line, err=True),
+        )
     except DeviceLoginError as exc:
         raise click.ClickException(str(exc))
     email = ""

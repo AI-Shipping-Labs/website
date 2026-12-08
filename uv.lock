@@ -58,7 +58,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=0.105.2" },
     { name = "apispec", specifier = ">=6.6.0" },
     { name = "boto3", specifier = ">=1.42.52" },
-    { name = "community-base", extras = ["django-q"], git = "https://github.com/DataTalksClub/community-base?rev=v0.5.41" },
+    { name = "community-base", extras = ["django-q"], git = "https://github.com/DataTalksClub/community-base?rev=v0.5.45" },
     { name = "croniter", specifier = ">=6.0.0" },
     { name = "cryptography", specifier = ">=50.0.0" },
     { name = "dj-database-url", specifier = ">=3.1.2" },
@@ -173,7 +173,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.1.0" },
-    { name = "community-base", git = "https://github.com/DataTalksClub/community-base?rev=v0.5.41" },
+    { name = "community-base", git = "https://github.com/DataTalksClub/community-base?rev=v0.5.45" },
     { name = "httpx", specifier = ">=0.27.0" },
 ]
 
@@ -370,13 +370,14 @@ wheels = [
 
 [[package]]
 name = "community-base"
-version = "0.5.41"
-source = { git = "https://github.com/DataTalksClub/community-base?rev=v0.5.41#5c7aefc526fd4994af855d20a3301f66f8901556" }
+version = "0.5.45"
+source = { git = "https://github.com/DataTalksClub/community-base?rev=v0.5.45#1985049e96f91d3d9f3351d94e043f705eb156ff" }
 dependencies = [
     { name = "apispec" },
     { name = "cryptography" },
     { name = "django" },
     { name = "django-allauth" },
+    { name = "dtc-shared-auth" },
     { name = "markdown" },
     { name = "nh3" },
     { name = "pyjwt" },
@@ -617,6 +618,11 @@ sdist = { url = "https://files.pythonhosted.org/packages/e0/4d/f332313098c1de1b2
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/5f/ed01f9a3cdffbd5a008556fc7b2a08ddb1cc6ace7effa7340604b1d16699/docstring_parser-0.18.0-py3-none-any.whl", hash = "sha256:b3fcbed555c47d8479be0796ef7e19c2670d428d72e96da63f3a40122860374b", size = 22484, upload-time = "2026-04-14T04:09:18.638Z" },
 ]
+
+[[package]]
+name = "dtc-shared-auth"
+version = "0.2.0"
+source = { git = "https://github.com/DataTalksClub/auth?rev=06bee94a266aa4df87ae2f6df6a9fac6108d7859#06bee94a266aa4df87ae2f6df6a9fac6108d7859" }
 
 [[package]]
 name = "execnet"

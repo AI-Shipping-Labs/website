@@ -52,7 +52,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.1.0" },
-    { name = "community-base", git = "https://github.com/DataTalksClub/community-base?rev=v0.5.38" },
+    { name = "community-base", git = "https://github.com/DataTalksClub/community-base?rev=v0.5.45" },
     { name = "httpx", specifier = ">=0.27.0" },
 ]
 
@@ -276,13 +276,14 @@ wheels = [
 
 [[package]]
 name = "community-base"
-version = "0.5.38"
-source = { git = "https://github.com/DataTalksClub/community-base?rev=v0.5.38#7c05efcb50c117fd5af629b153f27bf71e63c152" }
+version = "0.5.45"
+source = { git = "https://github.com/DataTalksClub/community-base?rev=v0.5.45#1985049e96f91d3d9f3351d94e043f705eb156ff" }
 dependencies = [
     { name = "apispec" },
     { name = "cryptography" },
     { name = "django" },
     { name = "django-allauth" },
+    { name = "dtc-shared-auth" },
     { name = "markdown" },
     { name = "nh3" },
     { name = "pyjwt" },
@@ -380,6 +381,11 @@ sdist = { url = "https://files.pythonhosted.org/packages/3e/36/bf94a4ba9dc77ee28
 wheels = [
     { url = "https://files.pythonhosted.org/packages/97/8c/b497051da2f3d0727eacaf8e91d0557af3e5d3da2087a08553082e1ef0ff/django_allauth-65.21.1-py3-none-any.whl", hash = "sha256:7bdf018c9f3f0a32c80677f84e7777272d9c833b180bd6734314c4831c802a9e", size = 2078751, upload-time = "2026-10-30T18:27:31.165Z" },
 ]
+
+[[package]]
+name = "dtc-shared-auth"
+version = "0.2.0"
+source = { git = "https://github.com/DataTalksClub/auth?rev=06bee94a266aa4df87ae2f6df6a9fac6108d7859#06bee94a266aa4df87ae2f6df6a9fac6108d7859" }
 
 [[package]]
 name = "h11"

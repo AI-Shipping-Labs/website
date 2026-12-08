@@ -10,9 +10,9 @@ import httpx
 import pytest
 from asl_cli.cli import cli
 from click.testing import CliRunner
+from community_base.device_login import DeviceLoginError, device_login
 
 from asl_cli import config
-from asl_cli import device_flow as device_flow_module
 
 
 @pytest.fixture(autouse=True)
@@ -38,9 +38,16 @@ class FakeHTTP:
         self.script = list(script)
         self.posts = []
 
-    def post(self, path, json=None):
-        self.posts.append((path, json))
-        return self.script.pop(0)
+    def post(self, url, json=None, timeout=None):
+        self.posts.append((url, json))
+        item = self.script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def _no_sleep(_seconds):
+    return None
 
 
 def _offer():
@@ -50,8 +57,17 @@ def _offer():
         "verification_uri": "https://aishippinglabs.com/device/",
         "verification_uri_complete": "https://aishippinglabs.com/device/?code=BCDF-GHJK",
         "expires_in": 600,
-        "interval": 0.01,
+        "interval": 1,
     }
+
+
+def test_asl_login_uses_the_shared_community_base_loop():
+    import community_base.device_login as shared
+    import dtc_device_login
+    from asl_cli.commands import auth as auth_module
+
+    assert auth_module.device_login is shared.device_login
+    assert auth_module.DeviceLoginError is dtc_device_login.DeviceLoginError
 
 
 def test_device_flow_prints_code_and_url_but_never_device_code():
@@ -63,56 +79,72 @@ def test_device_flow_prints_code_and_url_but_never_device_code():
             FakeResponse(200, {"token": "tok", "user": {"email": "op@example.com"}}),
         ]
     )
-    credential = device_flow_module.device_login(
-        "https://aishippinglabs.com", printer=printed.append, client=http
-    )
+    credential = device_login("https://aishippinglabs.com", printer=printed.append, client=http, sleeper=_no_sleep)
     assert credential["token"] == "tok"
-    assert any("BCDF-GHJK" in line for line in printed)
+    assert any("Confirm this code:  BCDF-GHJK" in line for line in printed)
     assert any("/device/?code=BCDF-GHJK" in line for line in printed)
     assert not any("cbdl_secret" in line for line in printed)
+    assert http.posts[0][0] == "https://aishippinglabs.com/api/auth/device"
+
+
+def test_device_flow_retries_transient_network_errors():
+    http = FakeHTTP(
+        [
+            FakeResponse(200, _offer()),
+            httpx.ConnectError("TLS handshake timeout"),
+            FakeResponse(503, {}),
+            FakeResponse(200, {"token": "tok"}),
+        ]
+    )
+    credential = device_login("https://aishippinglabs.com", printer=lambda line: None, client=http, sleeper=_no_sleep)
+    assert credential["token"] == "tok"
 
 
 def test_device_flow_denied_and_expired():
-    with pytest.raises(device_flow_module.DeviceLoginError) as denied:
-        device_flow_module.device_login(
+    with pytest.raises(DeviceLoginError) as denied:
+        device_login(
             "https://aishippinglabs.com",
             printer=lambda line: None,
+            sleeper=_no_sleep,
             client=FakeHTTP(
-                [FakeResponse(200, _offer()), FakeResponse(400, {"error": "access_denied"})]
+                [
+                    FakeResponse(200, _offer()),
+                    FakeResponse(
+                        400,
+                        {
+                            "error": "access_denied",
+                            "error_description": "The login was denied in the browser.",
+                        },
+                    ),
+                ]
             ),
         )
     assert denied.value.code == "access_denied"
-    with pytest.raises(device_flow_module.DeviceLoginError) as expired:
-        device_flow_module.device_login(
+    assert str(denied.value) == "The login was denied in the browser."
+    with pytest.raises(DeviceLoginError) as expired:
+        device_login(
             "https://aishippinglabs.com",
             printer=lambda line: None,
-            client=FakeHTTP(
-                [FakeResponse(200, _offer()), FakeResponse(400, {"error": "expired_token"})]
-            ),
+            sleeper=_no_sleep,
+            client=FakeHTTP([FakeResponse(200, _offer()), FakeResponse(400, {"error": "expired_token"})]),
         )
     assert expired.value.code == "expired_token"
 
 
 def test_stored_credential_round_trip_with_strict_perms():
-    path = config.write_stored_credential(
-        base_url="https://aishippinglabs.com", token="tok", email="op@example.com"
-    )
+    path = config.write_stored_credential(base_url="https://aishippinglabs.com", token="tok", email="op@example.com")
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     assert config.read_stored_credential("https://aishippinglabs.com") == "tok"
     assert config.resolve_staff_token() == "tok"
 
 
 def test_stored_credential_ignored_for_other_base_url():
-    config.write_stored_credential(
-        base_url="https://aishippinglabs.com", token="tok", email="op@example.com"
-    )
+    config.write_stored_credential(base_url="https://aishippinglabs.com", token="tok", email="op@example.com")
     assert config.read_stored_credential("http://localhost:8000") is None
 
 
 def test_env_token_wins_over_stored_file(monkeypatch):
-    config.write_stored_credential(
-        base_url="https://aishippinglabs.com", token="stored", email="op@example.com"
-    )
+    config.write_stored_credential(base_url="https://aishippinglabs.com", token="stored", email="op@example.com")
     monkeypatch.setenv("ASL_API_TOKEN", "from-env")
     assert config.resolve_staff_token() == "from-env"
 
@@ -133,9 +165,7 @@ def test_login_command_stores_credential(monkeypatch):
 
 
 def test_logout_command_clears_file():
-    config.write_stored_credential(
-        base_url="https://aishippinglabs.com", token="tok", email="op@example.com"
-    )
+    config.write_stored_credential(base_url="https://aishippinglabs.com", token="tok", email="op@example.com")
     result = CliRunner().invoke(cli, ["logout"])
     assert result.exit_code == 0, result.output
     assert config.read_stored_credential("https://aishippinglabs.com") is None

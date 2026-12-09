@@ -307,7 +307,7 @@ class CourseAnnouncementSharedComposerEntryTest(TestCase):
         self.assertEqual(links, [compose_url])
 
         composer = self.client.get(compose_url)
-        self.assertEqual(composer.status_code, 200)
+        self.assertContains(composer, 'Composer course - Spring')
         self.assertEqual(composer.context['resolved'].scope_label, 'Composer course - Spring')
         self.assertEqual(
             [r.email for r in composer.context['resolved'].recipients],

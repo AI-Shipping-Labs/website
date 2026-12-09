@@ -215,7 +215,7 @@ class ServiceAnnouncementStarterTemplateTest(TestCase):
 
         response = self.client.get(url)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "studio/email_templates/edit.html")
         initial = response.context["initial"]
         self.assertEqual(initial["subject"], "{{ subject }}")
         self.assertEqual(initial["markdown_body"], "{{ body }}")

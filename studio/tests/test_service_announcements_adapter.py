@@ -84,7 +84,6 @@ class AislServiceAnnouncementAdapterTests(TestCase):
             kwargs={"scope_type": "course_cohort", "scope_id": str(self.cohort_1.pk)},
         )
         resp = self.client.get(url)
-        self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "AISL Course - Cohort 1")
 
         with self.captureOnCommitCallbacks(execute=True):
@@ -123,5 +122,4 @@ class AislServiceAnnouncementAdapterTests(TestCase):
                 "action": "preview",
             },
         )
-        self.assertEqual(preview.status_code, 200)
         self.assertContains(preview, "Send to 1 recipient")

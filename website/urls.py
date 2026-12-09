@@ -1,4 +1,5 @@
 from community_base.api.registry import urlpatterns as community_api_urlpatterns
+from community_base.mail.studio_urls import announcement_urlpatterns
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
@@ -112,7 +113,10 @@ urlpatterns = [
     path('studio/', include('studio.urls')),
     # A2.3: package content-sync Studio routes (list/edit/history/worker/manual sync).
     path('studio/', include('community_base.content_sync.studio_urls')),
-    path('studio/mail/', include('community_base.mail.studio_urls')),
+    # Shared registrant announcements only (community-base v0.5.46). The
+    # package's other mail Studio pages would duplicate AISL's own Email
+    # templates editor, so they stay unmounted.
+    path('studio/mail/', include(announcement_urlpatterns())),
     path('', include('triggers.urls')),
     path('studio/triggers/', include('triggers.studio_urls')),
     # A7.1: wiki and documentation served from the shared package app.

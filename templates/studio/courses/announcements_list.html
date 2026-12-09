@@ -13,6 +13,11 @@
     <i data-lucide="plus" class="h-4 w-4"></i>
     <span>New announcement</span>
   </a>
+  {% if cohorts %}{% studio_overflow_menu %}
+    {% for cohort in cohorts %}
+    <a href="{% url 'community_base_mail_announcement_compose' scope_type='course_cohort' scope_id=cohort.pk %}" class="flex min-h-[44px] w-full items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent" data-testid="announcement-email-cohort"><i data-lucide="mail" class="h-4 w-4"></i><span>Email {{ cohort.name }} learners</span></a>
+    {% endfor %}
+  {% endstudio_overflow_menu %}{% endif %}
 {% endstudio_header_actions %}
 
 <form method="get" class="mb-6 flex flex-wrap items-end gap-3">

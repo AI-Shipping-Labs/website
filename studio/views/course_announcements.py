@@ -137,6 +137,9 @@ def announcement_list(request, course_id):
             )
     return render(request, 'studio/courses/announcements_list.html', {
         'course': course,
+        # Each cohort opens the shared registrant-email composer
+        # (community-base service announcements) for that cohort only.
+        'cohorts': ordered_course_cohorts(course),
         'status': status,
         'page': pager['page'],
         **pager,

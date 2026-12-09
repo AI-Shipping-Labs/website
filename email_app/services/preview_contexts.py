@@ -293,6 +293,19 @@ PREVIEW_CONTEXTS = {
         'course_url': '/courses/ai-dev-tools/home/announcements',
         'site_url': 'https://aishippinglabs.com',
     },
+    # Shared registrant announcement: the package's shared context plus the
+    # per-recipient scope fields the AISL adapter adds.
+    'service_announcement': {
+        'announcement_id': '00000000-0000-0000-0000-000000000000',
+        'scope_type': 'event',
+        'scope_id': '1',
+        'scope_label': 'Agents in production: live Q&A',
+        'event_title': 'Agents in production: live Q&A',
+        'subject': 'Room change for tomorrow',
+        'body': 'We moved to a **new Zoom link**. Use the button on the event page.',
+        'body_html': '<p>We moved to a <strong>new Zoom link</strong>. Use the button on the event page.</p>',
+        'site_url': 'https://aishippinglabs.com',
+    },
     'event_reminder': {
         'user_name': 'Ada',
         'event_title': 'AI Shipping Workshop',

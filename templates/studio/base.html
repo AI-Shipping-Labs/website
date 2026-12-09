@@ -734,6 +734,15 @@ rail rule below is scoped to ``min-width: 768px``.
               </a>
             </li>
             <li>
+              <a href="{% url 'community_base_mail_announcements' %}"
+                 class="flex items-center space-x-3 px-3 py-2 rounded-lg text-sm {% if state.active_destination == 'service_announcements' %}bg-secondary text-foreground{% else %}text-muted-foreground hover:text-foreground hover:bg-secondary{% endif %} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                 {% if state.active_destination == 'service_announcements' %}aria-current="page"{% endif %}
+                 data-testid="studio-nav-registrant-emails">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Registrant emails</span>
+              </a>
+            </li>
+            <li>
               <a href="{% url 'studio_email_template_list' %}"
                  class="flex items-center space-x-3 px-3 py-2 rounded-lg text-sm {% if state.active_destination == 'email_templates' %}bg-secondary text-foreground{% else %}text-muted-foreground hover:text-foreground hover:bg-secondary{% endif %} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                  {% if state.active_destination == 'email_templates' %}aria-current="page"{% endif %}>

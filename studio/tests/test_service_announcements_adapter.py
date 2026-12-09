@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from community_base.mail.models import EmailDelivery, ServiceAnnouncement
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from community_base.mail.models import EmailDelivery, ServiceAnnouncement
 from content.models import Cohort, CohortEnrollment, Course, Enrollment
 from events.models import Event, EventRegistration, EventSeries
 

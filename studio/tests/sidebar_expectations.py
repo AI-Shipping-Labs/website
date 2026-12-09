@@ -7,8 +7,8 @@ means updating this file; the Django test fails fast if it is stale.
 """
 
 # Total sidebar anchors rendered for a staff user / a superuser.
-STAFF_ANCHOR_COUNT = 51
-SUPERUSER_ANCHOR_COUNT = 54
+STAFF_ANCHOR_COUNT = 52
+SUPERUSER_ANCHOR_COUNT = 55
 
 # Labels of the People section, in render order (superuser view).
 PEOPLE_LABELS = [

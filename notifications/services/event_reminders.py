@@ -9,13 +9,14 @@ the same timing windows, content formatting, and idempotent reminder logic.
 
 import logging
 
-from accounts.services.timezones import format_user_datetime
 from community_base.events.reminder_engine import (
     AudienceMember,
     AudienceReason,
     preview_event_reminders,
     run_reminder_cycle,
 )
+
+from accounts.services.timezones import format_user_datetime
 
 logger = logging.getLogger(__name__)
 

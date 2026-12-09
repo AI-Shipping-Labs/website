@@ -47,7 +47,7 @@ def send_package_mail(
     ensure_no_rendered_urls(template_name, context)
     to_email = (recipient_email or getattr(user, "email", "") or "").strip()
     key = idempotency_key or f"{template_name}:{uuid4().hex}"
-    sender = _relay_sender(template_name)
+    sender = relay_sender(template_name)
     extra = _mail_extra(template_name, cc, bcc)
     with transaction.atomic():
         return package_send(
@@ -63,7 +63,8 @@ def _saved_user(user):
     return None
 
 
-def _relay_sender(template_name):
+def relay_sender(template_name):
+    """Relay sender id (local part) configured for this mail purpose."""
     sender = get_sender_for_email_type(template_name)
     if "@" in sender:
         return sender.split("@")[0]

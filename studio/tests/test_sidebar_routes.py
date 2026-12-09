@@ -112,6 +112,9 @@ class SidebarRouteMapTest(TestCase):
             'studio_persona_edit': ('onboarding', 'personas'),
             'studio_campaign_detail': ('communication', 'campaigns'),
             'studio_email_template_edit': ('communication', 'email_templates'),
+            'community_base_mail_announcement_compose': (
+                'communication', 'service_announcements',
+            ),
             'studio_utm_campaign_detail': ('tracking', 'utm_campaigns'),
             'studio_utm_campaign_analytics': ('tracking', 'utm_analytics'),
             'studio_signup_analytics': ('tracking', 'signup_analytics'),

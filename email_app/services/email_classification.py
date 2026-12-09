@@ -130,6 +130,12 @@ TRANSACTIONAL_EMAIL_TYPES = {
     # Transactional because enrollment is an explicit sign-up; newsletter
     # unsubscribed does not suppress; bounce/complaint still do.
     "course_announcement",
+    # Shared registrant announcement (community-base v0.5.46): staff email
+    # to an event's registrants, a series' registrants or a course cohort's
+    # enrolled learners. Same standing as course_announcement and the event
+    # mails: registration/enrollment is an explicit sign-up, so a newsletter
+    # unsubscribe does not suppress it; bounce/complaint still do.
+    "service_announcement",
     # Staff recorded a homework or project submission for the member
     # (``POST /api/submissions/on-behalf`` with ``notify``). Transactional:
     # it is about the member's own coursework record.

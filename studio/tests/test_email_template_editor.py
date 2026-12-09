@@ -1,3 +1,4 @@
+import re
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -53,7 +54,8 @@ class RelayTemplateEditorTest(TestCase):
         self.assertContains(response, "Compatibility template")
         self.assertNotContains(response, "relay-inbound-forward")
         self.assertContains(response, "Sends use v2", count=1)
-        self.assertContains(response, "Sends use v1", count=1)
+        # raw_transactional plus the service_announcement starter Relay lacks.
+        self.assertContains(response, "Sends use v1", count=2)
 
     @patch("studio.views.email_templates.configured_template_client")
     def test_save_updates_relay_draft_without_publishing(self, configured):
@@ -163,3 +165,91 @@ class RelayTemplateEditorTest(TestCase):
 
         self.assertEqual(response.status_code, 404)
         configured.assert_not_called()
+
+
+class ServiceAnnouncementStarterTemplateTest(TestCase):
+    """Studio can create the shared announcement template Relay lacks."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = User.objects.create_user(
+            email="starter-staff@example.com", password="test-pass", is_staff=True,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    @staticmethod
+    def _relay_without_service_announcement(configured):
+        relay = configured.return_value
+        course_template = relay_template(
+            "course_announcement", category="courses", default_sender_id="content",
+        )
+
+        def template(key):
+            if key == "course_announcement":
+                return course_template
+            raise RelayTemplateError("relay_http_404")
+
+        relay.template.side_effect = template
+        relay.templates.return_value = (course_template,)
+        return relay
+
+    @patch("studio.views.email_templates.configured_template_client")
+    def test_list_offers_create_for_missing_starter(self, configured):
+        self._relay_without_service_announcement(configured)
+
+        response = self.client.get(reverse("studio_email_template_list"))
+
+        row = re.search(
+            r'<tr data-template-name="service_announcement">(.*?)</tr>',
+            response.content.decode(), re.S,
+        ).group(1)
+        self.assertIn("Not in Relay yet", row)
+        self.assertIn(">Create<", row)
+
+    @patch("studio.views.email_templates.configured_template_client")
+    def test_open_missing_starter_prefills_and_save_creates_it(self, configured):
+        relay = self._relay_without_service_announcement(configured)
+        url = reverse("studio_email_template_edit", args=["service_announcement"])
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        initial = response.context["initial"]
+        self.assertEqual(initial["subject"], "{{ subject }}")
+        self.assertEqual(initial["markdown_body"], "{{ body }}")
+        self.assertEqual(initial["category"], "courses")
+        self.assertEqual(initial["default_sender_id"], "content")
+        relay.versions.assert_not_called()
+
+        relay.save_draft.return_value = relay_template(
+            "service_announcement", subject="{{ subject }}",
+        )
+        relay.versions.return_value = ()
+        self.client.post(url, {
+            "name": "Service announcement",
+            "subject": "{{ subject }}",
+            "markdown_body": "{{ body }}",
+            "category": "courses",
+            "default_sender_id": "content",
+            "is_active": "on",
+            "markdown_layout_context": "on",
+        })
+
+        key, draft = relay.save_draft.call_args.args
+        self.assertEqual(key, "service_announcement")
+        self.assertEqual(draft["markdown_body"], "{{ body }}")
+
+    @patch("studio.views.email_templates.configured_template_client")
+    def test_unknown_missing_template_still_redirects(self, configured):
+        configured.return_value.template.side_effect = RelayTemplateError("relay_http_404")
+
+        response = self.client.get(
+            reverse("studio_email_template_edit", args=["no_such_template"]),
+        )
+
+        self.assertRedirects(
+            response, reverse("studio_email_template_list"),
+            fetch_redirect_response=False,
+        )

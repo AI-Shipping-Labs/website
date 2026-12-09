@@ -1,6 +1,7 @@
 """Studio course announcement authoring (issue #1942)."""
 
 import datetime
+import re
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -256,3 +257,59 @@ class StudioCourseAnnouncementTest(TestCase):
         request = type('R', (), {'user': self.staff})()
         self.assertFalse(model_admin.has_add_permission(request))
         self.assertFalse(model_admin.has_delete_permission(request))
+
+
+class CourseAnnouncementSharedComposerEntryTest(TestCase):
+    """The course announcement page opens the shared registrant composer."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = User.objects.create_user(
+            email='studio-staff-composer@test.com', password='pw', is_staff=True,
+        )
+        cls.course = Course.objects.create(
+            title='Composer course', slug='composer-course', status='published',
+        )
+        cls.cohort = Cohort.objects.create(
+            course=cls.course, name='Spring', external_key='spring',
+        )
+        other_course = Course.objects.create(
+            title='Other course', slug='other-composer-course', status='published',
+        )
+        cls.other_cohort = Cohort.objects.create(
+            course=other_course, name='Elsewhere', external_key='elsewhere',
+        )
+        learner = User.objects.create_user(email='learner-composer@test.com')
+        Enrollment.objects.create(user=learner, course=cls.course)
+        CohortEnrollment.objects.create(user=learner, cohort=cls.cohort)
+        outsider = User.objects.create_user(email='outsider-composer@test.com')
+        Enrollment.objects.create(user=outsider, course=other_course)
+        CohortEnrollment.objects.create(user=outsider, cohort=cls.other_cohort)
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def test_each_course_cohort_links_to_its_own_composer(self):
+        response = self.client.get(
+            reverse(
+                'studio_course_announcement_list',
+                kwargs={'course_id': self.course.pk},
+            ),
+        )
+        links = re.findall(
+            r'href="([^"]+)"[^>]*data-testid="announcement-email-cohort"',
+            response.content.decode(),
+        )
+        compose_url = reverse(
+            'community_base_mail_announcement_compose',
+            kwargs={'scope_type': 'course_cohort', 'scope_id': self.cohort.pk},
+        )
+        self.assertEqual(links, [compose_url])
+
+        composer = self.client.get(compose_url)
+        self.assertEqual(composer.status_code, 200)
+        self.assertEqual(composer.context['resolved'].scope_label, 'Composer course - Spring')
+        self.assertEqual(
+            [r.email for r in composer.context['resolved'].recipients],
+            ['learner-composer@test.com'],
+        )

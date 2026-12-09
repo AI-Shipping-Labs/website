@@ -462,6 +462,13 @@ SIDEBAR_ROUTE_FAMILIES = (
         'studio_campaign_unschedule',
         'studio_campaign_wave_release',
     )),
+    # Shared registrant announcements (community-base): history, composer
+    # and per-announcement Relay delivery status.
+    ('communication', 'service_announcements', (
+        'community_base_mail_announcements',
+        'community_base_mail_announcement_compose',
+        'community_base_mail_announcement_detail',
+    )),
     ('communication', 'email_templates', (
         'studio_email_template_list',
         'studio_email_template_edit',

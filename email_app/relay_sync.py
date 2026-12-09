@@ -30,13 +30,11 @@ from django.db import transaction
 from django.dispatch import receiver
 
 from accounts.utils.bounce import mark_permanent_bounce, record_soft_bounce
+from email_app.relay_scope import RELAY_AUDIENCE, RELAY_CLIENT
 
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
-
-RELAY_AUDIENCE = "aisl"
-RELAY_CLIENT = "aisl-website"
 
 # Relay delivers the double opt-in message from this client-owned template;
 # importing the template into the development Relay tenant is A6.1 work.

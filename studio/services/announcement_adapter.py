@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
-from django.urls import reverse
-
 from community_base.mail.announcements import (
     AnnouncementError,
     AnnouncementRecipient,
     AudienceOption,
     ResolvedAudience,
 )
+from django.urls import reverse
+
 from content.models.cohort import Cohort
 from content.models.enrollment import Enrollment
+from email_app.package_mail import relay_sender
 from events.models import Event, EventRegistration, EventSeries, SeriesRegistration
+
+MAIL_PURPOSE = "service_announcement"
 
 
 class AislAnnouncementAdapter:
@@ -73,7 +76,8 @@ class AislAnnouncementAdapter:
             recipients=recipients,
             back_url=reverse("studio_event_edit", kwargs={"event_id": event.pk}),
             back_label=event.title,
-            mail_purpose="service_announcement",
+            mail_purpose=MAIL_PURPOSE,
+            sender_id=relay_sender(MAIL_PURPOSE),
             mail_category="events",
         )
 
@@ -111,7 +115,8 @@ class AislAnnouncementAdapter:
             recipients=recipients,
             back_url=reverse("studio_event_series_detail", kwargs={"series_id": series.pk}),
             back_label=series.name,
-            mail_purpose="service_announcement",
+            mail_purpose=MAIL_PURPOSE,
+            sender_id=relay_sender(MAIL_PURPOSE),
             mail_category="events",
         )
 
@@ -162,6 +167,7 @@ class AislAnnouncementAdapter:
                 "studio_course_announcement_list", kwargs={"course_id": cohort.course_id}
             ),
             back_label=cohort.course.title,
-            mail_purpose="service_announcement",
+            mail_purpose=MAIL_PURPOSE,
+            sender_id=relay_sender(MAIL_PURPOSE),
             mail_category="courses",
         )

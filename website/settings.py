@@ -13,6 +13,9 @@ import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+# Import-free constants module; the shared Relay batch scope below names it.
+from email_app.relay_scope import RELAY_AUDIENCE, RELAY_CLIENT
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -1037,6 +1040,11 @@ COMMUNITY_BASE = {
     'RELAY_BASE_URL': _lazy_package_setting(_package_relay_base_url),
     'RELAY_API_KEY': _lazy_package_setting(_package_relay_api_key),
     'RELAY_WEBHOOK_SECRET': os.getenv('RELAY_WEBHOOK_SECRET', ''),
+    # Shared registrant announcements (community-base v0.5.46): the package
+    # submits each announcement to Relay as one batch, scoped to the same
+    # audience/client pair as the contacts mirror (email_app.relay_scope).
+    'RELAY_AUDIENCE': RELAY_AUDIENCE,
+    'RELAY_CLIENT': RELAY_CLIENT,
     'SERVICE_ANNOUNCEMENT_ADAPTER': 'studio.services.announcement_adapter.AislAnnouncementAdapter',
     'STUDIO_TITLE': 'AI Shipping Labs Studio',
     # Issue #1696 phase 4: coursework without its Studio section (it needs

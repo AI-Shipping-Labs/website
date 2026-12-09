@@ -43,6 +43,7 @@ TEMPLATE_DISPLAY_ORDER = [
     'event_reminder',
     'content_comment',
     'course_announcement',
+    'service_announcement',
     'submission_recorded',
     'event_recap_ready',
     'cancellation',
@@ -108,6 +109,7 @@ TEMPLATE_SENT_WHEN = {
     'submission_recorded': 'Sent when staff record a homework or project submission on a member\'s behalf and choose to notify them.',
     'post_event_followup': 'Sent to registered attendees after an event with its follow-up resources.',
     'premium_welcome': 'Sent when a member first receives Premium membership access.',
+    'service_announcement': 'Sent when staff emails the registrants of an event or event series, or the enrolled learners of a course cohort, from the shared announcement composer.',
     'series_cancellation': 'Sent to registrants when one session in an event series is cancelled, with the calendar cancellation update.',
     'series_registration': 'Sent after a member registers for an event series, with the calendar invitation for its sessions.',
     'series_update': 'Sent to registrants when event-series session details change, with the updated calendar invitation.',
@@ -145,6 +147,13 @@ def email_template_list(request):
         for row in configured_template_client().templates():
             if row.get("key") not in INTERNAL_TEMPLATE_KEYS:
                 visible.append(row)
+        present = {row.get("key") for row in visible}
+        # A starter Relay does not hold yet stays visible so staff can create it.
+        visible.extend(
+            {"key": name, "subject": "", "missing": True}
+            for name in STARTER_DRAFTS
+            if name not in present
+        )
         rows = _ordered_templates(visible)
     except RelayTemplateError as error:
         rows = ()
@@ -191,17 +200,61 @@ def _require_manageable_template(template_name, *, allow_read_only=False):
         raise Http404("This Relay template cannot be managed in Studio.")
 
 
+# Templates this site sends that Relay may not hold yet. Opening one that is
+# missing starts from this draft, and the first save creates it at Relay
+# (PUT upserts). Body fields come from the shared announcement context.
+STARTER_DRAFTS = {
+    'service_announcement': {
+        'name': 'Service announcement',
+        'description': TEMPLATE_SENT_WHEN['service_announcement'],
+        'subject': '{{ subject }}',
+        'markdown_body': '{{ body }}',
+        'html_body': '',
+        'text_body': '',
+    },
+}
+# Category, sender and layout of a starter follow an existing template that
+# goes to the same people, so the new one is delivered the same way.
+STARTER_DRAFT_SETTINGS_FROM = {'service_announcement': 'course_announcement'}
+STARTER_SETTINGS_FIELDS = ('category', 'default_sender_id', 'markdown_layout_context')
+
+
+def _starter_template(client, template_name):
+    draft = dict(STARTER_DRAFTS[template_name], key=template_name, is_active=True)
+    reference = STARTER_DRAFT_SETTINGS_FROM.get(template_name)
+    if reference:
+        existing = client.template(reference)
+        draft.update({field: existing.get(field) for field in STARTER_SETTINGS_FIELDS if field in existing})
+    return draft
+
+
+def _template_or_starter(client, template_name):
+    """Relay's template, or the starter draft for a known one Relay lacks."""
+    try:
+        return client.template(template_name), True
+    except RelayTemplateError as error:
+        if error.code != 'relay_http_404' or template_name not in STARTER_DRAFTS:
+            raise
+    return _starter_template(client, template_name), False
+
+
 @staff_required
 def email_template_edit(request, template_name):
     """Read or save a Relay draft. Publishing remains a separate action."""
     _require_manageable_template(template_name)
     try:
         client = configured_template_client()
-        template = client.template(template_name)
+        template, exists = _template_or_starter(client, template_name)
+        if not exists and request.method != 'POST':
+            messages.info(
+                request,
+                f'Relay has no "{template_name}" template yet. Save this draft to create it, then publish it.',
+            )
         if request.method == "POST":
             template = client.save_draft(template_name, _draft_from_post(request, template))
             messages.success(request, f'Saved Relay draft for "{template_name}".')
-        versions = client.versions(template_name)
+            exists = True
+        versions = client.versions(template_name) if exists else ()
     except RelayTemplateError as error:
         messages.error(request, _relay_error_message(error))
         return redirect("studio_email_template_list")

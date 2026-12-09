@@ -206,6 +206,7 @@ class StudioSidebarStructureTest(TestCase):
         # Communication
         ('/studio/notifications/', 'Notifications'),
         ('/studio/campaigns/', 'Email campaigns'),
+        ('/studio/mail/announcements/', 'Registrant emails'),
         ('/studio/email-templates/', 'Email templates'),
         ('/studio/announcement/', 'Site banner'),
         # Tracking

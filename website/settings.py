@@ -1037,6 +1037,7 @@ COMMUNITY_BASE = {
     'RELAY_BASE_URL': _lazy_package_setting(_package_relay_base_url),
     'RELAY_API_KEY': _lazy_package_setting(_package_relay_api_key),
     'RELAY_WEBHOOK_SECRET': os.getenv('RELAY_WEBHOOK_SECRET', ''),
+    'SERVICE_ANNOUNCEMENT_ADAPTER': 'studio.services.announcement_adapter.AislAnnouncementAdapter',
     'STUDIO_TITLE': 'AI Shipping Labs Studio',
     # Issue #1696 phase 4: coursework without its Studio section (it needs
     # community_base.accounts, which AISL does not install) or its member API

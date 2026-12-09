@@ -112,6 +112,7 @@ urlpatterns = [
     path('studio/', include('studio.urls')),
     # A2.3: package content-sync Studio routes (list/edit/history/worker/manual sync).
     path('studio/', include('community_base.content_sync.studio_urls')),
+    path('studio/mail/', include('community_base.mail.studio_urls')),
     path('', include('triggers.urls')),
     path('studio/triggers/', include('triggers.studio_urls')),
     # A7.1: wiki and documentation served from the shared package app.

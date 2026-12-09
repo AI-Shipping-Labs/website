@@ -1,0 +1,89 @@
+{% extends "community_base/studio/base.html" %}
+{% load studio_filters %}
+{% load date_formatting %}
+{% comment %}
+  AISL override of the community-base registrant-email history (package
+  v0.5.46, community_base/mail/announcements/list.html). Same context and
+  data-testids; AISL Studio naming ("Registrant emails"), the shared
+  studio-select filter chrome, the canonical fresh/filter empty states and
+  operator_datetime. Re-check against the package template when the
+  community-base pin moves.
+{% endcomment %}
+
+{% block studio_title %}Registrant emails{% endblock %}
+
+{% block content %}{% block studio_content %}
+{% studio_header_actions title="Registrant emails" subtitle="Emails sent to the people registered for an event, an event series or a course cohort." %}{% endstudio_header_actions %}
+
+{% if announcements or selected_scope_type or selected_status %}
+<div class="space-y-6">
+  <form method="get" class="flex flex-wrap items-end gap-3" data-testid="announcement-filter-form">
+    <div>
+      <label for="filter-scope" class="block text-xs font-medium text-muted-foreground mb-1">Scope</label>
+      <select id="filter-scope" name="scope_type" class="studio-select bg-secondary border border-border rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent">
+        <option value="" {% if not selected_scope_type %}selected{% endif %}>All scopes</option>
+        <option value="event" {% if selected_scope_type == "event" %}selected{% endif %}>Event</option>
+        <option value="course_cohort" {% if selected_scope_type == "course_cohort" %}selected{% endif %}>Course cohort</option>
+        <option value="event_series" {% if selected_scope_type == "event_series" %}selected{% endif %}>Event series</option>
+      </select>
+    </div>
+    <div>
+      <label for="filter-status" class="block text-xs font-medium text-muted-foreground mb-1">Status</label>
+      <select id="filter-status" name="status" class="studio-select bg-secondary border border-border rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent">
+        <option value="" {% if not selected_status %}selected{% endif %}>All statuses</option>
+        {% for value, label in statuses %}
+        <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border bg-secondary px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+      Filter
+    </button>
+  </form>
+
+  <div class="{% studio_list_class 'wrapper' %}">
+    <table class="{% studio_list_class 'table' %}">
+      <thead class="{% studio_list_class 'thead' %}">
+        <tr>
+          <th class="{% studio_list_class 'th' %}">Subject</th>
+          <th class="{% studio_list_class 'th' %}">Audience</th>
+          <th class="{% studio_list_class 'th' %}">Status</th>
+          <th class="{% studio_list_class 'th' %}">Recipients</th>
+          <th class="{% studio_list_class 'th' 'right' %}">Created</th>
+        </tr>
+      </thead>
+      <tbody class="{% studio_list_class 'tbody' %}">
+        {% for item in announcements %}
+        {% with summary=summaries|dict_get:item.pk %}
+        <tr class="{% studio_list_class 'row' %}" data-testid="announcement-history-row">
+          <td class="px-6 py-3 text-sm font-medium text-foreground" data-label="Subject">
+            <a href="{% url 'community_base_mail_announcement_detail' announcement_id=item.pk %}" class="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+              {{ item.subject }}
+            </a>
+          </td>
+          <td class="px-6 py-3 text-sm text-muted-foreground" data-label="Audience">
+            {{ item.scope_label|default:item.scope_id }}
+          </td>
+          <td class="px-6 py-3 text-sm" data-label="Status">
+            {% studio_status_badge summary.status summary.status_label %}
+          </td>
+          <td class="px-6 py-3 text-sm text-muted-foreground" data-label="Sent">
+            <span data-testid="announcement-list-sent">{{ summary.sent_count }}/{{ summary.recipient_count }}</span>{% if summary.suppressed_count %} ({{ summary.suppressed_count }} suppressed){% endif %}
+          </td>
+          <td class="px-6 py-3 text-right text-sm text-muted-foreground" data-label="Created">
+            {{ item.created_at|operator_datetime }}
+          </td>
+        </tr>
+        {% endwith %}
+        {% empty %}
+        {% url 'community_base_mail_announcements' as list_clear_url %}
+        {% studio_empty_state 'filter' entity_label='registrant email' entity_label_plural='registrant emails' clear_url=list_clear_url colspan=5 %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+{% studio_empty_state 'fresh' entity_label='registrant email' entity_label_plural='registrant emails' empty_message="No registrant emails yet. Start one with Email registrants on an event or event series, or from a cohort in the course announcements menu." %}
+{% endif %}
+{% endblock %}{% endblock %}

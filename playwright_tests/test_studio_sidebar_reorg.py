@@ -877,6 +877,7 @@ class TestRenamedLabels:
         assert communication_labels == [
             "Notifications",
             "Email campaigns",
+            "Registrant emails",
             "Email templates",
             "Site banner",
         ], communication_labels

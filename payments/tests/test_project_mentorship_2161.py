@@ -251,7 +251,8 @@ class ProjectMentorshipCapAndPaymentLinkTest(TierSetupMixin, TestCase):
         self.assertIn("/accounts/register/", mentorship_item["payment_link_monthly"])
         self.assertIn("/accounts/register/", mentorship_item["payment_link_annual"])
         self.assertContains(pricing, "VAT included")
-        self.assertContains(pricing, "&euro;3000")
+        self.assertContains(pricing, "&euro;300")
+        self.assertContains(pricing, 'data-annual="3000"')
 
         home = self.client.get("/")
         home_mentorship = _find_tier_entry(home.context["tiers"], "mentorship")

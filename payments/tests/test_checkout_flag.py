@@ -81,7 +81,7 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                     response,
                     f'data-link-annual="{links["annual"]}"',
                 )
-                self.assertContains(response, f'href="{links["annual"]}"')
+                self.assertContains(response, f'href="{links["monthly"]}"')
         self.assertNotIn("basic", tiers_data)
         self.assertIn("mentorship", tiers_data)
         mentorship_item = tiers_data["mentorship"]
@@ -116,17 +116,17 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                     )
                     self.assertNotIn(str(user.pk), link)
                     self.assertNotIn(user.email, link)
-                    if period == "annual":
+                    if period == "monthly":
                         self.assertContains(response, f'action="{link}"')
                     else:
-                        self.assertContains(response, f'data-link-monthly="{link}"')
+                        self.assertContains(response, f'data-link-annual="{link}"')
         mentorship_item = tiers_data["mentorship"]
         for period in ("monthly", "annual"):
             with self.subTest(period=period):
                 link = f"/payments/checkout/mentorship/{period}"
                 self.assertEqual(mentorship_item[f"payment_link_{period}"], link)
                 self.assertContains(response, f'data-link-{period}="{link}"')
-        self.assertContains(response, 'action="/payments/checkout/mentorship/annual"')
+        self.assertContains(response, 'action="/payments/checkout/mentorship/monthly"')
 
     def test_paid_user_upgrade_actions_use_customer_portal(self):
         user = User.objects.create_user(

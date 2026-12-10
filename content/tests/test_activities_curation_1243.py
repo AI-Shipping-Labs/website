@@ -293,7 +293,18 @@ class MembershipOwnershipAndTimeline1402Test(TestCase):
         )
         self.assertIn(event.id, membership.context['registered_event_ids'])
         self.assertContains(membership, 'Registered')
-        self.assertContains(membership, '2 registered')
+        self.assertNotContains(membership, '2 registered')
+        self.assertContains(events, '2 registered')
+
+        for idx in range(3):
+            extra = User.objects.create_user(
+                email=f'membership-attendee-extra-{idx}@example.com',
+                password='pw',
+            )
+            EventRegistration.objects.create(user=extra, event=event)
+
+        populated_membership = self.client.get('/membership')
+        self.assertContains(populated_membership, '5 registered')
 
 
 class ActivitiesPreviewEmptyStates1243Test(TestCase):

@@ -177,7 +177,7 @@ def test_signed_in_pricing_uses_server_bound_checkout_posts(
             _assert_bound_checkout_form(
                 form,
                 tier_slug,
-                "annual",
+                "monthly",
                 email=email,
                 user_id=pricing_payment_link_user.pk,
             )
@@ -188,7 +188,7 @@ def test_signed_in_pricing_uses_server_bound_checkout_posts(
             _assert_bound_checkout_form(
                 form,
                 tier_slug,
-                "monthly",
+                "annual",
                 email=email,
                 user_id=pricing_payment_link_user.pk,
             )

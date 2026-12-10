@@ -306,9 +306,9 @@ def test_homepage_upcoming_event_card_navigates_to_event_detail(
     expect(access).to_have_text("Main or above")
     expect(access.locator('svg.lucide-lock, i[data-lucide="lock"]')).to_have_count(1)
     cta = section.get_by_test_id("home-upcoming-events-link")
-    expect(cta).to_have_attribute("href", "/events?filter=upcoming")
+    expect(cta).to_have_attribute("href", "/events")
     cta.click()
-    page.wait_for_url(f"{django_server}/events?filter=upcoming", timeout=10000)
+    page.wait_for_url(f"{django_server}/events", timeout=10000)
     page.go_back(wait_until="domcontentloaded")
     card = page.locator('[data-testid="home-upcoming-event-card"]').filter(
         has_text="Open Office Hours"

@@ -332,9 +332,7 @@ def test_registered_member_sees_events_timezone_and_registration_context(
     expect(page.get_by_test_id("membership-live-events-list")).to_contain_text(
         "Registered"
     )
-    expect(page.get_by_test_id("event-attendee-count")).to_have_text(
-        "2 registered"
-    )
+    expect(page.get_by_test_id("event-attendee-count")).to_have_count(0)
 
     page.goto(f"{django_server}/events", wait_until="domcontentloaded")
     # The shared timezone notice no longer names the zone; the card

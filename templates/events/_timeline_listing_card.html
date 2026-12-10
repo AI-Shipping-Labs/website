@@ -34,8 +34,10 @@ recording or recap.
     {% include "events/_timeline_platform_label.html" with event=event %}
     {% if session.position_label %}<span>{{ session.position_label }}</span><span aria-hidden="true">·</span>{% endif %}
     <span data-testid="event-card-time">{% if display_time %}{{ display_time }}{% else %}{% include "events/_event_list_datetime.html" with event=event %}{% endif %}</span>
+    {% if not hide_low_attendee_count or event.attendee_count >= 5 %}
     <span aria-hidden="true">·</span>
     {% include "events/_timeline_registered_count.html" with event=event %}
+    {% endif %}
     {% if session.contents_label %}<span aria-hidden="true">·</span><span data-testid="course-home-live-session-contents">{{ session.contents_label }}</span>{% endif %}
   </div>
   {% elif session.position_label or session.when %}<p class="mt-1 text-sm text-muted-foreground" data-testid="course-home-live-session-time">{% if session.position_label %}{{ session.position_label }}{% if session.when %} · {% endif %}{% endif %}{% if session.when %}<time datetime="{{ session.when.isoformat }}">{{ session.when_label_without_timezone }}</time>{% endif %}</p>{% endif %}
@@ -65,8 +67,10 @@ recording or recap.
         {% endif %}
         <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-testid="series-card-date">
           <span data-testid="event-card-time">{{ row.display_time }}</span>
+          {% if not hide_low_attendee_count or occ.attendee_count >= 5 %}
           <span aria-hidden="true">·</span>
           {% include "events/_timeline_registered_count.html" with event=occ %}
+          {% endif %}
         </div>
       </div>
       <div class="flex flex-shrink-0 items-center">
@@ -117,8 +121,10 @@ recording or recap.
         <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-testid="event-card-meta">
           {% include "events/_timeline_platform_label.html" with event=event %}
             <span data-testid="event-card-time">{% if display_time %}{{ display_time }}{% else %}{% include "events/_event_list_datetime.html" with event=event %}{% endif %}</span>
+          {% if not hide_low_attendee_count or event.attendee_count >= 5 %}
           <span aria-hidden="true">·</span>
           {% include "events/_timeline_registered_count.html" with event=event %}
+          {% endif %}
         </div>
         {% if event.id in registered_event_ids or event.is_external %}
         <div class="mt-3 flex flex-wrap items-center gap-2" data-testid="event-card-signals">

@@ -60,7 +60,10 @@ class HomepageMobileLayoutTest(TestCase):
             published=True,
         )
         content = self._get_homepage_content()
-        match = re.search(r'<a[^>]*href="/events\?filter=upcoming"[^>]*>', content)
+        match = re.search(
+            r'<a[^>]*href="/events"[^>]*data-testid="home-upcoming-events-link"[^>]*>',
+            content,
+        )
         self.assertIsNotNone(match, "View all upcoming events link not found")
         self.assertIn("min-h-[44px]", match.group(0))
 

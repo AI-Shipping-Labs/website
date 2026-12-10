@@ -2,5 +2,5 @@
 {% if user.is_authenticated %}
   {% user_event_datetime event.start_datetime user fmt='%a, %b %d, %Y, %H:%M' %}
 {% else %}
-  {{ event|event_source_short_datetime }}
+  {{ event|event_source_full_datetime }}
 {% endif %}

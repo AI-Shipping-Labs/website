@@ -156,6 +156,18 @@ class HomeInfoCardsAreStaticTest(TestCase):
     """Phase 1: home feature/activity/plan/sprint-story cards are info cards."""
 
     def test_static_info_cards_have_no_hover_or_arrow(self):
+        from django.utils import timezone
+
+        from plans.models import Sprint
+
+        Sprint.objects.create(
+            name="Static Info Sprint",
+            slug="static-info-sprint",
+            start_date=timezone.localdate() + datetime.timedelta(days=7),
+            duration_weeks=4,
+            status="active",
+            min_tier_level=20,
+        )
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
@@ -177,6 +189,18 @@ class HomeInfoCardsAreStaticTest(TestCase):
 
 class HomeFeaturedSprintSpotlightTest(TestCase):
     def test_featured_sprint_card_is_rounded_xl_spotlight(self):
+        from django.utils import timezone
+
+        from plans.models import Sprint
+
+        Sprint.objects.create(
+            name="Spotlight Sprint",
+            slug="spotlight-sprint",
+            start_date=timezone.localdate() + datetime.timedelta(days=7),
+            duration_weeks=4,
+            status="active",
+            min_tier_level=20,
+        )
         response = self.client.get("/")
         body = response.content.decode()
         card = body[

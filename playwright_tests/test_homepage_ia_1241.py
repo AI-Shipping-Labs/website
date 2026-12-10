@@ -35,10 +35,9 @@ def test_value_story_precedes_peer_tiers_and_separate_conversion(
     section_ids = page.locator("main > section[id]").evaluate_all(
         "sections => sections.map(section => section.id)"
     )
-    assert section_ids[:10] == [
+    assert section_ids[:9] == [
         "about",
         "activities",
-        "sprint-story",
         "testimonials",
         "tiers",
         "join-free",

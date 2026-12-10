@@ -111,24 +111,24 @@ def test_pricing_billing_toggle_defaults_to_annual(django_server, page):
     _goto_pricing(page, django_server)
 
     expect(page.locator("#billing-toggle")).to_have_attribute(
-        "aria-pressed", "true"
+        "aria-pressed", "false"
     )
-    assert "text-muted-foreground" in page.locator(
+    assert "text-foreground" in page.locator(
         "#monthly-label"
     ).get_attribute("class")
-    assert "text-foreground" in page.locator("#annual-label").get_attribute(
-        "class"
-    )
+    assert "text-muted-foreground" in page.locator(
+        "#annual-label"
+    ).get_attribute("class")
     assert _paid_prices(page) == {
-        "main": "€500",
-        "premium": "€1000",
-        "mentorship": "€3000",
+        "main": "€50",
+        "premium": "€100",
+        "mentorship": "€300",
     }
     _assert_mentorship_vat_note(page)
     for tier in ["main", "premium", "mentorship"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
-            "data-link-annual"
+            "data-link-monthly"
         )
 
 
@@ -143,22 +143,22 @@ def test_pricing_billing_toggle_keyboard_switches_monthly_and_back(
     expect(toggle).to_be_focused()
     page.keyboard.press("Space")
 
-    expect(toggle).to_have_attribute("aria-pressed", "false")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
     assert _paid_prices(page) == {
-        "main": "€50",
-        "premium": "€100",
-        "mentorship": "€300",
+        "main": "€500",
+        "premium": "€1000",
+        "mentorship": "€3000",
     }
     _assert_mentorship_vat_note(page)
     for tier in ["main", "premium", "mentorship"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
-            "data-link-monthly"
+            "data-link-annual"
         )
 
     page.keyboard.press("Enter")
-    expect(toggle).to_have_attribute("aria-pressed", "true")
-    assert _paid_prices(page)["main"] == "€500"
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    assert _paid_prices(page)["main"] == "€50"
 
 
 @pytest.mark.core

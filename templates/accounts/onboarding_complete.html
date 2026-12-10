@@ -25,17 +25,7 @@
 
       {% if is_mentorship_member %}
       <div class="mt-6 rounded-lg border border-accent/30 bg-accent/5 p-6" data-testid="onboarding-complete-mentorship-block">
-        <p class="text-lg font-semibold text-foreground">Book your monthly private review</p>
-        <p class="mt-2 text-sm text-muted-foreground">
-          As a Project Mentorship member, schedule your 1:1 review with Alexey for one active AI project. Submit 1 example artifact and 1 blocker beforehand (up to 15 min prep + 45-min call) and leave with an agreed milestone and 2-3 next steps.
-        </p>
-        <div class="mt-4">
-          <a href="{{ alexey_booking_url|default:'/book/alexey' }}"
-             class="{% button_classes 'primary' %}"
-             data-testid="onboarding-complete-book-alexey">
-            Book your monthly review with Alexey
-          </a>
-        </div>
+        {% include "accounts/_mentorship_review.html" only %}
       </div>
       {% elif valeria_booking_url or alexey_booking_url %}
       <div class="mt-6 rounded-lg border border-accent/30 bg-accent/5 p-6" data-testid="onboarding-complete-book-block">

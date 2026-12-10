@@ -969,7 +969,7 @@ class TestScenario11ProjectMentorship:
         assert "Full (5/5 places taken)" in mentorship_card.inner_text()
         assert mentorship_card.locator("a").count() == 0
 
-    def test_mentorship_member_sees_book_alexey_callout_on_account(
+    def test_mentorship_member_sees_review_email_cta_on_account(
         self, django_server, browser
     ):
         from booking.models import BookingHost
@@ -995,9 +995,9 @@ class TestScenario11ProjectMentorship:
             page.goto(f"{django_server}/account/", wait_until="domcontentloaded")
             callout = page.locator('[data-testid="mentorship-review-callout"]')
             assert callout.is_visible()
-            assert "1 example artifact" in callout.inner_text()
-            assert "1 blocker" in callout.inner_text()
-            cta = page.locator('[data-testid="mentorship-review-book-cta"]')
-            assert cta.get_attribute("href") == "/book/alexey"
+            assert "one example artifact and one blocker" in callout.inner_text()
+            assert "45-minute call with Alexey" in callout.inner_text()
+            cta = callout.get_by_test_id("mentorship-review-email-cta")
+            assert cta.get_attribute("href") == "mailto:team@aishippinglabs.com"
         finally:
             context.close()

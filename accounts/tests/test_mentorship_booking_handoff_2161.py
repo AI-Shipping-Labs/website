@@ -22,7 +22,7 @@ class MentorshipBookingHandoffAndBasicRetentionTest(TierSetupMixin, TestCase):
             defaults={"name": "Alexey Grigorev", "is_active": True},
         )
 
-    def test_account_shows_mentorship_review_callout_and_booking_link(self):
+    def test_account_shows_mentorship_review_email_link(self):
         member = create_user_with_membership(
             email="mentorship-acct@test.com",
             password="pw",
@@ -34,10 +34,13 @@ class MentorshipBookingHandoffAndBasicRetentionTest(TierSetupMixin, TestCase):
         response = self.client.get("/account/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-testid="mentorship-review-callout"')
-        self.assertContains(response, 'data-testid="mentorship-review-book-cta"')
-        self.assertContains(response, "/book/alexey")
-        self.assertContains(response, "1 example artifact")
-        self.assertContains(response, "1 blocker")
+        self.assertContains(
+            response,
+            'data-testid="mentorship-review-email-cta" href="mailto:team@aishippinglabs.com"',
+        )
+        self.assertContains(response, "one example artifact and one blocker")
+        self.assertContains(response, "45-minute call with Alexey")
+        self.assertNotContains(response, 'href="/book/alexey"')
         self.assertNotContains(response, 'data-testid="highest-tier-note"')
 
     def test_account_retains_basic_plan_display_and_portal_management(self):
@@ -76,6 +79,10 @@ class MentorshipBookingHandoffAndBasicRetentionTest(TierSetupMixin, TestCase):
             response,
             'data-testid="onboarding-complete-mentorship-block"',
         )
-        self.assertContains(response, "/book/alexey")
-        self.assertContains(response, "1 example artifact")
-        self.assertContains(response, "1 blocker")
+        self.assertContains(
+            response,
+            'data-testid="mentorship-review-email-cta" href="mailto:team@aishippinglabs.com"',
+        )
+        self.assertContains(response, "one example artifact and one blocker")
+        self.assertContains(response, "45-minute call with Alexey")
+        self.assertNotContains(response, 'href="/book/alexey"')

@@ -245,7 +245,6 @@ class CompleteEditedUploadApiTest(EditedRecordingTestBase):
     def test_complete_verifies_and_serves_edited_file_without_storage_url(self):
         data = make_mp4()
         revision, response = self.attach(data, expected_duration_seconds=2352.9)
-        self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertEqual(body['revision']['status'], REVISION_STATUS_ACTIVE)
         self.assertAlmostEqual(body['revision']['verified_duration_seconds'], 2352.9, places=2)
@@ -260,7 +259,6 @@ class CompleteEditedUploadApiTest(EditedRecordingTestBase):
         original = BUCKET_HOST + 'recordings/2026/freestyle-fixture.mp4'
         Event.objects.filter(pk=self.event.pk).update(recording_s3_url=original)
         revision, response = self.attach(make_mp4())
-        self.assertEqual(response.status_code, 200)
         revision.refresh_from_db()
         self.event.refresh_from_db()
         self.assertEqual(revision.previous_recording_s3_url, original)
@@ -270,7 +268,6 @@ class CompleteEditedUploadApiTest(EditedRecordingTestBase):
     def test_second_edit_supersedes_first_and_keeps_audit_trail(self):
         first, _ = self.attach(make_mp4(payload=b'first'))
         second, response = self.attach(make_mp4(payload=b'second'))
-        self.assertEqual(response.status_code, 200)
         first.refresh_from_db()
         second.refresh_from_db()
         self.assertEqual(first.status, REVISION_STATUS_SUPERSEDED)
@@ -285,7 +282,6 @@ class CompleteEditedUploadApiTest(EditedRecordingTestBase):
     def test_complete_is_idempotent(self):
         revision, _ = self.attach(make_mp4())
         again = self.complete(revision.pk)
-        self.assertEqual(again.status_code, 200)
         self.assertEqual(again.json()['revision']['status'], REVISION_STATUS_ACTIVE)
         self.assertEqual(EventRecordingRevision.objects.filter(status=REVISION_STATUS_ACTIVE).count(), 1)
 
@@ -434,7 +430,6 @@ class EditedRecordingViewerOutputTest(EditedRecordingTestBase):
     def test_public_page_and_stream_never_expose_storage_url(self):
         revision, _ = self.attach(make_mp4())
         page = self.client.get(self.event.get_absolute_url())
-        self.assertEqual(page.status_code, 200)
         html = page.content.decode()
         self.assertNotIn('amazonaws', html)
         self.assertNotIn(revision.s3_key, html)

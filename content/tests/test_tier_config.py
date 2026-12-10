@@ -339,7 +339,7 @@ class ProductionYamlTest(TestCase):
         self.assertEqual(tiers[1]['price_monthly'], 100)
         self.assertEqual(tiers[1]['price_annual'], 1000)
         self.assertEqual(tiers[2]['price_monthly'], 300)
-        self.assertIsNone(tiers[2]['price_annual'])
+        self.assertEqual(tiers[2]['price_annual'], 3000)
 
     def test_benefit_counts_per_tier(self):
         """Each paid tier owns only its incremental benefits."""
@@ -449,7 +449,7 @@ class MembershipViewIntegrationTest(TestCase):
             [
                 'Everything in Premium',
                 'Monthly private review with Alexey',
-                'Limited to 5 initial places',
+                'Limited to 5 places across monthly and annual plans',
             ],
         )
 

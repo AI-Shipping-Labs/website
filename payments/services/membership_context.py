@@ -33,10 +33,8 @@ CHECKOUT_ERRORS = {
 }
 
 
-def _apply_mentorship_cap_state(tier_state, mentorship_cap, user, membership):
-    """Apply cap-reached disabled state when mentorship is full."""
-    if not mentorship_cap['is_full']:
-        return tier_state
+def _apply_mentorship_state(tier_state, mentorship_cap, user, membership):
+    """Apply cap-reached state and server-gated upgrade action for mentorship."""
     is_current_mentorship = (
         user.is_authenticated
         and membership is not None
@@ -45,17 +43,37 @@ def _apply_mentorship_cap_state(tier_state, mentorship_cap, user, membership):
     )
     if is_current_mentorship:
         return tier_state
-    active = mentorship_cap['active_count']
-    capacity = mentorship_cap['capacity']
-    return {
-        **tier_state,
-        'action_kind': 'disabled',
-        'action_label': f'Full ({active}/{capacity} places taken)',
-        'note': (
-            f'All {capacity} initial places are taken. '
-            'Contact support to join the waitlist.'
-        ),
-    }
+    if mentorship_cap['is_full']:
+        active = mentorship_cap['active_count']
+        capacity = mentorship_cap['capacity']
+        return {
+            **tier_state,
+            'action_kind': 'disabled',
+            'action_label': f'Full ({active}/{capacity} places taken)',
+            'note': (
+                f'All {capacity} places are taken. '
+                'Contact support to join the waitlist.'
+            ),
+        }
+    has_active_paid_sub = (
+        user.is_authenticated
+        and membership is not None
+        and bool(membership.subscription_id)
+        and membership.tier is not None
+        and membership.tier.level > 0
+        and not (
+            membership.pending_tier is not None
+            and membership.pending_tier.slug == 'free'
+        )
+    )
+    if has_active_paid_sub and tier_state['action_kind'] == 'portal':
+        return {
+            **tier_state,
+            'action_kind': 'mentorship_upgrade',
+            'action_label': 'Upgrade',
+            'note': '',
+        }
+    return tier_state
 
 
 def _normalize_tier_state(tier, user, membership, tier_state, mentorship_cap):
@@ -86,14 +104,47 @@ def _normalize_tier_state(tier, user, membership, tier_state, mentorship_cap):
         tier_state = {**tier_state, 'note': ''}
 
     if tier.slug == 'mentorship':
-        return _apply_mentorship_cap_state(
+        return _apply_mentorship_state(
             tier_state, mentorship_cap, user, membership,
         )
     return tier_state
 
 
-def _resolve_tier_links(tier, stripe_links, prefilled_email, is_monthly_only):
+def _resolve_mentorship_links(tier_state, prefilled_email):
+    """Return server-gated links for Project Mentorship (never static links)."""
+    if tier_state['action_kind'] == 'mentorship_upgrade':
+        monthly_link = reverse(
+            'mentorship_upgrade',
+            kwargs={'billing_period': 'monthly'},
+        )
+        annual_link = reverse(
+            'mentorship_upgrade',
+            kwargs={'billing_period': 'annual'},
+        )
+        return monthly_link, annual_link, False
+    if prefilled_email:
+        monthly_link = reverse(
+            'checkout_binding_create',
+            kwargs={'tier_slug': 'mentorship', 'billing_period': 'monthly'},
+        )
+        annual_link = reverse(
+            'checkout_binding_create',
+            kwargs={'tier_slug': 'mentorship', 'billing_period': 'annual'},
+        )
+        return monthly_link, annual_link, True
+    register_url = reverse('account_register')
+    monthly_link = f'{register_url}?next=/membership%3Fbilling%3Dmonthly'
+    annual_link = f'{register_url}?next=/membership%3Fbilling%3Dannual'
+    return monthly_link, annual_link, False
+
+
+def _resolve_tier_links(
+    tier, stripe_links, prefilled_email, is_monthly_only, tier_state,
+):
     """Return (monthly_link, annual_link, checkout_is_bound) for a tier."""
+    if tier.slug == 'mentorship':
+        return _resolve_mentorship_links(tier_state, prefilled_email)
+
     checkout_is_bound = bool(prefilled_email and tier.level > 0)
     if checkout_is_bound:
         monthly_link = reverse(
@@ -127,8 +178,7 @@ def _build_tier_entry(
 ):
     """Build one tier entry dict for the public Membership context."""
     is_monthly_only = (
-        tier.slug == 'mentorship'
-        or (tier.price_eur_month is not None and tier.price_eur_year is None)
+        tier.price_eur_month is not None and tier.price_eur_year is None
     )
     tier_state = _normalize_tier_state(
         tier,
@@ -138,7 +188,7 @@ def _build_tier_entry(
         mentorship_cap,
     )
     monthly_link, annual_link, checkout_is_bound = _resolve_tier_links(
-        tier, stripe_links, prefilled_email, is_monthly_only,
+        tier, stripe_links, prefilled_email, is_monthly_only, tier_state,
     )
     cap_context = None
     if tier.slug == 'mentorship':

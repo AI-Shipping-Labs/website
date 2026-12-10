@@ -553,9 +553,6 @@ STRIPE_PAYMENT_LINKS = {
         'monthly': 'https://buy.stripe.com/7sY3cudrNeid6gx9cxgbm09',
         'annual': 'https://buy.stripe.com/cNi9AS2N96PLbARagBgbm08',
     },
-    'mentorship': {
-        'monthly': '#',
-    },
 }
 STRIPE_CUSTOMER_PORTAL_URL = 'https://billing.stripe.com/p/login/14A4gy0F1b610WdewRgbm00'
 

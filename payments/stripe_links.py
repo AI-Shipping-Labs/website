@@ -12,9 +12,8 @@ logger = logging.getLogger(__name__)
 _REQUIRED_TIER_PERIODS = {
     'main': {'monthly', 'annual'},
     'premium': {'monthly', 'annual'},
-    'mentorship': {'monthly'},
 }
-_OPTIONAL_TIERS = {'basic'}
+_OPTIONAL_TIERS = {'basic', 'mentorship'}
 _ALLOWED_PERIODS = {'monthly', 'annual'}
 
 
@@ -26,8 +25,8 @@ def _valid_tier_links(tier_slug, links):
     required_periods = _REQUIRED_TIER_PERIODS.get(tier_slug)
     if required_periods is not None and not required_periods.issubset(set(links)):
         return False
-    for period, link in links.items():
-        if tier_slug == 'mentorship' and period == 'annual' and (link is None or link == ''):
+    for link in links.values():
+        if tier_slug in _OPTIONAL_TIERS and (link is None or link == ''):
             continue
         if not isinstance(link, str) or not link.strip():
             return False

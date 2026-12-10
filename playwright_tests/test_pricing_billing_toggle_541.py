@@ -46,7 +46,7 @@ PRICING_TIERS = [
         "name": "Project Mentorship",
         "level": 40,
         "price_eur_month": 300,
-        "price_eur_year": None,
+        "price_eur_year": 3000,
         "description": "Monthly private project review with Alexey.",
         "features": ["Everything in Premium", "Monthly private review with Alexey"],
     },
@@ -81,14 +81,13 @@ def _paid_prices(page):
     return {
         "main": page.locator('[data-tier-card="main"] .tier-price').inner_text(),
         "premium": page.locator('[data-tier-card="premium"] .tier-price').inner_text(),
+        "mentorship": page.locator('[data-tier-card="mentorship"] .tier-price').inner_text(),
     }
 
 
-def _assert_mentorship_stays_monthly(page):
+def _assert_mentorship_vat_note(page):
     mentorship = page.locator('[data-tier-card="mentorship"]')
-    expect(mentorship).to_contain_text("€300")
-    expect(mentorship).to_contain_text("/month")
-    expect(mentorship).to_contain_text("Monthly only")
+    expect(mentorship).to_contain_text("VAT included")
 
 
 def _billing_control_metrics(page):
@@ -123,9 +122,10 @@ def test_pricing_billing_toggle_defaults_to_annual(django_server, page):
     assert _paid_prices(page) == {
         "main": "€500",
         "premium": "€1000",
+        "mentorship": "€3000",
     }
-    _assert_mentorship_stays_monthly(page)
-    for tier in ["main", "premium"]:
+    _assert_mentorship_vat_note(page)
+    for tier in ["main", "premium", "mentorship"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-annual"
@@ -147,9 +147,10 @@ def test_pricing_billing_toggle_keyboard_switches_monthly_and_back(
     assert _paid_prices(page) == {
         "main": "€50",
         "premium": "€100",
+        "mentorship": "€300",
     }
-    _assert_mentorship_stays_monthly(page)
-    for tier in ["main", "premium"]:
+    _assert_mentorship_vat_note(page)
+    for tier in ["main", "premium", "mentorship"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-monthly"
@@ -177,9 +178,10 @@ def test_home_billing_toggle_defaults_to_monthly_and_switches_annual_and_back(
     assert _paid_prices(page) == {
         "main": "€50",
         "premium": "€100",
+        "mentorship": "€300",
     }
-    _assert_mentorship_stays_monthly(page)
-    for tier in ["main", "premium"]:
+    _assert_mentorship_vat_note(page)
+    for tier in ["main", "premium", "mentorship"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-monthly"
@@ -193,9 +195,10 @@ def test_home_billing_toggle_defaults_to_monthly_and_switches_annual_and_back(
     assert _paid_prices(page) == {
         "main": "€500",
         "premium": "€1000",
+        "mentorship": "€3000",
     }
-    _assert_mentorship_stays_monthly(page)
-    for tier in ["main", "premium"]:
+    _assert_mentorship_vat_note(page)
+    for tier in ["main", "premium", "mentorship"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-annual"

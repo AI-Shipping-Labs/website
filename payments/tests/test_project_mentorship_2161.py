@@ -1,18 +1,20 @@
-"""Tests for Project Mentorship tier, cap, checkout guards, and billing (#2161)."""
+"""Tests for Project Mentorship shared cap, VAT-inclusive intervals, and gated flows (#2161)."""
 
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import MagicMock, patch
-from urllib.parse import parse_qs, urlparse
 
+import stripe
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from integrations.config import clear_config_cache
 from integrations.models import IntegrationSetting
 from payments.models import CheckoutAccountBinding, Tier, TierOverride
+from payments.services import handle_checkout_expired
 from payments.services.mentorship_cap import get_mentorship_cap_status
 from payments.services.subscription_reconciliation import _PAID_TIER_SLUGS
 from payments.services.tier_resolution import resolve_subscription_tier
@@ -30,9 +32,6 @@ TEST_LINKS = {
         "monthly": "https://buy.stripe.com/test_prem_m",
         "annual": "https://buy.stripe.com/test_prem_y",
     },
-    "mentorship": {
-        "monthly": "https://buy.stripe.com/test_mentorship_m",
-    },
 }
 
 
@@ -42,17 +41,34 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
     def setUpTestData(cls):
         super().setUpTestData()
         cls.mentorship_tier = Tier.objects.get(slug="mentorship")
+        Tier.objects.filter(pk=cls.mentorship_tier.pk).update(
+            price_eur_month=300,
+            price_eur_year=3000,
+            stripe_price_id_monthly="price_ment_m_live",
+            stripe_price_id_yearly="price_ment_y_live",
+        )
+        cls.mentorship_tier.refresh_from_db()
 
     def setUp(self):
+        clear_config_cache()
+        IntegrationSetting.objects.update_or_create(
+            key="STRIPE_SECRET_KEY",
+            defaults={"value": "sk_test_mentorship", "group": "stripe"},
+        )
         clear_config_cache()
 
     def tearDown(self):
         IntegrationSetting.objects.filter(
-            key__in=["PROJECT_MENTORSHIP_CAP", "STRIPE_PAYMENT_LINKS"],
+            key__in=[
+                "PROJECT_MENTORSHIP_CAP",
+                "STRIPE_PAYMENT_LINKS",
+                "STRIPE_SECRET_KEY",
+                "STRIPE_DASHBOARD_ACCOUNT_ID",
+            ],
         ).delete()
         clear_config_cache()
 
-    def test_cap_defaults_to_five_and_counts_memberships_and_overrides(self):
+    def test_cap_defaults_to_five_and_counts_memberships_overrides_and_holds(self):
         status = get_mentorship_cap_status()
         self.assertEqual(status["capacity"], 5)
         self.assertEqual(status["active_count"], 0)
@@ -73,6 +89,13 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
             expires_at=timezone.now() + timedelta(days=7),
             is_active=True,
         )
+        u3 = User.objects.create_user(email="m3@test.com", password="pw")
+        CheckoutAccountBinding.issue(
+            user=u3,
+            tier=self.mentorship_tier,
+            billing_period="annual",
+            expires_at=timezone.now() + timedelta(minutes=25),
+        )
         # Same user with both membership and override is counted once.
         TierOverride.objects.create(
             user=u1,
@@ -83,8 +106,9 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
         )
 
         status = get_mentorship_cap_status()
-        self.assertEqual(status["active_count"], 2)
-        self.assertEqual(status["remaining"], 3)
+        self.assertEqual(status["active_count"], 3)
+        self.assertEqual(status["active_hold_count"], 1)
+        self.assertEqual(status["remaining"], 2)
         self.assertFalse(status["is_full"])
 
     def test_configurable_cap_via_integration_setting(self):
@@ -107,58 +131,132 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
         self.assertEqual(status["remaining"], 0)
         self.assertTrue(status["is_full"])
 
-    def test_rejects_basic_and_mentorship_annual_checkouts(self):
+    def test_rejects_basic_checkouts(self):
         free_user = User.objects.create_user(email="free@test.com", password="pw")
         self.client.force_login(free_user)
 
-        for path, expected_code in (
-            ("/payments/checkout/basic/monthly", "tier_unavailable"),
-            ("/payments/checkout/basic/annual", "tier_unavailable"),
-            ("/payments/checkout/mentorship/annual", "invalid_interval"),
+        for path in (
+            "/payments/checkout/basic/monthly",
+            "/payments/checkout/basic/annual",
         ):
             with self.subTest(path=path):
                 response = self.client.post(path)
                 self.assertEqual(response.status_code, 302)
-                self.assertIn(f"checkout_error={expected_code}", response["Location"])
+                self.assertIn("checkout_error=tier_unavailable", response["Location"])
         self.assertFalse(CheckoutAccountBinding.objects.exists())
 
-    def test_free_user_can_start_mentorship_monthly_checkout_under_cap(self):
-        free_user = User.objects.create_user(email="free2@test.com", password="pw")
-        self.client.force_login(free_user)
+    def test_free_user_starts_gated_checkout_session_for_monthly_and_annual(self):
+        for period, expected_price in (
+            ("monthly", "price_ment_m_live"),
+            ("annual", "price_ment_y_live"),
+        ):
+            with self.subTest(period=period):
+                user = User.objects.create_user(
+                    email=f"free-{period}@test.com",
+                    password="pw",
+                )
+                self.client.force_login(user)
+                mock_client = MagicMock()
+                mock_client.checkout.sessions.create.return_value = {
+                    "id": f"cs_test_{period}",
+                    "url": f"https://checkout.stripe.com/c/pay/cs_test_{period}",
+                }
+                with patch(
+                    "payments.services.mentorship_checkout._get_stripe_client",
+                    return_value=mock_client,
+                ):
+                    response = self.client.post(
+                        f"/payments/checkout/mentorship/{period}",
+                    )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    response["Location"],
+                    f"https://checkout.stripe.com/c/pay/cs_test_{period}",
+                )
+                params = mock_client.checkout.sessions.create.call_args.kwargs["params"]
+                self.assertEqual(params["mode"], "subscription")
+                self.assertEqual(
+                    params["line_items"],
+                    [{"price": expected_price, "quantity": 1}],
+                )
+                self.assertEqual(params["automatic_tax"], {"enabled": True})
+                self.assertFalse(params["allow_promotion_codes"])
+                self.assertEqual(params["customer_email"], f"free-{period}@test.com")
+                self.assertTrue(params["client_reference_id"].startswith("aisl_cb_"))
 
-        response = self.client.post("/payments/checkout/mentorship/monthly")
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(
-            response["Location"].startswith("https://buy.stripe.com/test_mentorship_m"),
-        )
-        query = parse_qs(urlparse(response["Location"]).query)
-        self.assertIn("client_reference_id", query)
-        self.assertEqual(query["locked_prefilled_email"], ["free2@test.com"])
-        binding = CheckoutAccountBinding.objects.get()
-        self.assertEqual(binding.tier, self.mentorship_tier)
-        self.assertEqual(binding.billing_period, "monthly")
+        # Both monthly and annual holds count against one shared cap.
+        cap = get_mentorship_cap_status()
+        self.assertEqual(cap["active_count"], 2)
+        self.assertEqual(cap["remaining"], 3)
 
-    def test_rejects_mentorship_checkout_when_cap_is_full(self):
-        for idx in range(5):
+    def test_shared_cap_blocks_annual_when_monthly_holds_fill_cap(self):
+        for idx in range(4):
             create_user_with_membership(
-                email=f"full-{idx}@test.com",
+                email=f"m-member-{idx}@test.com",
                 password="pw",
                 tier=self.mentorship_tier,
-                subscription_id=f"sub_full_{idx}",
+                subscription_id=f"sub_m_member_{idx}",
             )
-        free_user = User.objects.create_user(email="late@test.com", password="pw")
-        self.client.force_login(free_user)
+        holder = User.objects.create_user(email="holder@test.com", password="pw")
+        CheckoutAccountBinding.issue(
+            user=holder,
+            tier=self.mentorship_tier,
+            billing_period="monthly",
+            expires_at=timezone.now() + timedelta(minutes=20),
+        )
 
-        response = self.client.post("/payments/checkout/mentorship/monthly")
+        late_annual_user = User.objects.create_user(
+            email="late-annual@test.com",
+            password="pw",
+        )
+        self.client.force_login(late_annual_user)
+        response = self.client.post("/payments/checkout/mentorship/annual")
         self.assertEqual(response.status_code, 302)
         self.assertIn("checkout_error=mentorship_full", response["Location"])
+
+    def test_checkout_expired_webhook_releases_hold(self):
+        holder = User.objects.create_user(email="expiring@test.com", password="pw")
+        binding, reference = CheckoutAccountBinding.issue(
+            user=holder,
+            tier=self.mentorship_tier,
+            billing_period="monthly",
+            expires_at=timezone.now() + timedelta(minutes=25),
+        )
+        self.assertEqual(get_mentorship_cap_status()["active_count"], 1)
+
+        handle_checkout_expired({"client_reference_id": reference})
+        binding.refresh_from_db()
+        self.assertIsNotNone(binding.revoked_at)
+        self.assertEqual(get_mentorship_cap_status()["active_count"], 0)
+
+    def test_stripe_error_rolls_back_hold(self):
+        free_user = User.objects.create_user(email="err@test.com", password="pw")
+        self.client.force_login(free_user)
+        mock_client = MagicMock()
+        mock_client.checkout.sessions.create.side_effect = stripe.APIConnectionError(
+            "network down"
+        )
+        with patch(
+            "payments.services.mentorship_checkout._get_stripe_client",
+            return_value=mock_client,
+        ):
+            response = self.client.post("/payments/checkout/mentorship/monthly")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("checkout_error=temporarily_unavailable", response["Location"])
         self.assertFalse(CheckoutAccountBinding.objects.exists())
 
+    def test_anonymous_visitor_never_receives_static_stripe_link_for_mentorship(self):
         pricing = self.client.get("/membership")
-        self.assertContains(pricing, "Full (5/5 places taken)")
-        self.assertNotContains(pricing, "/payments/checkout/mentorship/monthly")
+        mentorship_item = next(
+            item
+            for item in pricing.context["tiers_data"]
+            if item["tier"].slug == "mentorship"
+        )
+        self.assertNotIn("buy.stripe.com", mentorship_item["payment_link_monthly"])
+        self.assertNotIn("buy.stripe.com", mentorship_item["payment_link_annual"])
+        self.assertContains(pricing, "VAT included")
 
-    def test_paid_member_cannot_double_checkout_and_sees_portal_upgrade(self):
+    def test_paid_member_gets_server_gated_upgrade_instead_of_portal(self):
         paid_user = create_user_with_membership(
             email="paid-main@test.com",
             password="pw",
@@ -173,18 +271,64 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
             for item in pricing.context["tiers_data"]
             if item["tier"].slug == "mentorship"
         )
-        self.assertEqual(mentorship_item["state"]["action_kind"], "portal")
+        self.assertEqual(mentorship_item["state"]["action_kind"], "mentorship_upgrade")
+        self.assertEqual(mentorship_item["state"]["action_label"], "Upgrade")
         self.assertEqual(
-            mentorship_item["state"]["action_label"],
-            "Manage Subscription",
+            mentorship_item["payment_link_monthly"],
+            "/payments/mentorship/upgrade/monthly",
+        )
+        self.assertEqual(
+            mentorship_item["payment_link_annual"],
+            "/payments/mentorship/upgrade/annual",
         )
 
+        # Direct new-checkout POST still blocked to prevent double billing.
         response = self.client.post("/payments/checkout/mentorship/monthly")
         self.assertEqual(response.status_code, 302)
         self.assertIn("checkout_error=existing_subscription", response["Location"])
-        self.assertFalse(CheckoutAccountBinding.objects.exists())
 
-    def test_paid_member_sees_full_disabled_when_cap_is_reached(self):
+        # GET preview shows non-charging VAT-inclusive invoice preview.
+        mock_client = MagicMock()
+        mock_client.subscriptions.retrieve.return_value = {
+            "id": "sub_main_active",
+            "customer": "cus_main_123",
+            "items": {"data": [{"id": "si_main_1"}]},
+        }
+        mock_client.invoices.create_preview.return_value = {
+            "amount_due": 250000,
+            "total": 250000,
+            "total_taxes": [{"amount": 39916}],
+            "currency": "eur",
+        }
+        with patch(
+            "payments.services.mentorship_checkout._get_stripe_client",
+            return_value=mock_client,
+        ):
+            preview_resp = self.client.get("/payments/mentorship/upgrade/annual")
+        self.assertEqual(preview_resp.status_code, 200)
+        self.assertContains(preview_resp, "Confirm your upgrade")
+        self.assertContains(preview_resp, "VAT included")
+        self.assertContains(preview_resp, "€2,500.00")
+        mock_client.subscriptions.update.assert_not_called()
+
+        # POST executes in-place subscription update under shared cap lock.
+        with patch(
+            "payments.services.mentorship_checkout._get_stripe_client",
+            return_value=mock_client,
+        ):
+            upgrade_resp = self.client.post("/payments/mentorship/upgrade/annual")
+        self.assertEqual(upgrade_resp.status_code, 302)
+        self.assertEqual(upgrade_resp["Location"], "/account/")
+        mock_client.subscriptions.update.assert_called_once()
+        update_params = mock_client.subscriptions.update.call_args.kwargs["params"]
+        self.assertEqual(
+            update_params["items"],
+            [{"id": "si_main_1", "price": "price_ment_y_live"}],
+        )
+        paid_user.membership.refresh_from_db()
+        self.assertEqual(paid_user.membership.tier, self.mentorship_tier)
+
+    def test_paid_member_upgrade_blocked_when_cap_is_reached(self):
         for idx in range(5):
             create_user_with_membership(
                 email=f"cap-paid-{idx}@test.com",
@@ -212,30 +356,25 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
             "Full (5/5 places taken)",
         )
 
+        resp = self.client.post("/payments/mentorship/upgrade/monthly")
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("checkout_error=mentorship_full", resp["Location"])
+
 
 class ProjectMentorshipResolutionAndSyncTest(TierSetupMixin, TestCase):
-    def test_resolve_subscription_tier_supports_mentorship_and_basic(self):
-        mentorship_tier = Tier.objects.get(slug="mentorship")
-        sub_by_meta = {
-            "items": {
-                "data": [
-                    {
-                        "price": {
-                            "id": "price_m_meta",
-                            "unit_amount": 30000,
-                            "recurring": {"interval": "month"},
-                            "metadata": {"tier_slug": "mentorship"},
-                        }
-                    }
-                ]
-            }
-        }
-        self.assertEqual(
-            resolve_subscription_tier(sub_by_meta, "price_m_meta", {}),
-            mentorship_tier,
-        )
+    def tearDown(self):
+        IntegrationSetting.objects.filter(
+            key__in=["STRIPE_SECRET_KEY", "STRIPE_DASHBOARD_ACCOUNT_ID"],
+        ).delete()
+        clear_config_cache()
 
-        sub_by_amount = {
+    def test_resolve_subscription_tier_supports_mentorship_monthly_annual_and_basic(self):
+        mentorship_tier = Tier.objects.get(slug="mentorship")
+        Tier.objects.filter(pk=mentorship_tier.pk).update(
+            price_eur_month=300,
+            price_eur_year=3000,
+        )
+        sub_monthly = {
             "items": {
                 "data": [
                     {
@@ -250,7 +389,26 @@ class ProjectMentorshipResolutionAndSyncTest(TierSetupMixin, TestCase):
             }
         }
         self.assertEqual(
-            resolve_subscription_tier(sub_by_amount, "price_m_amt", {}),
+            resolve_subscription_tier(sub_monthly, "price_m_amt", {}),
+            mentorship_tier,
+        )
+
+        sub_yearly = {
+            "items": {
+                "data": [
+                    {
+                        "price": {
+                            "id": "price_y_amt",
+                            "unit_amount": 300000,
+                            "recurring": {"interval": "year"},
+                            "metadata": {},
+                        }
+                    }
+                ]
+            }
+        }
+        self.assertEqual(
+            resolve_subscription_tier(sub_yearly, "price_y_amt", {}),
             mentorship_tier,
         )
 
@@ -278,13 +436,13 @@ class ProjectMentorshipResolutionAndSyncTest(TierSetupMixin, TestCase):
         self.assertIn("mentorship", _PAID_TIER_SLUGS)
         self.assertIn("basic", _PAID_TIER_SLUGS)
 
-    def test_stripe_links_accepts_monthly_only_mentorship_and_optional_basic(self):
+    def test_stripe_links_does_not_require_mentorship_or_basic(self):
         clear_config_cache()
         with override_settings(STRIPE_PAYMENT_LINKS=TEST_LINKS):
             resolved = get_stripe_payment_links()
         self.assertEqual(resolved, TEST_LINKS)
 
-    def test_stripe_create_products_skips_monthly_only_mentorship_when_done(self):
+    def test_stripe_create_products_sets_inclusive_tax_and_verifies_account(self):
         Tier.objects.filter(slug="basic").update(
             stripe_price_id_monthly="price_b_m",
             stripe_price_id_yearly="price_b_y",
@@ -298,14 +456,30 @@ class ProjectMentorshipResolutionAndSyncTest(TierSetupMixin, TestCase):
             stripe_price_id_yearly="price_p_y",
         )
         Tier.objects.filter(slug="mentorship").update(
-            stripe_price_id_monthly="price_ment_m",
+            price_eur_month=300,
+            price_eur_year=3000,
+            stripe_price_id_monthly="",
             stripe_price_id_yearly="",
         )
         mock_client = MagicMock()
+        mock_client.accounts.retrieve.return_value = {"id": "acct_aisl_live"}
+        mock_client.products.create.return_value = MagicMock(id="prod_ment_live")
+        mock_client.prices.create.side_effect = [
+            MagicMock(id="price_ment_m"),
+            MagicMock(id="price_ment_y"),
+        ]
+
+        def fake_config(key, default=""):
+            if key == "STRIPE_SECRET_KEY":
+                return "sk_test_123"
+            if key == "STRIPE_DASHBOARD_ACCOUNT_ID":
+                return "acct_aisl_live"
+            return default
+
         with (
             patch(
                 "payments.management.commands.stripe_create_products.get_config",
-                return_value="sk_test_123",
+                side_effect=fake_config,
             ),
             patch(
                 "payments.management.commands.stripe_create_products.stripe.StripeClient",
@@ -314,5 +488,106 @@ class ProjectMentorshipResolutionAndSyncTest(TierSetupMixin, TestCase):
         ):
             out = StringIO()
             call_command("stripe_create_products", stdout=out)
-        mock_client.products.create.assert_not_called()
-        self.assertIn("Project Mentorship: already has price IDs, skipping", out.getvalue())
+
+        self.assertEqual(mock_client.prices.create.call_count, 2)
+        monthly_params = mock_client.prices.create.call_args_list[0].kwargs["params"]
+        yearly_params = mock_client.prices.create.call_args_list[1].kwargs["params"]
+        self.assertEqual(monthly_params["unit_amount"], 30000)
+        self.assertEqual(monthly_params["tax_behavior"], "inclusive")
+        self.assertEqual(yearly_params["unit_amount"], 300000)
+        self.assertEqual(yearly_params["tax_behavior"], "inclusive")
+
+    def test_verify_mentorship_stripe_validates_account_and_tax_inclusive_preview(self):
+        Tier.objects.filter(slug="mentorship").update(
+            price_eur_month=300,
+            price_eur_year=3000,
+            stripe_price_id_monthly="price_ment_m",
+            stripe_price_id_yearly="price_ment_y",
+        )
+        mock_client = MagicMock()
+        mock_client.accounts.retrieve.return_value = {"id": "acct_aisl_live"}
+        mock_client.prices.retrieve.side_effect = [
+            {
+                "id": "price_ment_m",
+                "active": True,
+                "currency": "eur",
+                "unit_amount": 30000,
+                "recurring": {"interval": "month"},
+                "tax_behavior": "inclusive",
+                "metadata": {"tier_slug": "mentorship"},
+            },
+            {
+                "id": "price_ment_y",
+                "active": True,
+                "currency": "eur",
+                "unit_amount": 300000,
+                "recurring": {"interval": "year"},
+                "tax_behavior": "inclusive",
+                "metadata": {"tier_slug": "mentorship"},
+            },
+        ]
+        mock_client.invoices.create_preview.side_effect = [
+            {"total": 30000},
+            {"total": 300000},
+        ]
+
+        def fake_config(key, default=""):
+            if key == "STRIPE_SECRET_KEY":
+                return "sk_test_123"
+            if key == "STRIPE_DASHBOARD_ACCOUNT_ID":
+                return "acct_aisl_live"
+            return default
+
+        with (
+            patch(
+                "payments.management.commands.verify_mentorship_stripe.get_config",
+                side_effect=fake_config,
+            ),
+            patch(
+                "payments.management.commands.verify_mentorship_stripe.stripe.StripeClient",
+                return_value=mock_client,
+            ),
+        ):
+            out = StringIO()
+            call_command("verify_mentorship_stripe", stdout=out)
+        self.assertIn("All Project Mentorship Stripe checks passed.", out.getvalue())
+
+    def test_verify_mentorship_stripe_fails_when_vat_added_on_top(self):
+        Tier.objects.filter(slug="mentorship").update(
+            price_eur_month=300,
+            price_eur_year=3000,
+            stripe_price_id_monthly="price_ment_m",
+            stripe_price_id_yearly="price_ment_y",
+        )
+        mock_client = MagicMock()
+        mock_client.accounts.retrieve.return_value = {"id": "acct_aisl_live"}
+        mock_client.prices.retrieve.return_value = {
+            "id": "price_ment_m",
+            "active": True,
+            "currency": "eur",
+            "unit_amount": 30000,
+            "recurring": {"interval": "month"},
+            "tax_behavior": "inclusive",
+            "metadata": {"tier_slug": "mentorship"},
+        }
+        mock_client.invoices.create_preview.return_value = {"total": 35700}
+
+        def fake_config(key, default=""):
+            if key == "STRIPE_SECRET_KEY":
+                return "sk_test_123"
+            if key == "STRIPE_DASHBOARD_ACCOUNT_ID":
+                return "acct_aisl_live"
+            return default
+
+        with (
+            patch(
+                "payments.management.commands.verify_mentorship_stripe.get_config",
+                side_effect=fake_config,
+            ),
+            patch(
+                "payments.management.commands.verify_mentorship_stripe.stripe.StripeClient",
+                return_value=mock_client,
+            ),
+            self.assertRaises(CommandError),
+        ):
+            call_command("verify_mentorship_stripe")

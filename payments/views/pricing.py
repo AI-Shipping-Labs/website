@@ -9,7 +9,9 @@ from django.views.decorators.http import require_POST
 
 from integrations.config import get_bool_config, get_config
 from payments.models import CheckoutAccountBinding, Membership, Tier
-from payments.services.mentorship_cap import get_mentorship_cap_status
+from payments.services.mentorship_checkout import (
+    create_mentorship_checkout_session,
+)
 from payments.stripe_links import get_stripe_payment_links
 
 
@@ -40,12 +42,6 @@ def create_checkout_binding(request, tier_slug, billing_period):
     if tier.slug == "basic":
         return _checkout_recovery_redirect("tier_unavailable")
 
-    if (
-        tier.slug == "mentorship"
-        and billing_period == CheckoutAccountBinding.PERIOD_ANNUAL
-    ):
-        return _checkout_recovery_redirect("invalid_interval")
-
     membership = Membership.for_user(request.user)
     has_active_paid_sub = bool(
         membership.subscription_id
@@ -55,8 +51,22 @@ def create_checkout_binding(request, tier_slug, billing_period):
     if has_active_paid_sub:
         return _checkout_recovery_redirect("existing_subscription")
 
-    if tier.slug == "mentorship" and get_mentorship_cap_status()["is_full"]:
-        return _checkout_recovery_redirect("mentorship_full")
+    if tier.slug == "mentorship":
+        success_url = f"{request.build_absolute_uri(reverse('account'))}?checkout=success"
+        cancel_url = (
+            f"{request.build_absolute_uri(reverse('pricing'))}"
+            "?checkout=cancelled#pricing-section"
+        )
+        result = create_mentorship_checkout_session(
+            user=request.user,
+            membership=membership,
+            billing_period=billing_period,
+            success_url=success_url,
+            cancel_url=cancel_url,
+        )
+        if result.error_code:
+            return _checkout_recovery_redirect(result.error_code)
+        return redirect(result.checkout_url)
 
     payment_link = (
         get_stripe_payment_links()

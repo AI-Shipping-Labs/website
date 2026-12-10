@@ -47,7 +47,7 @@ class TierModelTest(TestCase):
         self.assertEqual(tier.name, "Project Mentorship")
         self.assertEqual(tier.level, 40)
         self.assertEqual(tier.price_eur_month, 300)
-        self.assertIsNone(tier.price_eur_year)
+        self.assertEqual(tier.price_eur_year, 3000)
 
     def test_tier_ordering_by_level(self):
         tiers = list(Tier.objects.values_list("slug", flat=True))

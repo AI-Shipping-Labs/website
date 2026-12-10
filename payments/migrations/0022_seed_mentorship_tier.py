@@ -9,10 +9,10 @@ def seed_mentorship_tier(apps, schema_editor):
             "name": "Project Mentorship",
             "level": 40,
             "price_eur_month": 300,
-            "price_eur_year": None,
+            "price_eur_year": 3000,
             "description": (
                 "Monthly private project review with Alexey for one active AI "
-                "project. Limited to 5 initial places."
+                "project. Limited to 5 places across monthly and annual plans."
             ),
             "features": [
                 "Everything in Premium",
@@ -20,7 +20,7 @@ def seed_mentorship_tier(apps, schema_editor):
                     "Monthly private review with Alexey (1 example artifact + "
                     "1 blocker beforehand, 45-min call)"
                 ),
-                "Limited to 5 initial places",
+                "Limited to 5 places across monthly and annual plans",
             ],
         },
     )

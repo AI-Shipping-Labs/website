@@ -360,6 +360,9 @@
               <span class="text-4xl font-semibold text-foreground tier-price" data-annual="{{ tier.price_annual }}" data-monthly="{{ tier.price_monthly }}">&euro;{{ tier.price_monthly }}</span>
               <span class="ml-2 text-muted-foreground tier-period">/month</span>
             </div>
+            {% if tier.stripe_key == 'mentorship' %}
+            <p class="mt-1 text-xs text-muted-foreground" data-testid="home-mentorship-vat-note">VAT included</p>
+            {% endif %}
             {% endif %}
             <p class="mt-2 text-sm text-muted-foreground">{{ tier.hook }}</p>
           </div>

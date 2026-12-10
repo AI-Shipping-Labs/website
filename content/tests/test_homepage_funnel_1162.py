@@ -232,13 +232,15 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         for slug, price in [('main', 50), ('premium', 100), ('mentorship', 300)]:
             card = self._card(response, slug)
             self.assertIn(f'&euro;{price}', card)
-            self.assertIn(
-                f'href="{settings.STRIPE_PAYMENT_LINKS[slug]["monthly"]}"', card
-            )
+            self.assertIn('data-link-annual=', card)
             if slug == 'mentorship':
-                self.assertIn('Monthly only', card)
+                self.assertIn('VAT included', card)
+                self.assertIn('/accounts/register/?next=/membership%3Fbilling%3Dmonthly', card)
+                self.assertNotIn('buy.stripe.com', card)
             else:
-                self.assertIn('data-link-annual=', card)
+                self.assertIn(
+                    f'href="{settings.STRIPE_PAYMENT_LINKS[slug]["monthly"]}"', card
+                )
         self.assertIn('Most popular', self._card(response, 'main'))
 
         pricing = self.client.get('/membership')

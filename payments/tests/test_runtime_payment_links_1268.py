@@ -77,31 +77,31 @@ class RuntimePaymentLinksTest(TierSetupMixin, TestCase):
         pricing_links = {}
         for item in pricing.context['tiers_data']:
             slug = item['tier'].slug
-            if slug not in OVERRIDE_LINKS:
+            if slug not in {'main', 'premium'}:
                 continue
-            if item['is_monthly_only']:
-                pricing_links[slug] = {'monthly': item['payment_link_monthly']}
-            else:
-                pricing_links[slug] = {
-                    'monthly': item['payment_link_monthly'],
-                    'annual': item['payment_link_annual'],
-                }
+            pricing_links[slug] = {
+                'monthly': item['payment_link_monthly'],
+                'annual': item['payment_link_annual'],
+            }
         home = self.client.get('/')
         home_links = {}
         for item in home.context['tiers']:
             slug = item['stripe_key']
-            if item['is_monthly_only']:
-                home_links[slug] = {'monthly': item['payment_link_monthly']}
-            else:
-                home_links[slug] = {
-                    'monthly': item['payment_link_monthly'],
-                    'annual': item['payment_link_annual'],
-                }
+            if slug not in {'main', 'premium'}:
+                continue
+            home_links[slug] = {
+                'monthly': item['payment_link_monthly'],
+                'annual': item['payment_link_annual'],
+            }
 
+        expected_links = {
+            'main': OVERRIDE_LINKS['main'],
+            'premium': OVERRIDE_LINKS['premium'],
+        }
         self.assertEqual(pricing.status_code, 200)
         self.assertEqual(home.status_code, 200)
-        self.assertEqual(pricing_links, OVERRIDE_LINKS)
-        self.assertEqual(home_links, OVERRIDE_LINKS)
+        self.assertEqual(pricing_links, expected_links)
+        self.assertEqual(home_links, expected_links)
 
     def test_invalid_overrides_are_redacted_and_fall_back_completely(self):
         invalid_values = [

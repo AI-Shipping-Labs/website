@@ -102,17 +102,18 @@ EXPECTED_TIERS = [
         "slug": "mentorship",
         "level": 40,
         "price_eur_month": 300,
-        "price_eur_year": None,
+        "price_eur_year": 3000,
         "monthly": 300,
-        "annual": None,
+        "annual": 3000,
         "description": (
             "Monthly private project review with Alexey for one active AI "
-            "project. Limited to 5 initial places."
+            "project. Limited to 5 places across monthly and annual plans "
+            "(VAT included)."
         ),
         "features": [
             "Everything in Premium",
             "Monthly private review with Alexey",
-            "Limited to 5 initial places",
+            "Limited to 5 places across monthly and annual plans",
         ],
     },
 ]
@@ -389,10 +390,11 @@ class TestScenario3BillingToggle:
         premium_price = premium_card.locator(".tier-price").inner_text()
         assert "1000" in premium_price
 
-        # Project Mentorship stays monthly-only
+        # Project Mentorship shows annual VAT-inclusive pricing by default
         mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
-        assert "300" in mentorship_card.inner_text()
-        assert "Monthly only" in mentorship_card.inner_text()
+        assert "3000" in mentorship_card.locator(".tier-price").inner_text()
+        assert "/year" in mentorship_card.locator(".tier-period").inner_text()
+        assert "VAT included" in mentorship_card.inner_text()
     def test_save_indicator_visible(self, django_server, page):
         """Verify the Save ~17% indicator is visible near the Annual label."""
         page.goto(
@@ -433,8 +435,9 @@ class TestScenario3BillingToggle:
         ).inner_text()
 
         mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
-        assert "300" in mentorship_card.inner_text()
-        assert "Monthly only" in mentorship_card.inner_text()
+        assert "300" in mentorship_card.locator(".tier-price").inner_text()
+        assert "/month" in mentorship_card.locator(".tier-period").inner_text()
+        assert "VAT included" in mentorship_card.inner_text()
     def test_free_tier_unaffected_by_toggle(self, django_server, page):
         """Verify the Free tier price remains 0 when toggling billing."""
         page.goto(

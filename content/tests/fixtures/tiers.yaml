@@ -111,7 +111,7 @@
   level: 40
   tagline: 1:1 monthly project review
   price_monthly: 300
-  price_annual: null
+  price_annual: 3000
   hook: >
     Stay unblocked on one active AI project with a monthly private 1:1 review
     with Alexey.
@@ -119,7 +119,7 @@
     Work directly with Alexey on one active AI project with structured monthly
     reviews.
   positioning: >
-    Limited to 5 initial places. Monthly billing only.
+    Limited to 5 places across monthly and annual plans. VAT included.
   highlighted: false
   benefits:
     - title: Monthly private review with Alexey
@@ -130,7 +130,7 @@
         2-3 concrete next steps.
       action_label: ""
       action_url: ""
-    - title: Limited to 5 initial places
+    - title: Limited to 5 places across monthly and annual plans
       icon: users
       description: ""
       action_label: ""

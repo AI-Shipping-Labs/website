@@ -44,6 +44,7 @@ from .community_hooks import (  # noqa: E402
     _community_schedule_removal,
 )
 from .conversion_attribution import _record_conversion_attribution  # noqa: E402
+from .mentorship_checkout import handle_checkout_expired  # noqa: E402
 from .signatures import (  # noqa: E402
     is_event_already_processed,
     record_processed_event,
@@ -85,6 +86,7 @@ __all__ = [
     "WebhookPermanentError",
     # Webhook handlers (public)
     "handle_checkout_completed",
+    "handle_checkout_expired",
     "handle_checkout_async_payment_succeeded",
     "handle_checkout_async_payment_failed",
     "handle_customer_updated",

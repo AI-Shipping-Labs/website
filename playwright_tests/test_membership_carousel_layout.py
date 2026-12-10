@@ -58,7 +58,7 @@ PRICING_TIERS = [
         "name": "Project Mentorship",
         "level": 40,
         "price_eur_month": 300,
-        "price_eur_year": None,
+        "price_eur_year": 3000,
         "description": "Monthly private project review with Alexey.",
         "features": ["Everything in Premium", "Monthly private review with Alexey"],
     },
@@ -204,7 +204,7 @@ def test_pricing_mobile_carousel_preserves_current_plan_state(
             "Manage Subscription"
         )
         expect(page.locator('[data-tier-card="mentorship"]')).to_contain_text(
-            "Manage Subscription"
+            "Upgrade"
         )
         _screenshot(page, '[data-testid="pricing-tier-carousel"]', "pricing-mobile-member")
     finally:

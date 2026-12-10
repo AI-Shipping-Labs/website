@@ -196,9 +196,9 @@ def _project_email_descriptions(group):
             "runserver replay."
         ),
         "STRIPE_PAYMENT_LINKS": (
-            "JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual) and Project Mentorship "
-            "(monthly). Legacy Basic links are optional; invalid overrides fall back to the links bundled in "
-            "Django settings."
+            "JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual). Legacy Basic links are "
+            "optional, and Project Mentorship uses server-gated Stripe Checkout Sessions instead of static Payment "
+            "Links; invalid overrides fall back to the links bundled in Django settings."
         ),
         "STAFF_SIGNUP_NOTIFY_EMAIL": (
             "Single staff mailbox used for paid-signup BCC and internal notices. Replies still route only via "

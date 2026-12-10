@@ -256,10 +256,10 @@ def _mentorship_fallback_tier():
         'level': tier.level,
         'tagline': '1:1 monthly project review',
         'price_monthly': tier.price_eur_month,
-        'price_annual': None,
+        'price_annual': tier.price_eur_year,
         'hook': 'Stay unblocked on one active AI project with a monthly 1:1 review.',
         'description': tier.description,
-        'positioning': 'Limited to 5 initial places.',
+        'positioning': 'Limited to 5 places across monthly and annual plans. VAT included.',
         'highlighted': False,
         'features': features,
     }
@@ -290,9 +290,14 @@ def _decorate_home_tier(tier, stripe_links, mentorship_cap):
     """Attach payment links, monthly-only flag, and cap state to a home tier."""
     tier_copy = dict(tier)
     key = tier_copy['stripe_key']
-    is_monthly_only = key == 'mentorship' or tier_copy.get('price_annual') is None
-    monthly_link = stripe_links.get(key, {}).get('monthly', '#')
-    annual_link = stripe_links.get(key, {}).get('annual', '#')
+    is_monthly_only = tier_copy.get('price_annual') is None
+    if key == 'mentorship':
+        register_url = reverse('account_register')
+        monthly_link = f'{register_url}?next=/membership%3Fbilling%3Dmonthly'
+        annual_link = f'{register_url}?next=/membership%3Fbilling%3Dannual'
+    else:
+        monthly_link = stripe_links.get(key, {}).get('monthly', '#')
+        annual_link = stripe_links.get(key, {}).get('annual', '#')
     if is_monthly_only:
         annual_link = monthly_link
     tier_copy['payment_link_monthly'] = monthly_link

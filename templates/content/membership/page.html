@@ -129,6 +129,9 @@
                     data-annual="{{ item.tier.price_eur_year }}">&euro;{{ item.tier.price_eur_year }}</span>
               <span class="ml-2 text-muted-foreground tier-period">/year</span>
             </div>
+            {% if item.tier.slug == 'mentorship' %}
+            <p class="mt-1 text-xs text-muted-foreground" data-testid="pricing-mentorship-vat-note">VAT included</p>
+            {% endif %}
             {% else %}
             <div class="flex items-baseline">
               <span class="text-4xl font-semibold text-foreground">&euro;0</span>
@@ -174,6 +177,14 @@
             <a href="{{ stripe_customer_portal_url }}"
                class="{% button_classes 'secondary' size='lg' extra='w-full' %}"
                data-action="manage-subscription">
+              {{ item.state.action_label }}
+            </a>
+            {% elif item.state.action_kind == 'mentorship_upgrade' %}
+            <a href="{{ item.payment_link_annual }}"
+               class="tier-cta-link {% button_classes 'secondary' size='lg' extra='w-full' %}"
+               data-link-monthly="{{ item.payment_link_monthly }}"
+               data-link-annual="{{ item.payment_link_annual }}"
+               data-testid="pricing-mentorship-upgrade-cta">
               {{ item.state.action_label }}
             </a>
             {% else %}
@@ -257,8 +268,7 @@
 
 // Billing toggle (annual/monthly)
 var isAnnual = true;
-document.getElementById('billing-toggle').addEventListener('click', function() {
-  isAnnual = !isAnnual;
+function applyBillingInterval() {
   var dot = document.getElementById('billing-toggle-dot');
   var toggleBtn = document.getElementById('billing-toggle');
   var monthlyLabel = document.getElementById('monthly-label');
@@ -296,7 +306,15 @@ document.getElementById('billing-toggle').addEventListener('click', function() {
   document.querySelectorAll('.tier-cta-form').forEach(function(el) {
     el.action = isAnnual ? el.dataset.linkAnnual : el.dataset.linkMonthly;
   });
+}
+document.getElementById('billing-toggle').addEventListener('click', function() {
+  isAnnual = !isAnnual;
+  applyBillingInterval();
 });
+if (new URLSearchParams(window.location.search).get('billing') === 'monthly') {
+  isAnnual = false;
+  applyBillingInterval();
+}
 
 // Center the recommended tier in mobile scroll-snap carousels.
 (function() {

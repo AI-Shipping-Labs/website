@@ -181,7 +181,7 @@ class AISLProjectResultsNotificationTests(TestCase):
         self.client.force_login(self.staff)
         self.client.post(send_url)
         self.client.post(send_url)
-        submit.assert_called_once()
+        self.assertEqual(submit.call_count, 1)
         self.assertEqual(EmailDelivery.objects.count(), 0)
         response = self.client.get(preview_url)
         self.assertContains(response, '1 queued, 1 skipped.')

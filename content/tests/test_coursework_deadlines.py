@@ -101,7 +101,7 @@ class CourseworkDeadlineAdapterTest(TestCase):
         self.assertTrue(retry.already_sent)
         self.assertEqual(retry.status.enqueued_count, 1)
         self.assertEqual(retry.status.suppressed_count, 1)
-        submit.assert_called_once()
+        self.assertEqual(submit.call_count, 1)
         self.assertEqual(
             [member['email'] for member in submit.call_args.kwargs['members']],
             ['student0@example.com', 'student1@example.com'],

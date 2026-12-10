@@ -97,7 +97,8 @@ def _project_stripe_group(group):
         "key": "PROJECT_MENTORSHIP_CAP",
         "is_secret": False,
         "description": (
-            "Maximum number of active Project Mentorship places across new signups and upgrades. Defaults to 5."
+            "Maximum number of Project Mentorship places shared by monthly and annual signups, "
+            "including active checkout reservations. Defaults to 5."
         ),
         "docs_url": "_docs/integrations/stripe.md#project_mentorship_cap",
         "optional": True,

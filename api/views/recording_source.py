@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404
 from accounts.auth import token_required
 from api.openapi import openapi_spec
 from api.safety import error_response
+from api.serializers.datetime import isoformat_or_none
 from api.utils import require_methods
 from events.models import Event
 from jobs.tasks.recordings_s3 import (
@@ -57,15 +58,9 @@ def recording_preparation_status(request, slug):
         'event_id': event.pk, 'status': preparation.status,
         'delivery_id': preparation.delivery_id,
         'ready_at': preparation.ready_at.isoformat(),
-        'started_at': _iso(preparation.started_at),
-        'finished_at': _iso(preparation.finished_at),
-        'alerted_at': _iso(preparation.alerted_at),
+        'started_at': isoformat_or_none(preparation.started_at),
+        'finished_at': isoformat_or_none(preparation.finished_at),
+        'alerted_at': isoformat_or_none(preparation.alerted_at),
         'error_code': preparation.error_code,
         'artifacts': preparation.artifacts,
     })
-
-
-def _iso(value):
-    if value is not None:
-        return value.isoformat()
-    return None

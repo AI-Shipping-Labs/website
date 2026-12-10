@@ -28,6 +28,7 @@ CANONICAL_CALLERS = {
     "api/views/hosts.py",
     "api/views/marketing_pages.py",
     "api/views/redirects.py",
+    "api/views/recording_source.py",
     "api/views/sprints.py",
     "api/views/sync_sources.py",
     "api/views/triggers.py",

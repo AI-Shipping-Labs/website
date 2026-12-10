@@ -43,7 +43,7 @@ def run_recording_pipeline_watch(now=None):
     """Check local deadlines first; provider work has independent task budgets."""
     from events.models import Event
     from events.services.recording_preparation import check_preparation_deadlines, preparation_candidates
-    from jobs.tasks import async_task
+    from jobs.tasks import async_task, build_task_name
 
     if now is None:
         now = timezone.now()
@@ -51,13 +51,22 @@ def run_recording_pipeline_watch(now=None):
     check_preparation_deadlines(now)
     candidates = list(poll_candidates(now).values_list('pk', flat=True)[:20])
     for event_id in candidates:
-        async_task('events.services.recording_pipeline_watch.poll_event_task', event_id, timeout=90)
+        async_task(
+            'events.services.recording_pipeline_watch.poll_event_task', event_id, timeout=90,
+            task_name=build_task_name('Poll Zoom recording readiness', f'event #{event_id}', 'recording pipeline watch'),
+        )
     preparations = preparation_candidates().values_list('event_id', flat=True)[:20]
     for event_id in preparations:
-        async_task('events.services.recording_preparation.reconcile_preparation', event_id, timeout=60)
+        async_task(
+            'events.services.recording_preparation.reconcile_preparation', event_id, timeout=60,
+            task_name=build_task_name('Reconcile recording preparation', f'event #{event_id}', 'recording pipeline watch'),
+        )
     notices = Event.objects.filter(recording_zoom_available_at__isnull=False, recording_ready_completed_at__isnull=True).exclude(recording_s3_url='')
     for event_id in notices.values_list('pk', flat=True)[:20]:
-        async_task('events.services.recording_pipeline_watch.refresh_host_notice', event_id, timeout=60)
+        async_task(
+            'events.services.recording_pipeline_watch.refresh_host_notice', event_id, timeout=60,
+            task_name=build_task_name('Refresh recording-ready host notice', f'event #{event_id}', 'recording pipeline watch'),
+        )
     return {'poll': {'examined': len(candidates)}, 'stalls': stalls}
 
 

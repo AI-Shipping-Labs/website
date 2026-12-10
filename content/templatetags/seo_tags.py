@@ -23,9 +23,12 @@ from content.templatetags.teaser_tags import strip_markdown
 from content.utils.h1 import strip_leading_title_h1
 from events.services.display_time import format_event_tz_strip
 from events.services.public_copy import strip_internal_description_notes
-from integrations.config import site_base_url
+from integrations.config import get_config, site_base_url
 from integrations.services.banner_generator.resolve import effective_banner_url
-from website.search_indexing import request_has_listing_facets
+from website.search_indexing import (
+    default_canonical_url,
+    request_has_listing_facets,
+)
 
 register = template.Library()
 
@@ -611,7 +614,10 @@ def _build_topic_page_jsonld(page):
 def _build_organization_jsonld():
     """Build JSON-LD for the Organization (homepage)."""
     site_url = _get_site_url()
-    site_description = getattr(settings, 'SITE_DESCRIPTION', '')
+    site_description = get_config(
+        'SITE_DESCRIPTION',
+        getattr(settings, 'SITE_DESCRIPTION', ''),
+    )
     return {
         '@context': 'https://schema.org',
         '@type': 'Organization',
@@ -828,14 +834,17 @@ def og_tags(context, content=None, content_type=None):
         {% og_tags article %}
         {% og_tags %}  {# for homepage #}
     """
-    context.get('request')
+    request = context.get('request')
     site_url = _get_site_url()
 
     if content is None:
         title = f'{SITE_NAME} | A Technical Community'
-        description = getattr(settings, 'SITE_DESCRIPTION', '')
+        description = get_config(
+            'SITE_DESCRIPTION',
+            getattr(settings, 'SITE_DESCRIPTION', ''),
+        )
         og_type = 'website'
-        canonical_url = site_url
+        canonical_url = default_canonical_url(site_url, request)
         image_url = ''
     else:
         resolved_type = _resolve_content_type(content, content_type)

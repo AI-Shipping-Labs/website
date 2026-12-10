@@ -537,7 +537,11 @@ def _dataops_queue_setting(name, environ=None):
 
 DATAOPS_QUEUE_URL = _dataops_queue_setting('DATAOPS_QUEUE_URL')
 DATAOPS_QUEUE_TOKEN = _dataops_queue_setting('DATAOPS_QUEUE_TOKEN')
-SITE_DESCRIPTION = 'An invite-only community for action-oriented builders who want to turn AI ideas into real projects.'
+SITE_DESCRIPTION = (
+    'Hands-on AI engineering workshops, live Zoom building sessions, and '
+    'private Slack run by Alexey Grigorev (DataTalks.Club). Free 7-day AI '
+    'agents course, or paid tiers from EUR 20/month.'
+)
 
 # Stripe payment links
 STRIPE_PAYMENT_LINKS = {

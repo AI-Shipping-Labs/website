@@ -98,6 +98,14 @@ def _project_site_group(group):
         "optional": True,
         "default": "",
     })
+    group["keys"].append({
+        "key": "SITE_DESCRIPTION",
+        "is_secret": False,
+        "description": "Default meta description, OpenGraph/Twitter description, and Organization JSON-LD description for the site. Leave blank to use the Django settings default.",
+        "docs_url": "_docs/integrations/site.md#site_description",
+        "optional": True,
+        "default": "",
+    })
 
 
 def _project_stripe_group(group):
@@ -252,7 +260,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 182)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 183)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

@@ -201,6 +201,7 @@ _KEY_ORDER = {
         "SOCIAL_X_URL",
         "INDEXNOW_KEY",
         "COURSEWORK_DEADLINE_START_AT",
+        "SITE_DESCRIPTION",
     ),
     "slack": (
         "SLACK_ENABLED",
@@ -2382,4 +2383,15 @@ COURSEWORK_DEADLINE_START_AT = declare(
     description="Earliest nominal coursework deadline eligible for automatic closure. Use an ISO 8601 timestamp with timezone. Leave blank to disable.",
     docs_url="_docs/integrations/site.md#coursework_deadline_start_at",
     optional=True,
+)
+SITE_DESCRIPTION = declare(
+    key="SITE_DESCRIPTION",
+    group="site",
+    label="Site Description",
+    description="Default meta description, OpenGraph/Twitter description, and Organization JSON-LD description for the site. Leave blank to use the Django settings default.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/site.md#site_description",
 )

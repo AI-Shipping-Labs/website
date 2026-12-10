@@ -232,18 +232,18 @@ class StaticViewSitemap(Sitemap):
         return [
             'home',
             'about',
+            'pricing',
+            'sprints_index',
+            'faq',
+            'bookclub_index',
             'blog_list',
-            'projects_list',
             'courses_list',
             'events_list',
             'downloads_list',
             'tutorials_list',
             'workshops_list',
-            'collection_list',
             'tags_index',
-            # Issue #1712: the company-interviews list is open; the gated
-            # /interview/companies/<slug> detail pages stay out (open-only
-            # sitemap convention; #1723 owns the gated-URL policy).
+            # Issue #1712: /interview/companies is open; gated detail pages stay out.
             'company_interviews_list',
             'terms',
             'privacy',

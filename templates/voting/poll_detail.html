@@ -223,7 +223,7 @@
           }
 
           document.getElementById('votes-remaining-count').textContent = votesRemaining;
-          if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
             lucide.createIcons();
           }
         } else {

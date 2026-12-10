@@ -30,12 +30,13 @@
     ></iframe>
   </div>
   {% elif source_type == "self_hosted" %}
-  <div class="rounded-lg overflow-hidden border border-border">
+  <div class="rounded-lg overflow-hidden border border-border bg-black">
     <video
       id="video-player-self-hosted"
-      class="w-full"
+      class="aspect-video w-full bg-black"
       controls
       preload="metadata"
+      {% if poster_url %}poster="{{ poster_url }}"{% endif %}
     >
       <source src="{{ embed_url }}" type="video/{% if embed_url|slice:'-5:' == '.webm' %}webm{% else %}mp4{% endif %}">
       Your browser does not support the video tag.
@@ -44,31 +45,6 @@
   {% endif %}
 
   {% if has_timestamps %}
-  <nav class="mt-3" aria-label="Video chapter timeline" data-testid="video-chapter-timeline">
-    <div class="overflow-x-auto pb-1">
-      <ol class="flex min-w-max items-start gap-1 sm:min-w-0">
-        {% for ts in timestamps %}
-        <li class="w-16 shrink-0 sm:w-auto sm:flex-1">
-          <button
-            type="button"
-            class="video-chapter-marker group flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-md px-1 py-2 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            data-video-chapter-index="{{ forloop.counter0 }}"
-            data-time-seconds="{{ ts.time_seconds }}"
-            data-chapter-label="{{ ts.label }}"
-            aria-label="Jump to {{ ts.label }} at {{ ts.formatted_time|cut:'[]' }}"
-            title="{{ ts.formatted_time }} {{ ts.label }}"
-          >
-            <span aria-hidden="true" class="h-1.5 w-full rounded-full bg-border transition-colors group-data-[active=true]:bg-accent"></span>
-            <time class="font-mono text-xs text-muted-foreground group-data-[active=true]:text-accent">{{ ts.formatted_time }}</time>
-          </button>
-        </li>
-        {% endfor %}
-      </ol>
-    </div>
-    <p class="mt-1 min-h-5 text-xs text-muted-foreground" aria-live="polite" aria-atomic="true" data-video-active-chapter>
-      Play the video or choose a chapter to follow along.
-    </p>
-  </nav>
   {% comment %}
     Issue #516: Chapters accordion uses the shared section-header partial
     so its summary typography matches the workshop transcript and the
@@ -172,35 +148,22 @@
 <script>
   // Timestamp click handlers can start playback; the initial-load cue above stays paused.
 window.setActiveVideoChapter = window.setActiveVideoChapter || function(root, currentTime) {
-    var markers = root.querySelectorAll('.video-chapter-marker');
-    var activeMarker = null;
+    var buttons = root.querySelectorAll('.video-timestamp');
+    var activeButton = null;
     var activeSeconds = -1;
-    markers.forEach(function(marker) {
-      var seconds = Number(marker.dataset.timeSeconds);
+    buttons.forEach(function(button) {
+      var seconds = Number(button.dataset.timeSeconds);
       if (seconds <= currentTime && seconds > activeSeconds) {
-        activeMarker = marker;
+        activeButton = button;
         activeSeconds = seconds;
       }
     });
-    markers.forEach(function(marker) {
-      var active = marker === activeMarker;
-      marker.dataset.active = String(active);
-      if (active) marker.setAttribute('aria-current', 'location');
-      else marker.removeAttribute('aria-current');
+    buttons.forEach(function(button) {
+      var active = button === activeButton;
+      button.dataset.active = String(active);
+      if (active) button.setAttribute('aria-current', 'location');
+      else button.removeAttribute('aria-current');
     });
-    var status = root.querySelector('[data-video-active-chapter]');
-    if (status) {
-      var activeIndex = '';
-      if (activeMarker) activeIndex = activeMarker.dataset.videoChapterIndex;
-      if (status.dataset.activeChapterIndex !== activeIndex) {
-        status.dataset.activeChapterIndex = activeIndex;
-        if (activeMarker) {
-          status.textContent = 'Chapter ' + (Number(activeIndex) + 1) + ': ' + activeMarker.dataset.chapterLabel;
-        } else {
-          status.textContent = 'Play the video or choose a chapter to follow along.';
-        }
-      }
-    }
   };
 
 window.seekVideoChapter = window.seekVideoChapter || function(root, timeSeconds) {
@@ -221,7 +184,7 @@ window.seekVideoChapter = window.seekVideoChapter || function(root, timeSeconds)
   };
 
 window.handleVideoChapterClick = window.handleVideoChapterClick || function(event) {
-    var button = event.target.closest('.video-timestamp, .video-chapter-marker');
+    var button = event.target.closest('.video-timestamp');
     if (!button) return;
     var root = button.closest('.video-player');
     if (!root) return;
@@ -238,7 +201,7 @@ window.handleVideoTimeUpdate = window.handleVideoTimeUpdate || function(event) {
 
 window.updateYouTubeVideoChapters = window.updateYouTubeVideoChapters || function() {
     document.querySelectorAll('.video-player[data-source="youtube"]').forEach(function(root) {
-      if (!root.querySelector('.video-chapter-marker')) return;
+      if (!root.querySelector('.video-timestamp')) return;
       var player = window._ytPlayers && window._ytPlayers[root.dataset.videoId];
       if (!player || !player.getCurrentTime || !player.getPlayerState) return;
       if (player.getPlayerState() === 1) window.setActiveVideoChapter(root, player.getCurrentTime());

@@ -129,7 +129,7 @@
 
       {% if event and event.has_recording %}
       <div data-testid="video-player">
-        {% include "events/_recording_embed.html" %}
+        {% include "events/_recording_embed.html" with recording_poster_url=workshop.display_image_url %}
       </div>
       {% else %}
       <div class="rounded-lg border border-border bg-card p-8 text-center" data-testid="video-missing">

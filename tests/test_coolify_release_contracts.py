@@ -220,6 +220,26 @@ class ComposePinningTest(SimpleTestCase):
                 validate_web_application(app, EXPECTED_WEB_APP_UUID)
             app[field] = WEB_APPLICATION_CONTRACT[field]
 
+    def test_public_application_health_check_rejects_any_other_command_or_interval(self):
+        app = dict(WEB_APPLICATION_CONTRACT)
+        app.update({"uuid": EXPECTED_WEB_APP_UUID, "name": "aishl-production-rolling-web"})
+        cases = (
+            ("health_check_command", "python /opt/coolify-healthcheck.py"),
+            (
+                "health_check_command",
+                "python -S /opt/coolify-healthcheck.py http://127.0.0.1:8099/ready",
+            ),
+            ("health_check_interval", 2),
+        )
+        for field, invalid in cases:
+            app[field] = invalid
+            with self.subTest(field=field, value=invalid), self.assertRaisesMessage(
+                ReleaseError,
+                f"web-application-contract-mismatch field={field}",
+            ):
+                validate_web_application(app, EXPECTED_WEB_APP_UUID)
+            app[field] = WEB_APPLICATION_CONTRACT[field]
+
     def test_rejects_extra_aisl_runtime_in_compose_or_api(self):
         for owner in ("compose", "api"):
             service = source_service()

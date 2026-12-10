@@ -71,11 +71,13 @@ WEB_APPLICATION_CONTRACT = {
     "docker_registry_image_name": "ghcr.io/ai-shipping-labs/website",
     "health_check_enabled": True,
     "health_check_type": "cmd",
-    # The docker healthcheck stays cheap: one local probe, no 8099 follower
-    # request on the 2-second interval. The Traefik active health check on
-    # port 8099 keeps gating the public route (custom_labels below), and the
-    # rolling follower reconciler enforces exactly this short form.
-    "health_check_command": "python /opt/coolify-healthcheck.py",
+    # The docker healthcheck stays cheap: one local /ping probe, no 8099
+    # follower request. The Traefik active health check on port 8099 keeps
+    # gating the public route (custom_labels below). These are the saved
+    # Coolify values the running release was created with (2026-12-07):
+    # ``python -S`` skips site-packages (the probe is stdlib-only) and the
+    # probe runs every 30 seconds. The rolling reconciler accepts this form.
+    "health_check_command": "python -S /opt/coolify-healthcheck.py",
     "health_check_path": "/ping",
     "health_check_port": "8000",
     "health_check_host": "localhost",
@@ -83,7 +85,7 @@ WEB_APPLICATION_CONTRACT = {
     "health_check_return_code": 200,
     "health_check_scheme": "http",
     "health_check_response_text": None,
-    "health_check_interval": 2,
+    "health_check_interval": 30,
     "health_check_timeout": 3,
     "health_check_retries": 60,
     "health_check_start_period": 45,

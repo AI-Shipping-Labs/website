@@ -833,7 +833,7 @@ class ProjectDetailGatingTest(TestCase):
         # longer renders a "Create a free account" signup CTA.
         self.assertContains(
             response,
-            'Upgrade to Basic to view this project',
+            'Upgrade to Main to view this project',
         )
         self.assertContains(response, 'href="/membership"')
         self.assertNotContains(response, 'Create a free account')

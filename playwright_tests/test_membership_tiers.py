@@ -18,6 +18,8 @@ Usage:
 import pytest
 from django.conf import settings
 
+from scripts.browser_journey_policy import browser_journey
+
 # Use transactional django_db so the autouse tier-seeding fixture writes
 # survive into the running Django server's connection. With the default
 # (non-transactional) mode, the fixture's INSERTs roll back before the
@@ -804,6 +806,7 @@ class TestScenario9CumulativeFeatureLists:
                 f"Main tier missing feature: {expected}"
             )
 
+    @browser_journey
     def test_mentorship_tier_features(self, django_server, page):
         """Verify Project Mentorship starts with Everything in Premium."""
         page.goto(
@@ -945,6 +948,7 @@ class TestScenario10RapidToggleStressTest:
 class TestScenario11ProjectMentorship:
     """Project Mentorship cap, portal upgrade, and /book/alexey handoff."""
 
+    @browser_journey
     def test_cap_reached_shows_full_disabled_state(self, django_server, page):
         from django.contrib.auth import get_user_model
 
@@ -969,6 +973,7 @@ class TestScenario11ProjectMentorship:
         assert "Full (5/5 places taken)" in mentorship_card.inner_text()
         assert mentorship_card.locator("a").count() == 0
 
+    @browser_journey
     def test_mentorship_member_sees_review_email_cta_on_account(
         self, django_server, browser
     ):

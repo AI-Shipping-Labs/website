@@ -518,7 +518,7 @@ class TestScenario1AnonymousVisitorSeesPublicHomepage:
               upcoming events) are shown.
         2. Click 'View Membership Tiers' in the hero section
         Then: The page scrolls to the tiers section showing Free,
-              Basic, Main, and Premium options."""
+              Main, Premium, and Project Mentorship options."""
         _ensure_tiers()
         _ensure_site_config_tiers()
 
@@ -560,7 +560,8 @@ class TestScenario1AnonymousVisitorSeesPublicHomepage:
         tiers_section = page.locator("#tiers")
         assert tiers_section.count() >= 1
         tiers_text = tiers_section.inner_text()
-        assert "Basic" in tiers_text
+        assert "Project Mentorship" in tiers_text
+        assert "Basic" not in tiers_text
         assert "Main" in tiers_text
         assert "Premium" in tiers_text
 # -------------------------------------------------------------------
@@ -757,10 +758,10 @@ class TestScenario3bFreeActivationDashboard:
         assert "What community members are doing this month" in teaser_text
         page.locator('[data-testid="free-plan-teaser-cta"]').click()
         page.wait_for_url("**/membership*", timeout=10000)
-        pricing_body = page.content()
-        assert "Basic" in pricing_body
-        assert "Main" in pricing_body
-        assert "Premium" in pricing_body
+        pricing_cards = page.get_by_test_id("pricing-tier-card")
+        advertised_tiers = pricing_cards.locator("h2").all_text_contents()
+        assert {"Free", "Main", "Premium"} <= set(advertised_tiers)
+        assert "Basic" not in advertised_tiers
 
     @pytest.mark.core
     def test_free_member_activity_marks_checklist_items_complete(
@@ -1790,7 +1791,7 @@ class TestScenario7GatedContentInRecentContent:
         Then: The gated articles show a lock icon indicating they
               require a higher tier.
         4. Click on a gated article.
-        Then: The article shows a teaser with 'Upgrade to Basic to
+        Then: The article shows a teaser with 'Upgrade to Main to
               read this article' and a link to /membership."""
         _clear_dashboard_data()
         _create_user("free@test.com", tier_slug="free")
@@ -1892,7 +1893,7 @@ class TestScenario7GatedContentInRecentContent:
 
         # Then: Paywall message shown
         gated_body = page.content()
-        assert "Upgrade to Basic to read this article" in gated_body
+        assert "Upgrade to Main to read this article" in gated_body
         assert "/membership" in gated_body
 # -------------------------------------------------------------------
 # Scenario 8: Premium member sees active polls and navigates to vote

@@ -21,6 +21,7 @@ EXPLAINED_BENEFITS = [
     "Personalized onboarding plan",
     "Topic voting",
     "Courses",
+    "Monthly private review with Alexey",
 ]
 
 
@@ -32,6 +33,16 @@ class ActivitiesCuration1243Test(TestCase):
             tiers_data = yaml.safe_load(handle)
         from content.models import SiteConfig
 
+        tiers_data.insert(0, {
+            "name": "Basic",
+            "stripe_key": "basic",
+            "level": 10,
+            "retired": True,
+            "benefits": [
+                {"title": "Exclusive written content", "description": "Legacy copy."},
+                {"title": "Basic-only benefit", "description": "Legacy copy."},
+            ],
+        })
         SiteConfig.objects.create(key="tiers", data=tiers_data)
 
     def _card_markup(self, response, title):
@@ -49,16 +60,20 @@ class ActivitiesCuration1243Test(TestCase):
             [benefit["title"] for benefit in response.context["membership_benefits"]],
             EXPLAINED_BENEFITS,
         )
-        self.assertContains(response, 'data-testid="membership-benefit-row"', count=8)
+        self.assertContains(
+            response, 'data-testid="membership-benefit-row"',
+            count=len(EXPLAINED_BENEFITS),
+        )
 
     def test_card_badges_match_the_benefit_owner_tier(self):
         response = self.client.get("/membership")
         expected = {
-            "Exclusive written content": 10,
-            "Workshop content": 10,
+            "Exclusive written content": 20,
+            "Workshop content": 20,
             "Community sprints": 20,
             "Personalized onboarding plan": 20,
             "Courses": 30,
+            "Monthly private review with Alexey": 40,
         }
 
         for title, required_level in expected.items():

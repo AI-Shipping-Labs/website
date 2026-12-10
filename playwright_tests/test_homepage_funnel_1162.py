@@ -39,6 +39,7 @@ def test_homepage_separate_free_section_links_to_register(
     tiers = page.locator("#tiers")
     expect(tiers.locator('[data-testid="home-tier-card"]')).to_have_count(3)
     expect(tiers.locator('[data-tier-card="free"]')).to_have_count(0)
+    expect(tiers.locator('[data-tier-card="basic"]')).to_have_count(0)
     page.goto(f"{django_server}/#join-free", wait_until="domcontentloaded")
     join_section = page.locator("#join-free")
     expect(join_section).to_be_visible()
@@ -132,7 +133,7 @@ def test_homepage_billing_toggle_changes_all_three_paid_links(
 
     tier_ctas = {
         slug: page.locator(f'[data-tier-card="{slug}"] .tier-cta-link')
-        for slug in ("basic", "main", "premium")
+        for slug in ("main", "premium", "mentorship")
     }
     links = {
         slug: (
@@ -187,7 +188,7 @@ def test_homepage_mobile_all_paid_tiers_and_separate_free_path_are_reachable(
     assert main_delta.json_value() < 60
     expect(main).to_contain_text("Most popular")
 
-    for slug in ("basic", "main", "premium"):
+    for slug in ("main", "premium", "mentorship"):
         card = carousel.locator(f'[data-tier-card="{slug}"]')
         card.scroll_into_view_if_needed()
         expect(card).to_be_visible()

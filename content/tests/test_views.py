@@ -174,7 +174,7 @@ class ActivitiesViewTest(TestCase):
 
         self.assertContains(response, 'Choose your level of engagement')
         self.assertContains(response, 'Member benefits')
-        self.assertContains(response, 'data-testid="membership-benefit-row"', count=8)
+        self.assertContains(response, 'data-testid="membership-benefit-row"', count=9)
         self.assertContains(response, 'Active community sprints')
         self.assertContains(response, 'Next sprint coming soon')
 

@@ -266,7 +266,7 @@ class TestAnonymousOnPaidWorkshopUpgradeWall:
         assert response.status == 403
         body = page.content()
         # Upgrade copy.
-        assert 'Upgrade to Basic to access this workshop' in body
+        assert 'Upgrade to Main to access this workshop' in body
         # CTA points to /membership.
         cta = page.locator('[data-testid="page-upgrade-cta"]')
         assert cta.get_attribute('href') == '/membership'
@@ -317,7 +317,7 @@ class TestFreeMemberOnPaidWorkshopWithOpenPreview:
             )
             assert r.status == 403
             body = p.content()
-            assert 'Upgrade to Basic to access this workshop' in body
+            assert 'Upgrade to Main to access this workshop' in body
             cta = p.locator('[data-testid="page-upgrade-cta"]')
             assert cta.get_attribute('href') == '/membership'
         finally:

@@ -144,6 +144,10 @@ Prereqs: You must create a webhook endpoint first.
   - `charge.dispute.created`
   - `charge.dispute.closed`
 
+  Optionally subscribe to `checkout.session.expired` to release Project
+  Mentorship checkout reservations as soon as Stripe expires them. The
+  site also expires reservations at their stored expiration time.
+
   Other events (e.g. `invoice.payment_succeeded`) are
   not handled and add log/audit noise without enabling any platform
   behavior. Don't subscribe speculatively.
@@ -192,6 +196,24 @@ do not mix them in one matrix.
 Rotation: Create or activate all six replacement links first, save the full
 matrix in one Studio/API update, verify both public surfaces, then deactivate
 the old links. Clearing the override restores the Django-settings fallback.
+
+## PROJECT_MENTORSHIP_CAP
+
+Purpose: Limit Project Mentorship enrollment across monthly and annual plans.
+Current members and active checkout reservations count toward the same cap.
+
+Without it: The site uses the default of 5 places.
+
+Where to set it: Studio > Integration settings > Stripe. Use a nonnegative
+integer. Set it to 0 to pause enrollment. The limit affects new
+checkout attempts and leaves memberships and prices in place.
+
+Prereqs: Project Mentorship must have valid monthly and annual Stripe Price IDs.
+
+Rotation: Save the new cap in Studio. The next pricing or checkout request
+uses the updated value.
+
+Test vs live: Set the cap separately in each environment.
 
 ## STRIPE_CUSTOMER_PORTAL_URL
 

@@ -175,7 +175,7 @@ _ACCOUNT_NEXT_TIER_UPSELLS = {
 def _account_tier_benefits(tier):
     """Return a concise account-card benefit summary for ``tier``."""
     slug = tier.slug if tier else "free"
-    for configured_tier in get_tiers_with_features():
+    for configured_tier in get_tiers_with_features(public_only=False):
         if configured_tier.get("stripe_key") != slug:
             continue
         configured_features = [

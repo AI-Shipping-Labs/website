@@ -190,7 +190,7 @@ class TestGatedContentMessaging:
         # Tags stay visible above the landing paywall, humanized.
         assert "Guardrails" in body
         assert 'data-testid="workshop-landing-paywall"' in body
-        assert "Upgrade to Basic to view this workshop" in body
+        assert "Upgrade to Main to view this workshop" in body
         assert (
             "Membership unlocks the workshop description, tutorial pages, "
             "recording details, and materials when available."

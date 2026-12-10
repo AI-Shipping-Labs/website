@@ -1041,7 +1041,7 @@ class TestScenario2FreeMemberHitsBasicGatedArticle:
         )
 
         # Signed-in Free members stay on the member upgrade path.
-        assert "Upgrade to Basic to read this article" in body
+        assert "Upgrade to Main to read this article" in body
         assert "Create a free account" not in body
         assert 'href="/accounts/register/?next=/blog/basic-gated-article"' not in body
         assert 'href="/accounts/login/?next=/blog/basic-gated-article"' not in body
@@ -1052,13 +1052,12 @@ class TestScenario2FreeMemberHitsBasicGatedArticle:
         pricing_link.first.click()
         page.wait_for_load_state("domcontentloaded")
 
-        # Navigated to /membership with all four tiers
+        # Navigate to the pricing cards seeded for this scenario.
         assert "/membership" in page.url
-        pricing_body = page.content()
-        assert "Free" in pricing_body
-        assert "Basic" in pricing_body
-        assert "Main" in pricing_body
-        assert "Premium" in pricing_body
+        pricing_cards = page.get_by_test_id("pricing-tier-card")
+        advertised_tiers = pricing_cards.locator("h2").all_text_contents()
+        assert {"Free", "Main", "Premium"} <= set(advertised_tiers)
+        assert "Basic" not in advertised_tiers
 # ---------------------------------------------------------------
 # Scenario 3: Basic member reads Basic, blocked on Main
 # ---------------------------------------------------------------
@@ -1660,7 +1659,7 @@ class TestScenario10StaffChangesVisibilityInStudio:
 
         body = anon_page.content()
         assert "Visibility Test Article" in body
-        assert "Upgrade to Basic to read this article" in body
+        assert "Upgrade to Main to read this article" in body
         # Basic-gated (paid) wall: no "Create a free account" companion —
         # a free account grants no paid access.
         assert "Create a free account" not in body

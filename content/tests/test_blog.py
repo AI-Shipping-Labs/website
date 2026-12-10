@@ -961,7 +961,7 @@ class DraftArticleVisibilityTest(TestCase):
         self.assertContains(response, 'Draft preview')
         self.assertContains(response, '<h1 id="private-draft">Private Draft</h1>')
         self.assertContains(response, 'Full draft body.')
-        self.assertNotContains(response, 'Upgrade to Basic')
+        self.assertNotContains(response, 'Upgrade to Main')
         self.assertEqual(
             response.headers['X-Robots-Tag'],
             'noindex, nofollow, noarchive',

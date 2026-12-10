@@ -1033,7 +1033,6 @@
     "playwright_tests/test_membership_tiers.py::TestScenario8MainTierVisualDistinction::test_main_join_button_styled_differently",
     "playwright_tests/test_membership_tiers.py::TestScenario8MainTierVisualDistinction::test_main_tier_has_accent_border_and_ring",
     "playwright_tests/test_membership_tiers.py::TestScenario8MainTierVisualDistinction::test_main_tier_has_most_popular_badge",
-    "playwright_tests/test_membership_tiers.py::TestScenario9CumulativeFeatureLists::test_basic_tier_features",
     "playwright_tests/test_membership_tiers.py::TestScenario9CumulativeFeatureLists::test_free_tier_features",
     "playwright_tests/test_membership_tiers.py::TestScenario9CumulativeFeatureLists::test_main_tier_features",
     "playwright_tests/test_membership_tiers.py::TestScenario9CumulativeFeatureLists::test_premium_tier_features",

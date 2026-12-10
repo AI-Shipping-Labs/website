@@ -376,11 +376,11 @@ class ActivitiesCardActionTest(TestCase):
         response = self.client.get('/membership#activities')
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-testid="membership-benefit-row"', count=8)
+        self.assertContains(response, 'data-testid="membership-benefit-row"', count=9)
         self.assertContains(response, 'data-testid="membership-benefit-link"', count=6)
-        self.assertContains(response, 'data-testid="membership-benefit-title"', count=8)
-        self.assertContains(response, 'data-testid="membership-benefit-description"', count=8)
-        self.assertContains(response, 'data-testid="membership-benefit-tier-badge"', count=8)
+        self.assertContains(response, 'data-testid="membership-benefit-title"', count=9)
+        self.assertContains(response, 'data-testid="membership-benefit-description"', count=9)
+        self.assertContains(response, 'data-testid="membership-benefit-tier-badge"', count=9)
 
         expected = {
             'Community sprints': (
@@ -396,12 +396,12 @@ class ActivitiesCardActionTest(TestCase):
             'Workshop content': (
                 '/workshops',
                 'Access recordings, step-by-step tutorials, and practical materials',
-                10,
+                20,
             ),
             'Exclusive written content': (
                 '/blog',
                 'Read exclusive articles, practical tutorials with code examples',
-                10,
+                20,
             ),
             'Courses': (
                 '/courses',

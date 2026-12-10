@@ -315,7 +315,7 @@ class CanAccessEmailVerifiedTest(TierSetupMixin, TestCase):
         # Issue #1335: canonical gated-card copy — signed-in below-tier user
         # sees the upgrade heading, the tier pill, and their current access.
         self.assertEqual(
-            ctx['gated_heading'], 'Upgrade to Basic to read this article',
+            ctx['gated_heading'], 'Upgrade to Main to read this article',
         )
         self.assertEqual(ctx['required_tier_name'], 'Basic')
         self.assertEqual(ctx['gated_cta_url'], '/membership')
@@ -337,7 +337,7 @@ class CanAccessEmailVerifiedTest(TierSetupMixin, TestCase):
         # Pricing CTA. No "Create a free account" CTA — a free account grants
         # no paid access — but a sign-in companion link is offered by default.
         self.assertEqual(
-            ctx['gated_heading'], 'Upgrade to Basic to read this article',
+            ctx['gated_heading'], 'Upgrade to Main to read this article',
         )
         self.assertEqual(ctx['gated_cta_url'], '/membership')
         self.assertEqual(ctx['gated_cta_label'], 'Upgrade')
@@ -522,7 +522,7 @@ class BuildGatingContextTest(TierSetupMixin, TestCase):
         ctx = build_gating_context(AnonymousUser(), self.article, 'article')
         self.assertTrue(ctx['is_gated'])
         self.assertEqual(
-            ctx['gated_heading'], 'Upgrade to Basic to read this article',
+            ctx['gated_heading'], 'Upgrade to Main to read this article',
         )
         self.assertEqual(ctx['gated_cta_url'], '/membership')
         self.assertEqual(ctx['gated_cta_label'], 'Upgrade')
@@ -667,7 +667,7 @@ class BlogDetailAccessControlTest(TierSetupMixin, TestCase):
         # Anonymous visitor on a paid article gets the upgrade heading + the
         # Upgrade CTA to Pricing. No free-signup path — a free account grants
         # no paid access.
-        self.assertContains(response, 'Upgrade to Basic to read this article')
+        self.assertContains(response, 'Upgrade to Main to read this article')
         self.assertContains(response, 'href="/membership"')
         self.assertNotContains(response, 'View Pricing')
         self.assertNotContains(response, 'Create a free account')
@@ -681,7 +681,7 @@ class BlogDetailAccessControlTest(TierSetupMixin, TestCase):
         response = self.client.get('/blog/basic-article')
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'Full basic content')
-        self.assertContains(response, 'Upgrade to Basic to read this article')
+        self.assertContains(response, 'Upgrade to Main to read this article')
         self.assertContains(response, 'href="/membership"')
 
     def test_basic_member_sees_full_basic_article(self):
@@ -689,7 +689,7 @@ class BlogDetailAccessControlTest(TierSetupMixin, TestCase):
         response = self.client.get('/blog/basic-article')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Full basic content')
-        self.assertNotContains(response, 'Upgrade to Basic to read this article')
+        self.assertNotContains(response, 'Upgrade to Main to read this article')
 
     def test_basic_member_sees_main_article_paywall(self):
         self.client.force_login(self.basic_user)
@@ -760,7 +760,7 @@ class ProjectDetailAccessControlTest(TierSetupMixin, TestCase):
         self.assertNotContains(response, 'Secret project content')
         self.assertContains(
             response,
-            'Upgrade to Basic to view this project',
+            'Upgrade to Main to view this project',
         )
         # Paid wall: Upgrade CTA to Pricing, no free-signup path.
         self.assertContains(response, 'href="/membership"')
@@ -787,7 +787,7 @@ class ProjectDetailAccessControlTest(TierSetupMixin, TestCase):
 
         response = self.client.get('/projects/gated-project')
 
-        self.assertContains(response, 'Upgrade to Basic to view this project')
+        self.assertContains(response, 'Upgrade to Main to view this project')
         self.assertContains(response, 'data-testid="project-paywall"')
         self.assertNotContains(response, 'Create a free account')
         self.assertNotContains(response, 'Already a member? Sign in')
@@ -805,7 +805,7 @@ class ProjectDetailAccessControlTest(TierSetupMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Secret project content')
         # No upgrade CTA / blur overlay leaks through for an authorised viewer.
-        self.assertNotContains(response, 'Upgrade to Basic to view this project')
+        self.assertNotContains(response, 'Upgrade to Main to view this project')
         self.assertNotContains(response, 'filter: blur(8px)')
 
     def test_staff_user_sees_gated_project(self):

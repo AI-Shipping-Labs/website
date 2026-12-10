@@ -334,7 +334,7 @@ def test_anonymous_paid_article_shows_upgrade_only(
     )
 
     gate = page.get_by_test_id("gated-access-card")
-    expect(gate).to_contain_text("Upgrade to Basic to read this article")
+    expect(gate).to_contain_text("Upgrade to Main to read this article")
     expect(gate).to_contain_text("Basic or above required")
     expect(page.get_by_test_id("gated-pricing-link")).to_be_visible()
     expect(
@@ -358,7 +358,7 @@ def test_free_member_paid_article_shows_upgrade_only(django_server, browser):
             wait_until="domcontentloaded",
         )
         gate = page.get_by_test_id("gated-access-card")
-        expect(gate).to_contain_text("Upgrade to Basic to read this article")
+        expect(gate).to_contain_text("Upgrade to Main to read this article")
         expect(gate).to_contain_text("Current access: Free member")
         expect(page.get_by_test_id("gated-pricing-link")).to_be_visible()
         expect(
@@ -411,7 +411,7 @@ def test_free_member_project_has_upgrade_without_signup(django_server, browser):
             wait_until="domcontentloaded",
         )
         expect(page.get_by_test_id("project-paywall")).to_contain_text(
-            "Upgrade to Basic"
+            "Upgrade to Main"
         )
         expect(page.get_by_test_id("project-upgrade-cta")).to_be_visible()
         expect(page.get_by_test_id("gated-create-free-account-link")).to_have_count(0)

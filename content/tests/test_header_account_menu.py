@@ -11,15 +11,6 @@ User = get_user_model()
 
 
 class HeaderAccountMenuTest(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        cls.sprint = Sprint.objects.create(
-            name="May 2026",
-            slug="may-2026",
-            start_date=timezone.localdate() - datetime.timedelta(days=7),
-            status="active",
-        )
-
     def _get_header(self, user=None):
         if user is not None:
             self.client.force_login(user)
@@ -37,7 +28,9 @@ class HeaderAccountMenuTest(TestCase):
         self.assertNotIn('data-testid="account-menu"', html)
         self.assertNotIn('id="account-menu-trigger"', html)
         self.assertNotIn('id="notification-bell-btn"', html)
-        self.assertNotIn('href="/accounts/register/?next=', html)
+        site_header = html.split('<header id="site-header"', 1)[1]
+        site_header = site_header.split("</header>", 1)[0]
+        self.assertNotIn('href="/accounts/register/?next=', site_header)
 
     def test_authenticated_header_uses_compact_account_menu(self):
         user = User.objects.create_user(
@@ -99,15 +92,21 @@ class HeaderAccountMenuTest(TestCase):
         self.assertNotIn(reverse("studio_dashboard"), member_html)
 
         self.client.logout()
+        sprint = Sprint.objects.create(
+            name="May 2026",
+            slug="may-2026",
+            start_date=timezone.localdate() - datetime.timedelta(days=7),
+            status="active",
+        )
         plan = Plan.objects.create(
             member=staff,
-            sprint=self.sprint,
+            sprint=sprint,
             visibility="private",
         )
         staff_html = self._get_header(staff)
         plan_href = reverse(
             "my_plan_detail",
-            kwargs={"sprint_slug": self.sprint.slug, "plan_id": plan.pk},
+            kwargs={"sprint_slug": sprint.slug, "plan_id": plan.pk},
         )
         self.assertIn(f'href="{plan_href}"', staff_html)
         self.assertIn('data-testid="header-plan-link"', staff_html)

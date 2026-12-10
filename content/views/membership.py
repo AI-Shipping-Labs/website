@@ -35,7 +35,7 @@ def membership(request):
     context.update({
         'membership_benefits': [
             benefit
-            for benefit in get_membership_benefits()
+            for benefit in get_membership_benefits(public_only=True)
             if benefit['description']
         ],
         'activity_sprints': _get_activity_sprints(user),

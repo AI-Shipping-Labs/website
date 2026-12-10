@@ -982,7 +982,7 @@ class WorkshopLandingTest(TierSetupMixin, TestCase):
     def test_landing_anon_below_pages_gate_sees_paywall(self):
         response = self.client.get('/workshops/ws')
         self.assertContains(response, 'data-testid="workshop-pages-paywall"')
-        self.assertContains(response, 'Upgrade to Basic to access this workshop')
+        self.assertContains(response, 'Upgrade to Main to access this workshop')
         # The paywall renders a value manifest of what membership unlocks.
         self.assertContains(response, 'data-testid="gated-value-items"')
         self.assertContains(response, 'Step-by-step tutorial')
@@ -1096,7 +1096,7 @@ class WorkshopLandingTest(TierSetupMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'data-testid="verify-email-required-card"')
         self.assertContains(response, 'data-testid="workshop-pages-paywall"')
-        self.assertContains(response, 'Upgrade to Basic to access this workshop')
+        self.assertContains(response, 'Upgrade to Main to access this workshop')
 
     def test_landing_basic_user_does_not_see_pages_paywall(self):
         self.client.force_login(self.user_basic)
@@ -1241,7 +1241,7 @@ class WorkshopLandingTest(TierSetupMixin, TestCase):
         self.assertContains(response, 'data-testid="workshop-tags"')
         self.assertContains(response, 'Agents</span>')
         self.assertContains(response, 'data-testid="workshop-landing-paywall"')
-        self.assertContains(response, 'Upgrade to Basic to view this workshop')
+        self.assertContains(response, 'Upgrade to Main to view this workshop')
         self.assertContains(
             response,
             'Membership unlocks the workshop description, tutorial pages, '
@@ -1448,7 +1448,7 @@ class WorkshopPageDetailTest(TierSetupMixin, TestCase):
             response, 'data-testid="page-paywall"', status_code=403,
         )
         self.assertContains(
-            response, 'Upgrade to Basic to access this workshop',
+            response, 'Upgrade to Main to access this workshop',
             status_code=403,
         )
         self.assertContains(
@@ -1729,7 +1729,7 @@ class WorkshopPagePerPageOverrideViewTest(TierSetupMixin, TestCase):
         response = self.client.get('/workshops/basic-ws/lesson')
         self.assertEqual(response.status_code, 403)
         self.assertContains(
-            response, 'Upgrade to Basic to access this workshop',
+            response, 'Upgrade to Main to access this workshop',
             status_code=403,
         )
 

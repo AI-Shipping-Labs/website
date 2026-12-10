@@ -44,7 +44,7 @@ class DeprecatedCheckoutEndpointsTest(TierSetupMixin, TestCase):
 
 
 class PricingPaymentLinksTest(TierSetupMixin, TestCase):
-    """Pricing page always renders Payment Links."""
+    """Pricing page uses Payment Links for Main and Premium."""
 
     def test_context_reports_local_checkout_disabled(self):
         response = self.client.get("/membership")
@@ -84,7 +84,14 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                 self.assertContains(response, f'href="{links["annual"]}"')
         self.assertNotIn("basic", tiers_data)
         self.assertIn("mentorship", tiers_data)
-        self.assertTrue(tiers_data["mentorship"]["is_monthly_only"])
+        mentorship_item = tiers_data["mentorship"]
+        self.assertFalse(mentorship_item["is_monthly_only"])
+        for period in ("monthly", "annual"):
+            with self.subTest(period=period):
+                url = mentorship_item[f"payment_link_{period}"]
+                self.assertEqual(urlparse(url).path, "/accounts/register/")
+                query = parse_qs(urlparse(url).query)
+                self.assertEqual(query["next"], [f"/membership?billing={period}"])
 
     def test_logged_in_user_gets_local_post_targets_without_identity_query(self):
         user = User.objects.create_user(
@@ -114,14 +121,12 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                     else:
                         self.assertContains(response, f'data-link-monthly="{link}"')
         mentorship_item = tiers_data["mentorship"]
-        self.assertEqual(
-            mentorship_item["payment_link_monthly"],
-            "/payments/checkout/mentorship/monthly",
-        )
-        self.assertContains(
-            response,
-            'action="/payments/checkout/mentorship/monthly"',
-        )
+        for period in ("monthly", "annual"):
+            with self.subTest(period=period):
+                link = f"/payments/checkout/mentorship/{period}"
+                self.assertEqual(mentorship_item[f"payment_link_{period}"], link)
+                self.assertContains(response, f'data-link-{period}="{link}"')
+        self.assertContains(response, 'action="/payments/checkout/mentorship/annual"')
 
     def test_paid_user_upgrade_actions_use_customer_portal(self):
         user = User.objects.create_user(

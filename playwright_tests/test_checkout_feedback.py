@@ -4,8 +4,10 @@ import os
 import uuid
 
 import pytest
+from django.db import connection
 from playwright.sync_api import expect
 
+from payments.models import Tier
 from playwright_tests.conftest import auth_context, create_user, ensure_tiers
 
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
@@ -29,6 +31,11 @@ def _seed_user(db_blocker, email):
 def _seed_pricing(db_blocker):
     with db_blocker.unblock():
         ensure_tiers()
+        Tier.objects.get_or_create(
+            slug="mentorship",
+            defaults={"name": "Project Mentorship", "level": 40},
+        )
+        connection.close()
 
 
 def _expect_checkout_param_cleaned(page):
@@ -96,7 +103,9 @@ def test_cancelled_banner_shows_and_cleans_url(
 
     page.keyboard.press("Enter")
     expect(banner).to_have_count(0)
-    expect(page.locator('[data-testid="pricing-tier-card"]')).to_have_count(4)
+    expect(page.get_by_test_id("pricing-tier-card").locator("h2")).to_have_text(
+        ["Free", "Main", "Premium", "Project Mentorship"],
+    )
 
 
 def test_no_banners_without_checkout_query_params(

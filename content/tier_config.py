@@ -31,14 +31,15 @@ def get_public_tiers():
     return result
 
 
-def get_tiers_with_features():
-    """Return public tier dicts with assembled feature lists for the homepage.
+def get_tiers_with_features(*, public_only=True):
+    """Return tier dicts with assembled feature lists.
 
     Each tier dict gets a 'features' key containing a list of
     {'text': '...', 'included': True} dicts. Higher tiers get an
     "Everything in {previous tier}" line prepended.
+    Existing members can opt in to summaries for retired tiers.
     """
-    tiers = get_public_tiers()
+    tiers = get_public_tiers() if public_only else get_tiers()
     result = []
     prev_tier_name = None
 
@@ -140,13 +141,13 @@ def _tier_benefits(tier):
     return tier.get('benefits') or []
 
 
-def get_membership_benefits():
+def get_membership_benefits(*, public_only=False):
     """Return the flat benefit list assembled from synced ``tiers.yaml``.
 
     The tier-level list and the expanded explanation use the same source
     record. A blank description intentionally means "show in the plan only".
     """
-    tiers = get_tiers()
+    tiers = get_public_tiers() if public_only else get_tiers()
     tier_names = [t['stripe_key'] for t in tiers]
 
     benefits = []

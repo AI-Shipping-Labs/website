@@ -347,7 +347,7 @@ class ResourcesGatingTest(TierSetupMixin, TestCase):
 
     def test_gated_link_shows_upgrade_cta(self):
         response = self.client.get('/resources')
-        self.assertContains(response, 'Upgrade to Basic to access this resource')
+        self.assertContains(response, 'Upgrade to Main to access this resource')
         self.assertContains(response, '/membership')
 
     # Lock-icon and external-link icon string-match tests removed in
@@ -385,7 +385,7 @@ class ResourcesGatingTest(TierSetupMixin, TestCase):
         self.client.login(email='free@test.com', password='testpass')
         response = self.client.get('/resources')
         self.assertNotContains(response, 'https://example.com/secret-resource')
-        self.assertContains(response, 'Upgrade to Basic to access this resource')
+        self.assertContains(response, 'Upgrade to Main to access this resource')
 
 
 class ResourcesGatingMainTierTest(TierSetupMixin, TestCase):

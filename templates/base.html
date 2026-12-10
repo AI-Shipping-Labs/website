@@ -14,14 +14,14 @@
   {% endif %}
   {% block page_head_metadata %}
   {% if not search_canonical_disabled %}
-  {% block canonical %}<link rel="canonical" href="{{ site_url }}">{% endblock %}
+  {% block canonical %}<link rel="canonical" href="{% if default_canonical_url %}{{ default_canonical_url }}{% else %}{{ site_url }}{% endif %}">{% endblock %}
   {% endif %}
 
   <!-- Open Graph & Twitter Card -->
   {% block og_tags %}
   <meta property="og:title" content="{{ site_name }} | A Technical Community">
   <meta property="og:description" content="{{ site_description }}">
-  <meta property="og:url" content="{{ site_url }}">
+  <meta property="og:url" content="{% if default_canonical_url %}{{ default_canonical_url }}{% else %}{{ site_url }}{% endif %}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ site_name }}">
   <meta property="og:image" content="{{ site_url }}{% static 'ai-shipping-labs.jpg' %}">
@@ -192,8 +192,8 @@
      made pages look smaller and more cramped than the Inter-rendered design.{% endcomment %}
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <!-- Lucide Icons (pinned, deferred to avoid render-blocking) -->
+  <script src="{% static 'js/vendor/lucide.min.js' %}" defer></script>
 
 
   {% block extra_head %}{% endblock %}
@@ -262,8 +262,15 @@
   {% include "includes/analytics_consent.html" %}
 
   <script>
-    // Initialize Lucide icons
-    lucide.createIcons();
+    // Initialize Lucide icons safely once deferred vendor script and DOM are ready
+    function initLucideIcons() {
+      if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+        lucide.createIcons();
+      }
+      if (window.themeToggle && typeof window.themeToggle.init === 'function') {
+        window.themeToggle.init();
+      }
+    }
 
     // Theme toggle functionality
     window.themeToggle = {
@@ -336,8 +343,13 @@
       }
     };
 
-    // Initialize toggle state after icons are created
+    // Initialize toggle state immediately and again after deferred Lucide icons render
     window.themeToggle.init();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initLucideIcons);
+    } else {
+      initLucideIcons();
+    }
   </script>
 
   <script>

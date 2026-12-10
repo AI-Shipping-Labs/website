@@ -653,3 +653,17 @@ return 404.
 Set this in Studio → Settings → Site to the earliest nominal deadline to manage automatically, as an ISO 8601 timestamp with an explicit timezone. Leave it blank to disable scheduling. Dated coursework due before this timestamp stays on its existing manual workflow. The deadline worker closes eligible homework, project submissions and peer review after a 12-hour buffer. It queues the related notices through Relay and generates certificate PDFs from the course's assigned template. If delayed assignment catches up after the published review deadline, reviewers get a fresh window of the configured course length.
 
 Set each eligible course's published Banner Generator PDF template in the course's AISL extension under Django admin. The existing `ai-buildcamp-certificate` and `ai-hero-certificate` templates are assigned to Buildcamp and AI Hero during migration or their first import from the official course source. An eligible course with no assigned template generates an actionable worker error when it has certificates to issue.
+
+## SITE_DESCRIPTION
+
+Purpose: Default meta description, OpenGraph/Twitter description, and homepage `Organization` JSON-LD description. Read by `website.context_processors.site_context` and `content.templatetags.seo_tags` via `get_config("SITE_DESCRIPTION", settings.SITE_DESCRIPTION)`.
+
+Without it (blank): Falls back to the `SITE_DESCRIPTION` default in `website/settings.py`.
+
+Where to find it: Operator-authored site positioning summary (target 150-160 characters for search snippets).
+
+Prereqs: None.
+
+Rotation: Safe to edit at any time in Studio > Settings > Site (no redeploy).
+
+Test vs live: Set per-environment values if needed, or leave blank to use the default.

@@ -20,6 +20,7 @@ from integrations.config import get_config, site_base_url
 from integrations.middleware import get_announcement_banner
 from payments.models import Membership
 from website.search_indexing import (
+    default_canonical_url,
     dev_serving_disabled,
     request_indexing_disabled,
 )
@@ -438,12 +439,14 @@ def site_context(request):
         get_config('GOOGLE_ANALYTICS_ID', '') if consent_granted else ''
     )
     indexing_disabled = request_indexing_disabled(request)
+    site_url = site_base_url()
 
     return {
         'VERSION': settings.VERSION,
         'site_name': settings.SITE_NAME,
-        'site_url': site_base_url(),
-        'site_description': settings.SITE_DESCRIPTION,
+        'site_url': site_url,
+        'default_canonical_url': default_canonical_url(site_url, request),
+        'site_description': get_config('SITE_DESCRIPTION', settings.SITE_DESCRIPTION),
         'search_indexing_disabled': indexing_disabled,
         # Canonical omission is a dev-serving rule from #1376 (process
         # identity or dev request host), not a consequence of production

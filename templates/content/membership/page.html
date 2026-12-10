@@ -55,16 +55,16 @@
         </p>
         <!-- Monthly / Yearly Toggle -->
         <div class="mt-4 flex items-center justify-center gap-4 sm:mt-8">
-          <span class="whitespace-nowrap text-sm text-muted-foreground" id="monthly-label">Monthly</span>
+          <span class="whitespace-nowrap text-sm text-foreground" id="monthly-label">Monthly</span>
           <div class="touch-target-toggle">
             <button type="button" id="billing-toggle"
-                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-accent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     aria-label="Toggle annual pricing"
-                    aria-pressed="true">
-              <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-accent-foreground shadow ring-0 transition-transform translate-x-5" id="billing-toggle-dot"></span>
+                    aria-pressed="false">
+              <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-foreground shadow ring-0 transition-transform translate-x-0" id="billing-toggle-dot"></span>
             </button>
           </div>
-          <span class="whitespace-nowrap text-sm text-foreground" id="annual-label">Annual <span class="text-accent">(Save ~17%)</span></span>
+          <span class="whitespace-nowrap text-sm text-muted-foreground" id="annual-label">Annual <span class="text-accent">(Save ~17%)</span></span>
         </div>
       </div>
 
@@ -131,8 +131,8 @@
             <div class="flex items-baseline">
               <span class="text-4xl font-semibold text-foreground tier-price"
                     data-monthly="{{ item.tier.price_eur_month }}"
-                    data-annual="{{ item.tier.price_eur_year }}">&euro;{{ item.tier.price_eur_year }}</span>
-              <span class="ml-2 text-muted-foreground tier-period">/year</span>
+                    data-annual="{{ item.tier.price_eur_year }}">&euro;{{ item.tier.price_eur_month }}</span>
+              <span class="ml-2 text-muted-foreground tier-period">/month</span>
             </div>
             {% if item.tier.slug == 'mentorship' %}
             <p class="mt-1 text-xs text-muted-foreground" data-testid="pricing-mentorship-vat-note">VAT included</p>
@@ -186,7 +186,7 @@
             </a>
             {% else %}
             {% if item.checkout_is_bound %}
-            <form method="post" action="{% if item.is_monthly_only %}{{ item.payment_link_monthly }}{% else %}{{ item.payment_link_annual }}{% endif %}"
+            <form method="post" action="{{ item.payment_link_monthly }}"
                   class="{% if not item.is_monthly_only %}tier-cta-form{% endif %}"
                   data-link-monthly="{{ item.payment_link_monthly }}"
                   data-link-annual="{{ item.payment_link_annual }}">
@@ -197,7 +197,7 @@
               </button>
             </form>
             {% else %}
-            <a href="{% if item.is_monthly_only %}{{ item.payment_link_monthly }}{% else %}{{ item.payment_link_annual }}{% endif %}"
+            <a href="{{ item.payment_link_monthly }}"
                class="{% if not item.is_monthly_only %}tier-cta-link {% endif %}{% if item.tier.slug == 'main' %}{% button_classes 'primary' size='lg' extra='w-full border border-transparent' %}{% else %}{% button_classes 'secondary' size='lg' extra='w-full' %}{% endif %}"
                data-link-monthly="{{ item.payment_link_monthly }}"
                data-link-annual="{{ item.payment_link_annual }}">
@@ -264,7 +264,7 @@
 })();
 
 // Billing toggle (annual/monthly)
-var isAnnual = true;
+var isAnnual = false;
 function applyBillingInterval() {
   var dot = document.getElementById('billing-toggle-dot');
   var toggleBtn = document.getElementById('billing-toggle');
@@ -308,8 +308,8 @@ document.getElementById('billing-toggle').addEventListener('click', function() {
   isAnnual = !isAnnual;
   applyBillingInterval();
 });
-if (new URLSearchParams(window.location.search).get('billing') === 'monthly') {
-  isAnnual = false;
+if (new URLSearchParams(window.location.search).get('billing') === 'annual') {
+  isAnnual = true;
   applyBillingInterval();
 }
 

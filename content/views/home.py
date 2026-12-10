@@ -186,7 +186,7 @@ FAQ_ITEMS = [
     },
     {
         'question': 'How do I get started?',
-        'answer': "Pick the tier that fits your needs, click the button to check out securely via Stripe, and you'll receive access details by email within 24 hours. You can start with any tier and upgrade or downgrade at any time.",
+        'answer': 'Pick a tier and complete checkout via Stripe. Your account upgrades immediately so you can open workshops, courses, and your Slack invite right away. You can start with any tier and upgrade or downgrade at any time.',
     },
     {
         'question': 'How does billing work?',
@@ -208,8 +208,8 @@ SECTION_NAV = [
     {'id': 'join-free', 'label': 'Start free'},
     {'id': 'blog', 'label': 'Blog'},
     {'id': 'workshops', 'label': 'Workshops'},
-    {'id': 'newsletter', 'label': 'Newsletter'},
     {'id': 'faq', 'label': 'FAQ'},
+    {'id': 'newsletter', 'label': 'Newsletter'},
 ]
 
 
@@ -315,6 +315,18 @@ def _decorate_home_tier(tier, stripe_links, mentorship_cap):
     return tier_copy
 
 
+def _build_section_nav(featured_sprint, upcoming_events):
+    """Build homepage section nav entries matching rendered sections."""
+    nav = []
+    for section in SECTION_NAV:
+        if section['id'] == 'sprint-story' and not featured_sprint:
+            continue
+        if section['id'] == 'upcoming-events' and not upcoming_events:
+            continue
+        nav.append(section)
+    return nav
+
+
 def _public_home(request):
     """Render the public marketing homepage for anonymous users."""
     articles = Article.objects.filter(
@@ -334,10 +346,7 @@ def _public_home(request):
     featured_sprint = _get_featured_homepage_sprint()
 
     upcoming_events = _get_homepage_public_upcoming_events()
-    section_nav = [
-        section for section in SECTION_NAV
-        if section['id'] != 'upcoming-events' or upcoming_events
-    ]
+    section_nav = _build_section_nav(featured_sprint, upcoming_events)
     context = {
         'articles': articles,
         'workshops': workshops,

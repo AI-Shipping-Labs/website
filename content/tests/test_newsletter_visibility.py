@@ -46,7 +46,8 @@ class FooterNewsletterTest(TierSetupMixin, TestCase):
         response = self.client.get("/about")
         self.assertContains(response, "AI Shipping Labs")
         self.assertContains(response, "Community")
-        self.assertContains(response, "Version N/A")
+        self.assertContains(response, "<!-- version: N/A -->")
+        self.assertNotContains(response, "Version N/A")
         self.assertNotContains(response, "All rights reserved")
 
 

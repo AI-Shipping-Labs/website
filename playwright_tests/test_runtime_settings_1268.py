@@ -78,9 +78,9 @@ def test_staff_rotates_payment_links_without_a_deploy(django_server, browser):
     pricing_cta = visitor.locator(
         '[data-tier-card="main"] .tier-cta-link',
     )
-    assert pricing_cta.get_attribute('href') == links['main']['annual']
-    visitor.locator('#billing-toggle').click()
     assert pricing_cta.get_attribute('href') == links['main']['monthly']
+    visitor.locator('#billing-toggle').click()
+    assert pricing_cta.get_attribute('href') == links['main']['annual']
 
     visitor.goto(django_server)
     home_cta = visitor.locator('[data-tier-card="main"] .tier-cta-link')
@@ -101,7 +101,7 @@ def test_staff_rotates_payment_links_without_a_deploy(django_server, browser):
     restored_cta = visitor.locator(
         '[data-tier-card="main"] .tier-cta-link',
     )
-    assert restored_cta.get_attribute('href') != links['main']['annual']
+    assert restored_cta.get_attribute('href') != links['main']['monthly']
 
     staff_context.close()
     Setting.objects.filter(key='STRIPE_PAYMENT_LINKS').delete()

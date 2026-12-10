@@ -140,6 +140,7 @@
     </div>
   </section>
 
+  {% if featured_sprint %}
   <section id="sprint-story" class="border-t border-border bg-background py-12 sm:py-20 lg:py-28" data-testid="home-sprint-story-section">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="max-w-3xl">
@@ -182,7 +183,6 @@
 
         {# Issue #1339 — callout spotlight: singular hero-scale surface keeps rounded-xl and p-5 sm:p-8. #}
         <aside class="mt-6 rounded-xl border border-border bg-card p-5 sm:mt-8 sm:p-8" data-testid="home-featured-sprint-card">
-          {% if featured_sprint %}
           <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
               <p class="text-sm font-medium uppercase tracking-widest text-accent">Current or next sprint</p>
@@ -202,25 +202,11 @@
               <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
             </a>
           </div>
-          {% else %}
-          <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0">
-              <p class="text-sm font-medium uppercase tracking-widest text-accent">Sprints run throughout the year</p>
-              <h3 class="mt-3 text-2xl font-semibold tracking-tight text-foreground" data-testid="home-featured-sprint-empty-heading">Next sprint coming soon</h3>
-              <p class="mt-2 text-sm leading-6 text-muted-foreground" data-testid="home-featured-sprint-empty-copy">
-                Browse the sprint calendar to see what is opening next and which membership level each sprint requires.
-              </p>
-            </div>
-            <a href="/sprints" class="{% button_classes 'primary' size='lg' extra='shrink-0' %}" data-testid="home-featured-sprint-empty-link">
-              View the sprint calendar
-              <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
-            </a>
-          </div>
-          {% endif %}
         </aside>
       </div>
     </div>
   </section>
+  {% endif %}
 
   {% if upcoming_events %}
   <section id="upcoming-events" class="scroll-mt-24 border-t border-border bg-card py-12 sm:py-20 lg:py-28" data-testid="home-upcoming-events-section">
@@ -238,7 +224,7 @@
             Follow the current schedule of building sessions, office hours, and community conversations. Each event shows the membership level it requires.
           </p>
         </div>
-        <a href="/events?filter=upcoming" rel="nofollow" class="{% button_classes 'secondary' size='lg' extra='shrink-0' %}" data-testid="home-upcoming-events-link">
+        <a href="/events" class="{% button_classes 'secondary' size='lg' extra='shrink-0' %}" data-testid="home-upcoming-events-link">
           View all upcoming events
           <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
         </a>
@@ -364,7 +350,6 @@
             <p class="mt-1 text-xs text-muted-foreground" data-testid="home-mentorship-vat-note">VAT included</p>
             {% endif %}
             {% endif %}
-            <p class="mt-2 text-sm text-muted-foreground">{{ tier.hook }}</p>
           </div>
 
           <p class="mb-6 text-sm leading-6 text-muted-foreground max-lg:mb-4 lg:min-h-[4.5rem] {% if not tier.highlighted %}max-lg:hidden{% endif %}">{{ tier.description }}</p>

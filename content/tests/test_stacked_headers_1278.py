@@ -47,7 +47,7 @@ HOME_DISCOVERY = {
 }
 
 HOME_COLLECTION_ACTIONS = (
-    ('home-upcoming-events-link', '/events?filter=upcoming'),
+    ('home-upcoming-events-link', '/events'),
     ('home-workshops-link', '/workshops'),
     # Blog shows post cards and links to the full list, so it is a
     # collection section like events/workshops — not a narrative

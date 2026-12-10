@@ -98,6 +98,20 @@ class HomeViewTest(TestCase):
         self.assertContains(response, 'New workshops are being prepared')
 
     def test_home_contains_new_sections_in_funnel_order(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from plans.models import Sprint
+
+        Sprint.objects.create(
+            name='Funnel Order Sprint',
+            slug='funnel-order-sprint',
+            start_date=timezone.localdate() + timedelta(days=7),
+            duration_weeks=4,
+            status='active',
+            min_tier_level=20,
+        )
         response = self.client.get('/')
         body = response.content.decode()
         section_ids = (

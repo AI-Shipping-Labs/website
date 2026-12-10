@@ -367,35 +367,33 @@ class TestScenario3BillingToggle:
     """
 
     def test_default_shows_annual_prices(self, django_server, page):
-        """Verify the default state shows annual prices and pressed state."""
+        """Verify the default state shows monthly prices and unpressed state."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
         toggle = page.locator("#billing-toggle")
-        assert toggle.get_attribute("aria-pressed") == "true"
+        assert toggle.get_attribute("aria-pressed") == "false"
 
-        annual_label = page.locator("#annual-label")
-        assert "text-foreground" in annual_label.get_attribute("class")
         monthly_label = page.locator("#monthly-label")
-        assert "text-muted-foreground" in monthly_label.get_attribute(
-            "class"
-        )
+        assert "text-foreground" in monthly_label.get_attribute("class")
+        annual_label = page.locator("#annual-label")
+        assert "text-muted-foreground" in annual_label.get_attribute("class")
 
         # Check Main price
         main_card = _get_tier_card_by_name(page, "Main")
         main_price = main_card.locator(".tier-price").inner_text()
-        assert "500" in main_price
-        assert "/year" in main_card.locator(".tier-period").inner_text()
+        assert "50" in main_price
+        assert "/month" in main_card.locator(".tier-period").inner_text()
 
         # Check Premium price
         premium_card = _get_tier_card_by_name(page, "Premium")
         premium_price = premium_card.locator(".tier-price").inner_text()
-        assert "1000" in premium_price
+        assert "100" in premium_price
 
-        # Project Mentorship shows annual VAT-inclusive pricing by default
+        # Project Mentorship shows monthly VAT-inclusive pricing by default
         mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
-        assert "3000" in mentorship_card.locator(".tier-price").inner_text()
-        assert "/year" in mentorship_card.locator(".tier-period").inner_text()
+        assert "300" in mentorship_card.locator(".tier-price").inner_text()
+        assert "/month" in mentorship_card.locator(".tier-period").inner_text()
         assert "VAT included" in mentorship_card.inner_text()
     def test_save_indicator_visible(self, django_server, page):
         """Verify the Save ~17% indicator is visible near the Annual label."""
@@ -407,38 +405,38 @@ class TestScenario3BillingToggle:
         assert "Save ~17%" in label_text
     @pytest.mark.core
     def test_toggle_to_monthly_shows_monthly_prices(self, django_server, page):
-        """Click the toggle to switch to Monthly and verify monthly prices."""
+        """Click the toggle to switch to Annual and verify annual prices."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
-        # Click the toggle
+        # Click the toggle to switch from monthly default to annual
         page.locator("#billing-toggle").click()
         page.wait_for_load_state("domcontentloaded")
 
-        # Verify Monthly label is highlighted (text-foreground) and
-        # Annual is muted
+        # Verify Annual label is highlighted (text-foreground) and
+        # Monthly is muted
         toggle = page.locator("#billing-toggle")
-        assert toggle.get_attribute("aria-pressed") == "false"
+        assert toggle.get_attribute("aria-pressed") == "true"
         annual_label = page.locator("#annual-label")
-        assert "text-muted-foreground" in annual_label.get_attribute("class")
+        assert "text-foreground" in annual_label.get_attribute("class")
         monthly_label = page.locator("#monthly-label")
-        assert "text-foreground" in monthly_label.get_attribute(
+        assert "text-muted-foreground" in monthly_label.get_attribute(
             "class"
         )
 
-        # Check monthly prices
+        # Check annual prices
         main_card = _get_tier_card_by_name(page, "Main")
-        assert "50" in main_card.locator(".tier-price").inner_text()
-        assert "/month" in main_card.locator(".tier-period").inner_text()
+        assert "500" in main_card.locator(".tier-price").inner_text()
+        assert "/year" in main_card.locator(".tier-period").inner_text()
 
         premium_card = _get_tier_card_by_name(page, "Premium")
-        assert "100" in premium_card.locator(
+        assert "1000" in premium_card.locator(
             ".tier-price"
         ).inner_text()
 
         mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
-        assert "300" in mentorship_card.locator(".tier-price").inner_text()
-        assert "/month" in mentorship_card.locator(".tier-period").inner_text()
+        assert "3000" in mentorship_card.locator(".tier-price").inner_text()
+        assert "/year" in mentorship_card.locator(".tier-period").inner_text()
         assert "VAT included" in mentorship_card.inner_text()
     def test_free_tier_unaffected_by_toggle(self, django_server, page):
         """Verify the Free tier price remains 0 when toggling billing."""
@@ -466,30 +464,30 @@ class TestScenario3BillingToggle:
         ).filter(has_text="/forever")
         assert period.count() == 1
     def test_toggle_back_to_annual_restores_prices(self, django_server, page):
-        """Toggle to monthly and back to annual, verify prices revert."""
+        """Toggle to annual and back to monthly, verify prices revert."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
         toggle = page.locator("#billing-toggle")
 
-        # Toggle to monthly
+        # Toggle to annual
         toggle.click()
         page.wait_for_load_state("domcontentloaded")
 
-        # Toggle back to annual
+        # Toggle back to monthly
         toggle.click()
         page.wait_for_load_state("domcontentloaded")
 
-        # Verify annual prices
+        # Verify monthly prices
         main_card = _get_tier_card_by_name(page, "Main")
-        assert "500" in main_card.locator(".tier-price").inner_text()
-        assert "/year" in main_card.locator(".tier-period").inner_text()
+        assert "50" in main_card.locator(".tier-price").inner_text()
+        assert "/month" in main_card.locator(".tier-period").inner_text()
 
         premium_card = _get_tier_card_by_name(page, "Premium")
-        assert "1000" in premium_card.locator(
+        assert "100" in premium_card.locator(
             ".tier-price"
         ).inner_text()
-        assert "/year" in premium_card.locator(
+        assert "/month" in premium_card.locator(
             ".tier-period"
         ).inner_text()
 @pytest.mark.django_db(transaction=True)
@@ -507,8 +505,6 @@ class TestScenario4MainMonthlyStripeLink:
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
-        page.locator("#billing-toggle").click()
-        page.wait_for_load_state("domcontentloaded")
 
         main_card = _get_tier_card_by_name(page, "Main")
         join_button = main_card.locator("a.tier-cta-link")
@@ -563,33 +559,10 @@ class TestScenario5AnnualStripeLinksSwap:
     def test_default_href_uses_annual_links(
         self, django_server
     , page):
-        """By default, each paid tier Join button href matches data-link-annual."""
+        """By default, each paid tier Join button href matches data-link-monthly."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
-
-        for tier_name in ["Main", "Premium"]:
-            card = _get_tier_card_by_name(page, tier_name)
-            cta = card.locator("a.tier-cta-link")
-            href = cta.get_attribute("href")
-            annual_attr = cta.get_attribute("data-link-annual")
-            assert href == annual_attr, (
-                f"{tier_name} href {href} does not match "
-                f"data-link-annual {annual_attr}"
-            )
-    def test_toggle_to_monthly_reverts_href_to_monthly_links(
-        self, django_server
-    , page):
-        """After toggling to monthly, each paid tier Join button href matches
-        data-link-monthly."""
-        page.goto(
-            f"{django_server}/membership", wait_until="domcontentloaded"
-        )
-        toggle = page.locator("#billing-toggle")
-
-        # Toggle to monthly
-        toggle.click()
-        page.wait_for_load_state("domcontentloaded")
 
         for tier_name in ["Main", "Premium"]:
             card = _get_tier_card_by_name(page, tier_name)
@@ -599,6 +572,29 @@ class TestScenario5AnnualStripeLinksSwap:
             assert href == monthly_attr, (
                 f"{tier_name} href {href} does not match "
                 f"data-link-monthly {monthly_attr}"
+            )
+    def test_toggle_to_monthly_reverts_href_to_monthly_links(
+        self, django_server
+    , page):
+        """After toggling to annual, each paid tier Join button href matches
+        data-link-annual."""
+        page.goto(
+            f"{django_server}/membership", wait_until="domcontentloaded"
+        )
+        toggle = page.locator("#billing-toggle")
+
+        # Toggle to annual
+        toggle.click()
+        page.wait_for_load_state("domcontentloaded")
+
+        for tier_name in ["Main", "Premium"]:
+            card = _get_tier_card_by_name(page, tier_name)
+            cta = card.locator("a.tier-cta-link")
+            href = cta.get_attribute("href")
+            annual_attr = cta.get_attribute("data-link-annual")
+            assert href == annual_attr, (
+                f"{tier_name} href {href} does not match "
+                f"data-link-annual {annual_attr}"
             )
 @pytest.mark.django_db(transaction=True)
 class TestScenario6PremiumAnnualStripeLink:
@@ -610,11 +606,13 @@ class TestScenario6PremiumAnnualStripeLink:
     def test_premium_annual_shows_correct_price_and_stripe_link(
         self, django_server
     , page):
-        """Verify Premium defaults to 1000/year and the correct
-        Stripe link."""
+        """Verify Premium switches to 1000/year and the correct
+        Stripe link when annual billing is toggled."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
+        page.locator("#billing-toggle").click()
+        page.wait_for_load_state("domcontentloaded")
 
         premium_card = _get_tier_card_by_name(page, "Premium")
 
@@ -870,58 +868,12 @@ class TestScenario10RapidToggleStressTest:
 
         page.wait_for_load_state("domcontentloaded")
 
-        # Verify annual prices (even clicks = back to default)
-        main_card = _get_tier_card_by_name(page, "Main")
-        assert "500" in main_card.locator(".tier-price").inner_text()
-        assert "/year" in main_card.locator(
-            ".tier-period"
-        ).inner_text()
-
-        premium_card = _get_tier_card_by_name(page, "Premium")
-        assert "1000" in premium_card.locator(
-            ".tier-price"
-        ).inner_text()
-        assert "/year" in premium_card.locator(
-            ".tier-period"
-        ).inner_text()
-
-        # Verify links match annual
-        for tier_name in ["Main", "Premium"]:
-            card = _get_tier_card_by_name(page, tier_name)
-            cta = card.locator("a.tier-cta-link")
-            href = cta.get_attribute("href")
-            annual_attr = cta.get_attribute("data-link-annual")
-            assert href == annual_attr, (
-                f"{tier_name} href after rapid toggle doesn't match "
-                f"annual link"
-            )
-    def test_one_more_toggle_after_rapid_switches_to_monthly(
-        self, django_server
-    , page):
-        """After rapid even-number toggles (back to annual), one more click
-        switches to monthly. Confirms state is not corrupted by rapid
-        toggling."""
-        page.goto(
-            f"{django_server}/membership", wait_until="domcontentloaded"
-        )
-
-        # Fire exactly 6 click events via JavaScript (back to annual)
-        page.evaluate("""
-            const toggle = document.getElementById('billing-toggle');
-            for (let i = 0; i < 6; i++) {
-                toggle.click();
-            }
-        """)
-
-        page.wait_for_load_state("domcontentloaded")
-
-        # One more click -> monthly (7 total = odd = monthly)
-        page.locator("#billing-toggle").click()
-        page.wait_for_load_state("domcontentloaded")
-
-        # Verify monthly state
+        # Verify monthly prices (even clicks = back to default)
         main_card = _get_tier_card_by_name(page, "Main")
         assert "50" in main_card.locator(".tier-price").inner_text()
+        assert "/month" in main_card.locator(
+            ".tier-period"
+        ).inner_text()
 
         premium_card = _get_tier_card_by_name(page, "Premium")
         assert "100" in premium_card.locator(
@@ -938,8 +890,54 @@ class TestScenario10RapidToggleStressTest:
             href = cta.get_attribute("href")
             monthly_attr = cta.get_attribute("data-link-monthly")
             assert href == monthly_attr, (
-                f"{tier_name} href after toggle doesn't match "
+                f"{tier_name} href after rapid toggle doesn't match "
                 f"monthly link"
+            )
+    def test_one_more_toggle_after_rapid_switches_to_monthly(
+        self, django_server
+    , page):
+        """After rapid even-number toggles (back to monthly), one more click
+        switches to annual. Confirms state is not corrupted by rapid
+        toggling."""
+        page.goto(
+            f"{django_server}/membership", wait_until="domcontentloaded"
+        )
+
+        # Fire exactly 6 click events via JavaScript (back to monthly)
+        page.evaluate("""
+            const toggle = document.getElementById('billing-toggle');
+            for (let i = 0; i < 6; i++) {
+                toggle.click();
+            }
+        """)
+
+        page.wait_for_load_state("domcontentloaded")
+
+        # One more click -> annual (7 total = odd = annual)
+        page.locator("#billing-toggle").click()
+        page.wait_for_load_state("domcontentloaded")
+
+        # Verify annual state
+        main_card = _get_tier_card_by_name(page, "Main")
+        assert "500" in main_card.locator(".tier-price").inner_text()
+
+        premium_card = _get_tier_card_by_name(page, "Premium")
+        assert "1000" in premium_card.locator(
+            ".tier-price"
+        ).inner_text()
+        assert "/year" in premium_card.locator(
+            ".tier-period"
+        ).inner_text()
+
+        # Verify links match annual
+        for tier_name in ["Main", "Premium"]:
+            card = _get_tier_card_by_name(page, tier_name)
+            cta = card.locator("a.tier-cta-link")
+            href = cta.get_attribute("href")
+            annual_attr = cta.get_attribute("data-link-annual")
+            assert href == annual_attr, (
+                f"{tier_name} href after toggle doesn't match "
+                f"annual link"
             )
 
 

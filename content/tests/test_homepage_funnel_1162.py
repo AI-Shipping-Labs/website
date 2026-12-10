@@ -13,6 +13,7 @@ from django.utils import timezone
 from accounts.templatetags.accounts_extras import button_classes
 from content.models import SiteConfig
 from events.models import Event
+from plans.models import Sprint
 from tests.fixtures import TierSetupMixin, set_membership
 
 HOME_TEMPLATE = Path(settings.BASE_DIR) / 'templates' / 'home.html'
@@ -123,6 +124,14 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
                 )
 
     def test_anonymous_home_renders_binding_section_order(self):
+        Sprint.objects.create(
+            name='Active Shipping Sprint',
+            slug='active-shipping-sprint',
+            start_date=timezone.localdate() + timedelta(days=7),
+            duration_weeks=4,
+            status='active',
+            min_tier_level=20,
+        )
         _make_event(
             'member-session',
             start_datetime=timezone.now() + timedelta(days=1),
@@ -145,6 +154,15 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         offsets = [body.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(offsets))
 
+    def test_sprint_story_hidden_when_no_current_or_upcoming_sprint(self):
+        response = self.client.get('/')
+        self.assertNotContains(response, 'id="sprint-story"')
+        self.assertNotContains(response, 'data-testid="home-sprint-story-section"')
+        self.assertNotIn(
+            'sprint-story',
+            [item['id'] for item in response.context['section_nav']],
+        )
+
     def test_value_story_and_hero_precede_membership(self):
         response = self.client.get('/')
         body = self._body(response)
@@ -163,7 +181,6 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         self.assertContains(response, 'href="/#tiers"')
         self.assertNotContains(response, 'Browse Resources')
         self.assertLess(body.index('id="activities"'), body.index('id="tiers"'))
-        self.assertLess(body.index('id="sprint-story"'), body.index('id="tiers"'))
         self.assertLess(body.index('id="testimonials"'), body.index('id="tiers"'))
 
     def test_free_signup_lives_only_in_separate_section(self):
@@ -267,11 +284,17 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         self.assertNotContains(empty, 'home-upcoming-events-empty')
         self.assertNotIn('upcoming-events', [item['id'] for item in empty.context['section_nav']])
 
-        _make_event('live-build', start_datetime=timezone.now() + timedelta(days=2))
+        event = _make_event('live-build', start_datetime=timezone.now() + timedelta(days=2))
         populated = self.client.get('/')
         self.assertContains(populated, 'Live sessions on the calendar')
         self.assertContains(populated, 'See what the community is doing live')
-        self.assertContains(populated, 'href="/events?filter=upcoming"')
+        events_anchor = _anchor_with_testid(
+            self._body(populated), 'home-upcoming-events-link'
+        )
+        self.assertIn('href="/events"', events_anchor)
+        self.assertNotIn('?filter=upcoming', events_anchor)
+        self.assertNotIn('rel="nofollow"', events_anchor)
+        self.assertIn(event.timezone, self._section(populated, 'upcoming-events'))
         self.assertIn('upcoming-events', [item['id'] for item in populated.context['section_nav']])
 
     def test_sampling_and_past_recordings_proof_are_removed(self):
@@ -298,12 +321,32 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         self.assertEqual(
             ids,
             [
-                'about', 'activities', 'sprint-story', 'testimonials', 'tiers',
-                'join-free', 'blog', 'workshops', 'newsletter', 'faq',
+                'about', 'activities', 'testimonials', 'tiers',
+                'join-free', 'blog', 'workshops', 'faq', 'newsletter',
             ],
         )
         for section_id in ids:
             self.assertIn(f'id="{section_id}"', body)
+
+    def test_pricing_cards_do_not_duplicate_hook_and_description(self):
+        response = self.client.get('/')
+        for tier in response.context['tiers']:
+            card = self._card(response, tier['stripe_key'])
+            self.assertIn(tier['description'], card)
+            if tier.get('hook') and tier['hook'] != tier['description']:
+                self.assertNotIn(tier['hook'], card)
+
+    def test_faq_get_started_reflects_immediate_access_on_home_and_faq(self):
+        for path in ('/', '/faq'):
+            response = self.client.get(path)
+            self.assertNotContains(response, 'within 24 hours')
+            self.assertContains(response, 'upgrades immediately')
+
+    def test_testimonial_attributions_use_comma_not_middot(self):
+        response = self.client.get('/')
+        testimonials = self._section(response, 'testimonials')
+        self.assertIn('AI Data Scientist, AeroMexico', testimonials)
+        self.assertNotIn('&middot;', testimonials)
 
     def test_authenticated_member_keeps_dashboard_without_anonymous_assets(self):
         user = get_user_model().objects.create_user(email='member1241@example.com', password='pw')

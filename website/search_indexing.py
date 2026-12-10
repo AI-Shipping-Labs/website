@@ -233,3 +233,22 @@ def request_indexing_disabled(request):
     if dev_serving_disabled(request):
         return True
     return production_request_indexing_disabled(request)
+
+
+def default_canonical_url(site_url, request):
+    """Build a self-referencing canonical URL for the current request path.
+
+    Normalizes non-root paths to the slash-less canonical form used by
+    ``page_seo_tags`` while keeping ``/`` as the bare origin
+    (``https://aishippinglabs.com``).
+    """
+    base = str(site_url or '').rstrip('/')
+    path = str(getattr(request, 'path', '') or '').strip()
+    if not path or path == '/':
+        return base
+    if not path.startswith('/'):
+        path = f'/{path}'
+    path = path.rstrip('/')
+    if not path:
+        return base
+    return f'{base}{path}'

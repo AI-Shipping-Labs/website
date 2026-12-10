@@ -60,7 +60,10 @@ def membership(request):
 def _membership_features(tier, configured_tier):
     """Return plan bullets from synced YAML, with legacy JSON fallback."""
     features = []
-    inherited_tier = {'main': 'Basic', 'premium': 'Main'}.get(tier.slug)
+    inherited_tier = {
+        'premium': 'Main',
+        'mentorship': 'Premium',
+    }.get(tier.slug)
     if inherited_tier:
         features.append({'title': f'Everything in {inherited_tier}'})
 

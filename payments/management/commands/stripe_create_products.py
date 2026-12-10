@@ -31,8 +31,13 @@ class Command(BaseCommand):
             return
 
         for tier in paid_tiers:
-            # Skip if already has both price IDs
-            if tier.stripe_price_id_monthly and tier.stripe_price_id_yearly:
+            needs_monthly = bool(
+                tier.price_eur_month and not tier.stripe_price_id_monthly
+            )
+            needs_yearly = bool(
+                tier.price_eur_year and not tier.stripe_price_id_yearly
+            )
+            if not needs_monthly and not needs_yearly:
                 self.stdout.write(f"  {tier.name}: already has price IDs, skipping")
                 continue
 

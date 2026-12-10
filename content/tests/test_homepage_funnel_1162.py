@@ -227,13 +227,18 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
 
     def test_paid_tiers_and_pricing_page_remain_independent(self):
         response = self.client.get('/')
-        for slug, price in [('basic', 20), ('main', 50), ('premium', 100)]:
+        tiers_section = self._section(response, 'tiers')
+        self.assertNotIn('data-tier-card="basic"', tiers_section)
+        for slug, price in [('main', 50), ('premium', 100), ('mentorship', 300)]:
             card = self._card(response, slug)
             self.assertIn(f'&euro;{price}', card)
             self.assertIn(
                 f'href="{settings.STRIPE_PAYMENT_LINKS[slug]["monthly"]}"', card
             )
-            self.assertIn('data-link-annual=', card)
+            if slug == 'mentorship':
+                self.assertIn('Monthly only', card)
+            else:
+                self.assertIn('data-link-annual=', card)
         self.assertIn('Most popular', self._card(response, 'main'))
 
         pricing = self.client.get('/membership')

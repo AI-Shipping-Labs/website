@@ -77,8 +77,8 @@
         without converting the badge to an in-flow element first.
 
         Also: on mobile, Main is the dominant card — wider, full feature list,
-        larger padding. Free / Basic / Premium are compact peers — narrower, top 3
-        features only. Desktop layout (lg:grid-cols-4) is unchanged.
+        larger padding. Free / Premium / Project Mentorship are compact peers —
+        narrower, top 3 features only. Desktop layout (lg:grid-cols-4) is unchanged.
       {% endcomment %}
       <div class="mx-auto mt-6 grid max-w-7xl items-start gap-8 sm:gap-6 sm:mt-16 max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:snap-mandatory max-lg:overflow-x-auto max-lg:scroll-smooth max-lg:px-4 max-lg:pb-4 max-lg:pt-6 max-lg:[scrollbar-width:none] sm:grid-cols-2 lg:grid-cols-4 lg:items-stretch"
            data-tier-carousel
@@ -104,13 +104,25 @@
               <h2 class="text-lg font-semibold text-foreground">{{ item.tier.name }}</h2>
               {% if item.state.badge %}
               {% member_label_badge item.state.badge tone="neutral" %}
+              {% elif item.mentorship_cap %}
+                {% if item.mentorship_cap.is_full %}
+                {% member_label_badge "Full" tone="neutral" size="sm" testid="pricing-mentorship-cap-badge" %}
+                {% else %}
+                {% member_label_badge item.mentorship_cap.places_label tone="accent" size="sm" testid="pricing-mentorship-cap-badge" %}
+                {% endif %}
               {% endif %}
             </div>
           </div>
 
           <!-- Price -->
           <div class="mb-6 max-lg:mb-3">
-            {% if item.tier.price_eur_month %}
+            {% if item.is_monthly_only and item.tier.price_eur_month %}
+            <div class="flex flex-wrap items-baseline gap-x-2">
+              <span class="text-4xl font-semibold text-foreground">&euro;{{ item.tier.price_eur_month }}</span>
+              <span class="text-muted-foreground">/month</span>
+              <span class="text-xs font-medium text-muted-foreground">Monthly only</span>
+            </div>
+            {% elif item.tier.price_eur_month %}
             <div class="flex items-baseline">
               <span class="text-4xl font-semibold text-foreground tier-price"
                     data-monthly="{{ item.tier.price_eur_month }}"
@@ -166,8 +178,8 @@
             </a>
             {% else %}
             {% if item.checkout_is_bound %}
-            <form method="post" action="{{ item.payment_link_annual }}"
-                  class="tier-cta-form"
+            <form method="post" action="{% if item.is_monthly_only %}{{ item.payment_link_monthly }}{% else %}{{ item.payment_link_annual }}{% endif %}"
+                  class="{% if not item.is_monthly_only %}tier-cta-form{% endif %}"
                   data-link-monthly="{{ item.payment_link_monthly }}"
                   data-link-annual="{{ item.payment_link_annual }}">
               {% csrf_token %}
@@ -177,8 +189,8 @@
               </button>
             </form>
             {% else %}
-            <a href="{{ item.payment_link_annual }}"
-               class="tier-cta-link {% if item.tier.slug == 'main' %}{% button_classes 'primary' size='lg' extra='w-full border border-transparent' %}{% else %}{% button_classes 'secondary' size='lg' extra='w-full' %}{% endif %}"
+            <a href="{% if item.is_monthly_only %}{{ item.payment_link_monthly }}{% else %}{{ item.payment_link_annual }}{% endif %}"
+               class="{% if not item.is_monthly_only %}tier-cta-link {% endif %}{% if item.tier.slug == 'main' %}{% button_classes 'primary' size='lg' extra='w-full border border-transparent' %}{% else %}{% button_classes 'secondary' size='lg' extra='w-full' %}{% endif %}"
                data-link-monthly="{{ item.payment_link_monthly }}"
                data-link-annual="{{ item.payment_link_annual }}">
               {{ item.state.action_label }}

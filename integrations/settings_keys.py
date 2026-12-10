@@ -245,6 +245,7 @@ _KEY_ORDER = {
         "STRIPE_RECONCILIATION_STALE_MINUTES",
         "STRIPE_MONTHLY_PAYMENT_GRACE_MODE",
         "PAYMENT_FAILURE_TEAM_EMAIL",
+        "PROJECT_MENTORSHIP_CAP",
     ),
     "triggers": ("TRIGGERS_ENABLED",),
     "pods": (
@@ -399,7 +400,7 @@ STRIPE_PAYMENT_LINKS = declare(
     key="STRIPE_PAYMENT_LINKS",
     group="stripe",
     label="Stripe Payment Links",
-    description="Complete JSON matrix of Stripe Payment Links for Basic, Main, and Premium monthly/annual checkout. All six non-blank links are required; invalid overrides fall back to the links bundled in Django settings.",
+    description="JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual) and Project Mentorship (monthly). Legacy Basic links are optional; invalid overrides fall back to the links bundled in Django settings.",
     value_type="str",
     default="",
     secret=False,
@@ -407,6 +408,17 @@ STRIPE_PAYMENT_LINKS = declare(
     optional=True,
     django_settings_fallback=True,
     docs_url="_docs/integrations/stripe.md#stripe_payment_links",
+)
+PROJECT_MENTORSHIP_CAP = declare(
+    key="PROJECT_MENTORSHIP_CAP",
+    group="stripe",
+    label="Project Mentorship Cap",
+    description="Maximum number of active Project Mentorship places across new signups and upgrades. Defaults to 5.",
+    value_type="int",
+    default="5",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/stripe.md#project_mentorship_cap",
 )
 STRIPE_CUSTOMER_PORTAL_URL = declare(
     key="STRIPE_CUSTOMER_PORTAL_URL",

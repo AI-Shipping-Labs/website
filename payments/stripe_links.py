@@ -9,18 +9,42 @@ from integrations.config import get_config
 
 logger = logging.getLogger(__name__)
 
-_TIERS = {'basic', 'main', 'premium'}
-_PERIODS = {'monthly', 'annual'}
+_REQUIRED_TIER_PERIODS = {
+    'main': {'monthly', 'annual'},
+    'premium': {'monthly', 'annual'},
+    'mentorship': {'monthly'},
+}
+_OPTIONAL_TIERS = {'basic'}
+_ALLOWED_PERIODS = {'monthly', 'annual'}
+
+
+def _valid_tier_links(tier_slug, links):
+    if not isinstance(links, dict):
+        return False
+    if not set(links).issubset(_ALLOWED_PERIODS):
+        return False
+    required_periods = _REQUIRED_TIER_PERIODS.get(tier_slug)
+    if required_periods is not None and not required_periods.issubset(set(links)):
+        return False
+    for period, link in links.items():
+        if tier_slug == 'mentorship' and period == 'annual' and (link is None or link == ''):
+            continue
+        if not isinstance(link, str) or not link.strip():
+            return False
+    return True
 
 
 def _valid_payment_links(value):
-    """Return whether *value* is the complete supported link matrix."""
-    if not isinstance(value, dict) or set(value) != _TIERS:
+    """Return whether *value* is a valid supported payment link matrix."""
+    if not isinstance(value, dict):
         return False
-    for links in value.values():
-        if not isinstance(links, dict) or set(links) != _PERIODS:
-            return False
-        if any(not isinstance(link, str) or not link.strip() for link in links.values()):
+    allowed_tiers = set(_REQUIRED_TIER_PERIODS) | _OPTIONAL_TIERS
+    if not set(_REQUIRED_TIER_PERIODS).issubset(set(value)):
+        return False
+    if not set(value).issubset(allowed_tiers):
+        return False
+    for tier_slug, links in value.items():
+        if not _valid_tier_links(tier_slug, links):
             return False
     return True
 

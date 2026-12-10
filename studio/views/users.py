@@ -384,6 +384,7 @@ def _user_listing_counts():
         paid_basic=Count('pk', filter=paid & Q(base_tier_level=10)),
         paid_main=Count('pk', filter=paid & Q(base_tier_level=20)),
         paid_premium=Count('pk', filter=paid & Q(base_tier_level=30)),
+        paid_mentorship=Count('pk', filter=paid & Q(base_tier_level=40)),
         override_basic=Count(
             'pk', filter=override_only & Q(active_override_level=10),
         ),
@@ -392,6 +393,9 @@ def _user_listing_counts():
         ),
         override_premium=Count(
             'pk', filter=override_only & Q(active_override_level=30),
+        ),
+        override_mentorship=Count(
+            'pk', filter=override_only & Q(active_override_level=40),
         ),
         main_plus_count=Count('pk', filter=Q(effective_tier_level__gte=20)),
         premium_count=Count('pk', filter=Q(effective_tier_level__gte=30)),
@@ -404,12 +408,16 @@ def _user_listing_counts():
     )
     counts = {key: value or 0 for key, value in counts.items()}
     counts['total_paying'] = (
-        counts['paid_basic'] + counts['paid_main'] + counts['paid_premium']
+        counts['paid_basic']
+        + counts['paid_main']
+        + counts['paid_premium']
+        + counts['paid_mentorship']
     )
     counts['total_comped'] = (
         counts['override_basic']
         + counts['override_main']
         + counts['override_premium']
+        + counts['override_mentorship']
     )
     # Backwards-compatible alias: the Paid chip count equals Total paying.
     counts['paid_count'] = counts['total_paying']
@@ -700,9 +708,11 @@ def user_list(request):
         'paid_basic': counts['paid_basic'],
         'paid_main': counts['paid_main'],
         'paid_premium': counts['paid_premium'],
+        'paid_mentorship': counts['paid_mentorship'],
         'override_basic': counts['override_basic'],
         'override_main': counts['override_main'],
         'override_premium': counts['override_premium'],
+        'override_mentorship': counts['override_mentorship'],
         'total_paying': counts['total_paying'],
         'total_comped': counts['total_comped'],
         'main_plus_count': counts['main_plus_count'],

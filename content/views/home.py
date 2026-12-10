@@ -38,7 +38,8 @@ from events.services.time_windows import (
     upcoming_events_queryset,
 )
 from integrations.config import get_config
-from payments.models import Membership
+from payments.models import Membership, Tier
+from payments.services.mentorship_cap import get_mentorship_cap_status
 from payments.stripe_links import get_stripe_payment_links
 from plans.dashboard import (
     build_active_sprint_opportunities_context,
@@ -172,16 +173,16 @@ FAQ_ITEMS = [
         'answer': 'Yes. The community is designed to help you make consistent progress on side projects even with limited time. You get the structure and accountability to stay focused and ship incrementally through projects, hackathons, and collaborative activities.',
     },
     {
-        'question': 'What if I just want the content without community?',
-        'answer': 'The Basic tier is designed exactly for this. You get access to exclusive content, tutorials, research, and curated materials without any expectation of community participation. Perfect for self-directed builders who learn at their own pace.',
-    },
-    {
         'question': "What's included in the Main tier?",
-        'answer': 'Main tier gives you the structure, accountability, and peer support to ship your AI projects consistently. Includes everything in Basic, plus closed community access, collaborative problem-solving, interactive group coding sessions, guided projects, hackathons, career discussions, and the ability to propose and vote on topics.',
+        'answer': 'Main tier gives you the structure, accountability, and peer support to ship your AI projects consistently. It includes exclusive written content and workshop materials, plus closed community access, collaborative problem-solving, interactive group coding sessions, guided projects, hackathons, career discussions, and the ability to propose and vote on topics.',
     },
     {
         'question': "What's included in the Premium tier?",
         'answer': 'Premium tier accelerates your growth with structured courses and personalized career feedback. It includes everything in Main, plus access to courses on specialized topics, resume and LinkedIn teardown, and GitHub feedback.',
+    },
+    {
+        'question': "What's included in Project Mentorship?",
+        'answer': 'Project Mentorship is limited to 5 initial places and includes everything in Premium plus a monthly private 1:1 project review with Alexey. Before each call, you submit 1 example artifact and 1 blocker (up to 15 minutes prep + 45-minute call) and leave with an agreed milestone and 2-3 concrete next steps.',
     },
     {
         'question': 'How do I get started?',
@@ -239,6 +240,73 @@ def home(request):
     return _public_home(request)
 
 
+def _mentorship_fallback_tier():
+    """Return a display dict for Project Mentorship when tiers.yaml lacks it."""
+    tier = Tier.objects.filter(slug='mentorship').first()
+    if tier is None:
+        return None
+    features = [{'text': 'Everything in Premium', 'included': True}]
+    for item in tier.features:
+        text = str(item).strip()
+        if text and text != 'Everything in Premium':
+            features.append({'text': text, 'included': True})
+    return {
+        'name': tier.name,
+        'stripe_key': tier.slug,
+        'level': tier.level,
+        'tagline': '1:1 monthly project review',
+        'price_monthly': tier.price_eur_month,
+        'price_annual': None,
+        'hook': 'Stay unblocked on one active AI project with a monthly 1:1 review.',
+        'description': tier.description,
+        'positioning': 'Limited to 5 initial places.',
+        'highlighted': False,
+        'features': features,
+    }
+
+
+def _build_home_tiers(stripe_links, mentorship_cap):
+    """Assemble public paid tiers with links and mentorship cap state."""
+    tiers_with_links = []
+    seen_keys = set()
+    for tier in get_tiers_with_features():
+        key = tier.get('stripe_key')
+        if key in ('free', 'basic'):
+            continue
+        seen_keys.add(key)
+        tiers_with_links.append(
+            _decorate_home_tier(tier, stripe_links, mentorship_cap)
+        )
+    if 'mentorship' not in seen_keys:
+        fallback = _mentorship_fallback_tier()
+        if fallback is not None:
+            tiers_with_links.append(
+                _decorate_home_tier(fallback, stripe_links, mentorship_cap)
+            )
+    return tiers_with_links
+
+
+def _decorate_home_tier(tier, stripe_links, mentorship_cap):
+    """Attach payment links, monthly-only flag, and cap state to a home tier."""
+    tier_copy = dict(tier)
+    key = tier_copy['stripe_key']
+    is_monthly_only = key == 'mentorship' or tier_copy.get('price_annual') is None
+    monthly_link = stripe_links.get(key, {}).get('monthly', '#')
+    annual_link = stripe_links.get(key, {}).get('annual', '#')
+    if is_monthly_only:
+        annual_link = monthly_link
+    tier_copy['payment_link_monthly'] = monthly_link
+    tier_copy['payment_link_annual'] = annual_link
+    tier_copy['is_monthly_only'] = is_monthly_only
+    if key == 'mentorship':
+        tier_copy['mentorship_cap'] = mentorship_cap
+        tier_copy['is_mentorship_full'] = mentorship_cap['is_full']
+    else:
+        tier_copy['mentorship_cap'] = None
+        tier_copy['is_mentorship_full'] = False
+    return tier_copy
+
+
 def _public_home(request):
     """Render the public marketing homepage for anonymous users."""
     articles = Article.objects.filter(
@@ -252,15 +320,8 @@ def _public_home(request):
 
     # Add payment links to tiers
     stripe_links = get_stripe_payment_links()
-    tiers_with_links = []
-    for tier in get_tiers_with_features():
-        if tier.get('stripe_key') == 'free':
-            continue
-        tier_copy = dict(tier)
-        key = tier['stripe_key']
-        tier_copy['payment_link_monthly'] = stripe_links.get(key, {}).get('monthly', '#')
-        tier_copy['payment_link_annual'] = stripe_links.get(key, {}).get('annual', '#')
-        tiers_with_links.append(tier_copy)
+    mentorship_cap = get_mentorship_cap_status()
+    tiers_with_links = _build_home_tiers(stripe_links, mentorship_cap)
 
     featured_sprint = _get_featured_homepage_sprint()
 

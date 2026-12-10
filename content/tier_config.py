@@ -13,14 +13,32 @@ def get_tiers():
         return []
 
 
+def is_public_tier(tier):
+    """Return True when a synced tier dict is open for public new sales."""
+    if tier.get('stripe_key') in ('free', 'basic'):
+        return False
+    if tier.get('public') is False or tier.get('retired') is True:
+        return False
+    return True
+
+
+def get_public_tiers():
+    """Return synced tiers that are active for public pricing surfaces."""
+    result = []
+    for tier in get_tiers():
+        if is_public_tier(tier):
+            result.append(tier)
+    return result
+
+
 def get_tiers_with_features():
-    """Return tier dicts with assembled feature lists for the homepage.
+    """Return public tier dicts with assembled feature lists for the homepage.
 
     Each tier dict gets a 'features' key containing a list of
     {'text': '...', 'included': True} dicts. Higher tiers get an
     "Everything in {previous tier}" line prepended.
     """
-    tiers = get_tiers()
+    tiers = get_public_tiers()
     result = []
     prev_tier_name = None
 

@@ -60,7 +60,8 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
             item["tier"].slug: item
             for item in response.context["tiers_data"]
         }
-        for tier_slug, links in settings.STRIPE_PAYMENT_LINKS.items():
+        for tier_slug in ("main", "premium"):
+            links = settings.STRIPE_PAYMENT_LINKS[tier_slug]
             with self.subTest(tier=tier_slug):
                 item = tiers_data[tier_slug]
                 self.assertEqual(item["payment_link_monthly"], links["monthly"])
@@ -81,6 +82,9 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                     f'data-link-annual="{links["annual"]}"',
                 )
                 self.assertContains(response, f'href="{links["annual"]}"')
+        self.assertNotIn("basic", tiers_data)
+        self.assertIn("mentorship", tiers_data)
+        self.assertTrue(tiers_data["mentorship"]["is_monthly_only"])
 
     def test_logged_in_user_gets_local_post_targets_without_identity_query(self):
         user = User.objects.create_user(
@@ -94,7 +98,7 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
             item["tier"].slug: item
             for item in response.context["tiers_data"]
         }
-        for tier_slug in settings.STRIPE_PAYMENT_LINKS:
+        for tier_slug in ("main", "premium"):
             item = tiers_data[tier_slug]
             for period in ("monthly", "annual"):
                 with self.subTest(tier=tier_slug, period=period):
@@ -109,6 +113,15 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                         self.assertContains(response, f'action="{link}"')
                     else:
                         self.assertContains(response, f'data-link-monthly="{link}"')
+        mentorship_item = tiers_data["mentorship"]
+        self.assertEqual(
+            mentorship_item["payment_link_monthly"],
+            "/payments/checkout/mentorship/monthly",
+        )
+        self.assertContains(
+            response,
+            'action="/payments/checkout/mentorship/monthly"',
+        )
 
     def test_paid_user_upgrade_actions_use_customer_portal(self):
         user = User.objects.create_user(

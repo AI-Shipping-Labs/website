@@ -73,6 +73,8 @@ def _project_email_cleanup(groups):
             _project_slack_group(group)
         if group["name"] == "site":
             _project_site_group(group)
+        if group["name"] == "stripe":
+            _project_stripe_group(group)
         _project_email_descriptions(group)
     return groups
 
@@ -87,6 +89,19 @@ def _project_site_group(group):
         ),
         "docs_url": "_docs/integrations/site.md#indexnow_key",
         "optional": True,
+    })
+
+
+def _project_stripe_group(group):
+    group["keys"].append({
+        "key": "PROJECT_MENTORSHIP_CAP",
+        "is_secret": False,
+        "description": (
+            "Maximum number of active Project Mentorship places across new signups and upgrades. Defaults to 5."
+        ),
+        "docs_url": "_docs/integrations/stripe.md#project_mentorship_cap",
+        "optional": True,
+        "default": "5",
     })
 
 
@@ -180,6 +195,11 @@ def _project_email_descriptions(group):
             "In production, Relay's aisl-ses-ingress reads it from Secrets Manager. Leave blank locally to allow "
             "runserver replay."
         ),
+        "STRIPE_PAYMENT_LINKS": (
+            "JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual) and Project Mentorship "
+            "(monthly). Legacy Basic links are optional; invalid overrides fall back to the links bundled in "
+            "Django settings."
+        ),
         "STAFF_SIGNUP_NOTIFY_EMAIL": (
             "Single staff mailbox used for paid-signup BCC and internal notices. Replies still route only via "
             "RELAY_WELCOME_REPLY_TO_EMAIL."
@@ -223,7 +243,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 180)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 181)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

@@ -49,6 +49,7 @@ class RecordingIntakeTests(TestCase):
         queue.assert_called_once_with(
             'events.services.recording_intake.process_recording', self.event.pk,
             'recording.completed', 'occurrence/one',
+            task_name=f'Process Zoom recording intake: event #{self.event.pk} from recording.completed',
         )
 
     @patch('jobs.tasks.async_task')

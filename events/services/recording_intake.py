@@ -45,14 +45,18 @@ def receive_recording(event, *, phase, recording_uuid, available_at):
             'overwriting recording or transcript state. Review the event mapping.',
         )
         raise
-    from jobs.tasks import async_task
+    from jobs.tasks import async_task, build_task_name
 
     if phase == 'recording.transcript_completed':
-        async_task('events.services.recording_preparation.dispatch_preparation', event.pk)
+        async_task(
+            'events.services.recording_preparation.dispatch_preparation', event.pk,
+            task_name=build_task_name('Dispatch recording preparation', f'event #{event.pk}', phase),
+        )
 
     async_task(
         'events.services.recording_intake.process_recording',
         event.pk, phase, recording_uuid,
+        task_name=build_task_name('Process Zoom recording intake', f'event #{event.pk}', phase),
     )
     return {'matched': True, 'event_id': event.pk, 'stage': phase}
 

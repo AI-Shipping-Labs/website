@@ -264,7 +264,7 @@
   <script>
     // Initialize Lucide icons safely once deferred vendor script and DOM are ready
     function initLucideIcons() {
-      if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
         lucide.createIcons();
       }
       if (window.themeToggle && typeof window.themeToggle.init === 'function') {
@@ -343,7 +343,7 @@
       }
     };
 
-    // Initialize toggle state immediately and again after deferred Lucide icons render
+    // Initialize toggle state immediately and again after icons are created
     window.themeToggle.init();
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', initLucideIcons);

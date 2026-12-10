@@ -6,14 +6,20 @@
 
 import json
 from datetime import date, timedelta
+from io import StringIO
+from types import SimpleNamespace
 
+from community_base.jobs.models import JobIntent
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Token
-from content.models import Cohort, Course, CourseProject, Homework
+from content.models import Cohort, Course, CourseProject, Homework, PeerReview, ProjectSubmission
 from content.models.homework import HomeworkState
 from content.models.peer_review import ProjectState
 
@@ -153,7 +159,16 @@ class HomeworkStateApiTest(_Base):
         response = self.client.post(self._url(), data="{}", content_type="application/json", **self._auth())
         self.assertEqual(response.status_code, 405)
 
-    def test_state_change_sends_no_mail(self):
+    def test_manual_scoring_queues_one_results_intent_across_rescore(self):
+        data = self._patch(self._url(), {'state': 'scored'}).json()
+        self.assertTrue(data['changed'])
+        self._patch(self._url(), {'state': 'open'})
+        self._patch(self._url(), {'state': 'scored'})
+        self.assertEqual(list(JobIntent.objects.filter(
+            handler='coursework.deadline_action', payload__target_id=self.homework.pk,
+        ).values_list('payload__action', flat=True)), ['homework_results'])
+
+    def test_closing_without_scoring_sends_no_mail(self):
         mail.outbox.clear()
         self._patch(self._url(), {"state": "CL"})
         self.assertEqual(mail.outbox, [])
@@ -216,3 +231,47 @@ class ProjectStateApiTest(_Base):
         response = self._patch(self._url(project=project), {"state": "CL"})
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["code"], "invalid_transition")
+
+
+    def test_manual_project_state_changes_queue_assignment_results_and_certificates(self):
+        younger_deadline = timezone.now() + timedelta(days=1)
+        CourseProject.objects.filter(pk=self.project.pk).update(submission_due_at=younger_deadline)
+        for user in (self.staff, self.member):
+            ProjectSubmission.objects.create(
+                course=self.course, cohort=self.cohort, course_project=self.project, user=user,
+                project_url='https://github.com/example/project',
+            )
+        data = self._patch(self._url(), {'state': 'peer_reviewing'}).json()
+        self.assertTrue(data['changed'])
+        self.assertEqual(PeerReview.objects.filter(submission__course_project=self.project).count(), 2)
+        self._patch(self._url(), {'state': 'completed'})
+        data = self._patch(self._url(), {'state': 'completed'}).json()
+        self.assertFalse(data['changed'])
+        self.assertCountEqual(JobIntent.objects.filter(
+            handler='coursework.deadline_action', payload__target_id=self.project.pk,
+        ).values_list('payload__action', flat=True), ['peer_assignments', 'project_results', 'issue_certificates'])
+
+
+class StaffManualCompletionEntrypointsTest(_Base):
+    def _actions(self):
+        return JobIntent.objects.filter(handler='coursework.deadline_action').values_list('payload__action', flat=True)
+
+    def test_staff_close_in_studio_then_finish_peer_review_in_cli(self):
+        self.client.force_login(self.staff)
+        url = reverse('studio_peer_review_set_state', kwargs={'course_id': self.course.pk, 'project_id': self.project.pk})
+        response = self.client.post(url, {'state': 'peer_reviewing'})
+        self.assertRedirects(response, reverse('studio_peer_review_management', kwargs={'course_id': self.course.pk}),
+                             fetch_redirect_response=False)
+        call_command('close_peer_review', self.course.slug, self.project.slug, stdout=StringIO())
+        self.assertCountEqual(self._actions(), ['peer_assignments', 'project_results', 'issue_certificates'])
+
+    def test_django_admin_manual_grading_uses_the_same_coursework_intents(self):
+        request = SimpleNamespace(user=self.staff)
+        form = SimpleNamespace(changed_data=['state'])
+        self.homework.state = HomeworkState.SCORED
+        admin.site._registry[Homework].save_model(request, self.homework, form, change=True)
+        self.project.state = ProjectState.PEER_REVIEWING
+        admin.site._registry[CourseProject].save_model(request, self.project, form, change=True)
+        self.project.state = ProjectState.COMPLETED
+        admin.site._registry[CourseProject].save_model(request, self.project, form, change=True)
+        self.assertCountEqual(self._actions(), ['homework_results', 'peer_assignments', 'project_results', 'issue_certificates'])

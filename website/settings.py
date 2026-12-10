@@ -1060,6 +1060,7 @@ COMMUNITY_BASE = {
     # curriculum enrollment via content.services.coursework_bridge.
     'COURSEWORK_STUDIO_ENABLED': False,
     'COURSEWORK_DEADLINE_BACKEND': 'content.services.coursework_deadlines',
+    'COURSEWORK_REMINDER_BACKEND': 'content.services.coursework_reminders',
     'COURSEWORK_DEADLINE_START_AT': _package_coursework_deadline_start_at,
     'COURSEWORK_MEMBER_API_ENABLED': False,
     'COURSEWORK_PROJECT_CERTIFICATE_NAME_FIELD': True,

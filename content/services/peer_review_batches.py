@@ -1,12 +1,13 @@
 """Review pool selection for dated, legacy, and self-paced attempts."""
 
-from community_base.coursework.deadlines import effective_deadline
+from community_base.coursework.deadlines import effective_deadline, review_deadline_after_assignment
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from content.models import Cohort, CourseProject, ProjectSubmission
 from content.models.peer_review import ProjectState
+from content.services.deadline_scope import is_live_cohort
 
 
 def _add(summary, submissions, reviews):
@@ -15,15 +16,22 @@ def _add(summary, submissions, reviews):
 
 
 @transaction.atomic
-def form_dated_project_batch(course, project, assign_reviews, *, now=None, review_due_override=None):
+def form_dated_project_batch(course, project, assign_reviews, *, now=None, allow_early=False):
     """Lock the attempt before assigning its waiting submissions."""
-    locked = CourseProject.objects.select_for_update(of=('self',)).select_related('cohort').get(pk=project.pk)
-    summary = _form_locked_batch(course, locked, assign_reviews, now, review_due_override)
+    locked = CourseProject.objects.select_for_update(of=('self',)).select_related('cohort__course').get(pk=project.pk)
+    now = now or timezone.now()
+    original_review_due = locked.review_due_at
+    summary = _form_locked_batch(course, locked, assign_reviews, now, allow_early)
+    if summary['reviews_assigned'] and original_review_due != locked.review_due_at:
+        locked.review_deadline_rescheduled_from = original_review_due
+        locked.save(update_fields=['review_due_at', 'review_deadline_rescheduled_from'])
+        project.review_due_at = locked.review_due_at
+        project.review_deadline_rescheduled_from = original_review_due
     project.state = locked.state
     return summary
 
 
-def _form_locked_batch(course, project, assign_reviews, now, review_due_override):
+def _form_locked_batch(course, project, assign_reviews, now, allow_early):
     summary = {'batched': 0, 'reviews_assigned': 0}
     if project.is_self_paced:
         return summary
@@ -32,10 +40,16 @@ def _form_locked_batch(course, project, assign_reviews, now, review_due_override
     cutoff = project.submission_due_at
     if project.cohort_id:
         cutoff = effective_deadline(cutoff)
-    if cutoff is None or cutoff > (now or timezone.now()):
+    if not allow_early and (cutoff is None or cutoff > now):
         return summary
-    if review_due_override is not None:
-        project.review_due_at = review_due_override
+    if is_live_cohort(project.cohort):
+        project.review_due_at = review_deadline_after_assignment(
+            project.review_due_at, now, review_days=course.peer_review_deadline_days,
+        )
+    return _assign_dated_waiting(course, project, assign_reviews, summary)
+
+
+def _assign_dated_waiting(course, project, assign_reviews, summary):
     waiting = ProjectSubmission.objects.filter(
         course=course,
         course_project=project,
@@ -57,14 +71,14 @@ def _form_locked_batch(course, project, assign_reviews, now, review_due_override
     return summary
 
 
-def _form_dated_attempt_batches(course, assign_reviews, summary):
+def _form_dated_attempt_batches(course, form_dated_batch, summary):
     projects = CourseProject.objects.filter(
         course=course,
         state=ProjectState.COLLECTING_SUBMISSIONS,
         submission_due_at__lte=timezone.now(),
     ).exclude(cohort__mode='self_paced')
     for project in projects:
-        result = form_dated_project_batch(course, project, assign_reviews)
+        result = form_dated_batch(project)
         summary['batched'] += result['batched']
         summary['reviews_assigned'] += result['reviews_assigned']
 
@@ -125,10 +139,10 @@ def form_self_paced_project_batches(project, assign_reviews):
     return summary
 
 
-def form_course_batches(course, assign_reviews):
+def form_course_batches(course, assign_reviews, form_dated_batch):
     """Form every eligible pool while preserving each pool's semantics."""
     summary = {'batched': 0, 'reviews_assigned': 0}
-    _form_dated_attempt_batches(course, assign_reviews, summary)
+    _form_dated_attempt_batches(course, form_dated_batch, summary)
     _form_legacy_cohort_batches(course, assign_reviews, summary)
     _form_legacy_self_paced_batch(course, assign_reviews, summary)
     projects = CourseProject.objects.select_related('course', 'cohort').filter(

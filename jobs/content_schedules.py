@@ -4,6 +4,12 @@
 def content_schedule_definitions(definition):
     return (
         definition(
+            'coursework-deadline-reminders',
+            'community_base.coursework.deadline_reminders.queue_due_reminders',
+            '*/5 * * * *',
+            description='every 5 min',
+        ),
+        definition(
             'coursework-close-due-deadlines',
             'community_base.coursework.deadlines.close_due_deadlines',
             '*/5 * * * *',

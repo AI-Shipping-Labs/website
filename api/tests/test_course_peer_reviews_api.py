@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from community_base.mail.models import EmailDelivery
+from community_base.jobs.models import JobIntent
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase
@@ -119,7 +119,7 @@ class CoursePeerReviewApiTest(TestCase):
         self.assertEqual(data["course_id"], self.course.pk)
         self.assertEqual(data["course"], "ai-buildcamp")
 
-    def test_peer_reviews_read_and_assign_are_idempotent_with_no_email(self):
+    def test_peer_reviews_read_and_assign_queue_one_batch_idempotently(self):
         read_before = self.client.get(
             "/api/courses/ai-buildcamp/peer-reviews?cohort=4&project=attempt-1",
             **self._auth(),
@@ -149,11 +149,11 @@ class CoursePeerReviewApiTest(TestCase):
         self.assertEqual(body_1["projects"][0]["assignments_count"], 8)
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(
-            EmailDelivery.objects.filter(
-                purpose="coursework.review_assigned",
-                recipient_user__in=self.students,
+            JobIntent.objects.filter(
+                handler="coursework.deadline_action", payload__action="peer_assignments",
+                payload__target_id=self.project.pk,
             ).count(),
-            4,
+            1,
         )
         self.assertEqual(
             Notification.objects.filter(user__in=self.students).count(),
@@ -191,11 +191,11 @@ class CoursePeerReviewApiTest(TestCase):
             4,
         )
         self.assertEqual(
-            EmailDelivery.objects.filter(
-                purpose="coursework.review_assigned",
-                recipient_user__in=self.students,
+            JobIntent.objects.filter(
+                handler="coursework.deadline_action", payload__action="peer_assignments",
+                payload__target_id=self.project.pk,
             ).count(),
-            4,
+            1,
         )
         self.assertEqual(len(mail.outbox), 0)
 

@@ -171,6 +171,9 @@ class AISLProjectResultsNotificationTests(TestCase):
                 'idempotency_key': call['idempotency_key'],
                 'created_count': 2,
                 'idempotent_replay_count': 0,
+                'template_key': call['template_key'],
+                'enqueued_count': 1,
+                'skipped_count': 1,
                 'skipped': [{'reason': 'suppressed'}],
             }
 

@@ -4,6 +4,8 @@ import logging
 from datetime import timedelta
 from functools import partial
 
+from community_base.coursework.deadlines import DeadlineStage, queue_deadline_followups
+from django.db import transaction
 from django.utils import timezone
 
 from content.models import (
@@ -12,6 +14,7 @@ from content.models import (
     ProjectSubmission,
 )
 from content.models.cohort import COHORT_MODE_COHORT
+from content.services.deadline_scope import is_live_cohort
 from content.services.peer_review_batches import (
     form_course_batches,
     form_dated_project_batch,
@@ -51,19 +54,25 @@ class PeerReviewService:
     @staticmethod
     def form_batches_for_course(course):
         """Form dated, legacy, and self-paced batches for a course."""
-        return form_course_batches(course, PeerReviewService._assign_reviews)
+        return form_course_batches(
+            course, PeerReviewService._assign_reviews, PeerReviewService.form_batches_for_project,
+        )
 
     @staticmethod
-    def form_batches_for_project(project, *, send_email=True, now=None, review_due_override=None):
-        """Form review assignments for one CourseProject."""
+    @transaction.atomic
+    def form_batches_for_project(project, *, send_email=True, now=None, allow_early=False):
+        """Form reviews and queue one bulk notice for a dated cohort attempt."""
         if project.is_self_paced:
             return PeerReviewService.form_self_paced_batches_for_project(project)
         assign = PeerReviewService._assign_reviews
-        if not send_email:
+        dated = project.cohort_id is not None
+        bulk_delivery = send_email and is_live_cohort(project.cohort)
+        if dated or not send_email:
             assign = partial(assign, send_email=False)
-        return form_dated_project_batch(
-            project.course, project, assign, now=now, review_due_override=review_due_override,
-        )
+        result = form_dated_project_batch(project.course, project, assign, now=now, allow_early=allow_early)
+        if result['reviews_assigned'] and bulk_delivery:
+            queue_deadline_followups(DeadlineStage.PROJECT_SUBMISSION, project.pk)
+        return result
 
     @staticmethod
     def form_self_paced_batches_for_project(project):

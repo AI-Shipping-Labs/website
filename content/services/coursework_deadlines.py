@@ -4,7 +4,6 @@ from community_base.coursework.deadlines import (
     DeadlineAction,
     DeadlineStage,
     deadline_is_due,
-    review_deadline_after_assignment,
 )
 from community_base.coursework.project_results_notifications import ProjectResultsNotificationError
 
@@ -15,6 +14,7 @@ from content.models.peer_review import ProjectState
 from content.services.attempt_certificates import generate_attempt_certificates, preview_attempt_certificates
 from content.services.certificate_emails import queue_automatic_certificate_emails
 from content.services.deadline_notices import send_homework_results, send_peer_assignments, send_relay_project_results
+from content.services.homework_state import set_homework_state
 from content.services.peer_review_service import PeerReviewService
 from content.services.project_state import set_project_state
 from integrations.services.banner_generator.certificates import course_certificate_template
@@ -51,8 +51,7 @@ def _score_homework(homework_id, now):
     if not deadline_is_due(homework.due_date, now):
         return False
     # AISL persists the calculated score with every accepted submission.
-    homework.state = HomeworkState.SCORED
-    homework.save(update_fields=['state'])
+    set_homework_state(homework, HomeworkState.SCORED, queue_notices=False)
     return True
 
 
@@ -70,24 +69,14 @@ def transition(stage, object_id, now):
     if stage == DeadlineStage.PROJECT_SUBMISSION:
         _open_peer_review(project, now)
     else:
-        set_project_state(project, ProjectState.COMPLETED)
+        set_project_state(project, ProjectState.COMPLETED, queue_notices=False)
     return True
 
 
 def _open_peer_review(project, now):
     if project.course.peer_review_enabled:
-        previous_deadline = project.review_due_at
-        review_due_override = review_deadline_after_assignment(
-            previous_deadline, now, review_days=project.course.peer_review_deadline_days,
-        )
-        summary = PeerReviewService.form_batches_for_project(
-            project, send_email=False, now=now, review_due_override=review_due_override,
-        )
-        if summary['reviews_assigned'] and review_due_override != previous_deadline:
-            project.review_due_at = review_due_override
-            project.review_deadline_rescheduled_from = previous_deadline
-            project.save(update_fields=['review_due_at', 'review_deadline_rescheduled_from'])
-    set_project_state(project, ProjectState.PEER_REVIEWING)
+        PeerReviewService.form_batches_for_project(project, send_email=False, now=now)
+    set_project_state(project, ProjectState.PEER_REVIEWING, queue_notices=False)
 
 
 def _issue_certificates(project):

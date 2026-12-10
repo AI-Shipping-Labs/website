@@ -1,7 +1,10 @@
+from django import forms
 from django.contrib import admin
+from django.db import transaction
 
 from content.models import CourseCertificate, CourseProject, PeerReview, ProjectSubmission
 from content.services.project_results import review_points
+from content.services.project_state import ProjectStateError, set_project_state, validate_project_state_change
 
 
 @admin.register(ProjectSubmission)
@@ -42,11 +45,38 @@ class CourseCertificateAdmin(admin.ModelAdmin):
     readonly_fields = ['issued_at']
 
 
+class CourseProjectAdminForm(forms.ModelForm):
+    class Meta:
+        model = CourseProject
+        fields = '__all__'
+
+    def clean_state(self):
+        state = self.cleaned_data['state']
+        if self.instance.pk and state != self.instance.state:
+            try:
+                validate_project_state_change(self.instance, self.instance.state, state)
+            except ProjectStateError as error:
+                raise forms.ValidationError(str(error)) from error
+        return state
+
+
 @admin.register(CourseProject)
 class CourseProjectAdmin(admin.ModelAdmin):
     """``state`` is CMP's Project.state: staff move it by hand (dated attempts)."""
 
+    form = CourseProjectAdminForm
     list_display = ['title', 'course', 'cohort', 'state', 'submission_due_at', 'review_due_at']
     list_filter = ['state', 'course']
     search_fields = ['title', 'slug']
     raw_id_fields = ['course', 'cohort', 'module']
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if not change:
+            super().save_model(request, obj, form, change)
+            return
+        target = obj.state
+        obj.state = CourseProject.objects.select_for_update().values_list('state', flat=True).get(pk=obj.pk)
+        super().save_model(request, obj, form, change)
+        if 'state' in form.changed_data:
+            set_project_state(obj, target, actor=request.user)

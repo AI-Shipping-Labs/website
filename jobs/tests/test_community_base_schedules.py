@@ -39,6 +39,10 @@ class CommunityBaseScheduleRegistrationTest(TestCase):
         self.assertEqual(
             rows,
             {
+                "coursework-deadline-reminders": (
+                    "community_base.coursework.deadline_reminders.queue_due_reminders",
+                    "*/5 * * * *",
+                ),
                 "coursework-close-due-deadlines": (
                     "community_base.coursework.deadlines.close_due_deadlines",
                     "*/5 * * * *",

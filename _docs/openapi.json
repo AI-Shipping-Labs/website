@@ -6637,7 +6637,7 @@
         ]
       },
       "patch": {
-        "description": "Set ``state`` to ``CL`` (closed: stops new submissions), ``OP`` (open) or ``SC`` (scored). Names (``closed``, ``open``, ``scored``) work too. CMP parity: the value is applied as is, with no transition table and no side effects (no scoring, no emails). Setting the current state is a no-op with ``changed: false``. Homework ids come from ``GET /api/courses/<slug>/homework``.",
+        "description": "Set ``state`` to ``CL`` (closed: stops new submissions), ``OP`` (open) or ``SC`` (scored). Names (``closed``, ``open``, ``scored``) work too. Marking live cohort homework scored makes results visible and queues a results email for submitters. Setting the current state is a no-op with ``changed: false``. Homework ids come from ``GET /api/courses/<slug>/homework``.",
         "parameters": [
           {
             "in": "path",
@@ -7068,7 +7068,7 @@
     },
     "/api/courses/{slug}/peer-reviews/assignments": {
       "post": {
-        "description": "Same behavior as Studio's 'Create review assignments' button: forms round-robin review assignments for waiting submissions, moves eligible dated project attempts to 'Peer reviewing', and sends on-site notifications and coursework.review_assigned emails. Idempotent: running twice creates no duplicate assignments or emails. Optionally scope to one ``cohort`` (external key) and/or ``project`` (slug).",
+        "description": "Same behavior as Studio's 'Create review assignments' button: forms round-robin review assignments for waiting submissions, moves eligible dated project attempts to 'Peer reviewing', and creates on-site notifications and queues assignment emails. Idempotent: running twice creates no duplicate assignments or emails. Optionally scope to one ``cohort`` (external key) and/or ``project`` (slug).",
         "parameters": [
           {
             "in": "path",
@@ -7222,7 +7222,7 @@
         ]
       },
       "patch": {
-        "description": "Set ``state`` to ``CL`` (closed), ``CS`` (collecting submissions), ``PR`` (peer reviewing) or ``CO`` (completed). Names (``closed``, ``collecting_submissions``, ...) work too. Only a project in ``PR`` can be completed, and self-paced attempts have no state (both ``409 invalid_transition``). Changing the state sends nothing; use ``POST /api/courses/<slug>/peer-reviews/assignments`` to start peer review with assignments and emails. Project ids come from ``GET /api/courses/<slug>/peer-reviews``.",
+        "description": "Set ``state`` to ``CL`` (closed), ``CS`` (collecting submissions), ``PR`` (peer reviewing) or ``CO`` (completed). Names (``closed``, ``collecting_submissions``, ...) work too. Only a project in ``PR`` can be completed, and self-paced attempts have no state (both ``409 invalid_transition``). Moving a live cohort attempt from collecting to peer reviewing creates assignments and queues assignment emails. Completing peer review queues results and eligible certificate issuance. Project ids come from ``GET /api/courses/<slug>/peer-reviews``.",
         "parameters": [
           {
             "in": "path",

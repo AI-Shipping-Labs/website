@@ -45,7 +45,7 @@ def _parse_optional_body(request):
                 "Same behavior as Studio's 'Create review assignments' button: "
                 "forms round-robin review assignments for waiting submissions, "
                 "moves eligible dated project attempts to 'Peer reviewing', and "
-                "sends on-site notifications and coursework.review_assigned emails. "
+                "creates on-site notifications and queues assignment emails. "
                 "Idempotent: running twice creates no duplicate assignments or emails. "
                 "Optionally scope to one ``cohort`` (external key) and/or ``project`` (slug)."
             ),

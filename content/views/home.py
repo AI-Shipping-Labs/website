@@ -246,9 +246,12 @@ def _mentorship_fallback_tier():
     if tier is None:
         return None
     features = [{'text': 'Everything in Premium', 'included': True}]
+    # The card already shows the current number of places in its badge.
+    capacity_copy = 'Limited to 5 places across monthly and annual plans'
+    repeated_features = {'Everything in Premium', capacity_copy}
     for item in tier.features:
         text = str(item).strip()
-        if text and text != 'Everything in Premium':
+        if text and text not in repeated_features:
             features.append({'text': text, 'included': True})
     return {
         'name': tier.name,
@@ -258,8 +261,8 @@ def _mentorship_fallback_tier():
         'price_monthly': tier.price_eur_month,
         'price_annual': tier.price_eur_year,
         'hook': 'Stay unblocked on one active AI project with a monthly 1:1 review.',
-        'description': tier.description,
-        'positioning': 'Limited to 5 places across monthly and annual plans. VAT included.',
+        'description': tier.description.removesuffix(f'{capacity_copy}.').rstrip(),
+        'positioning': '',
         'highlighted': False,
         'features': features,
     }

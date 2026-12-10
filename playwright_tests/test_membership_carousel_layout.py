@@ -157,7 +157,7 @@ def test_home_membership_mobile_carousel_and_desktop_grid(django_server, page):
 def test_pricing_mobile_carousel_free_copy_and_desktop_grid(django_server, page):
     _ensure_pricing_tiers()
 
-    page.set_viewport_size(MOBILE)
+    page.set_viewport_size({"width": 360, "height": 800})
     page.goto(f"{django_server}/membership", wait_until="networkidle")
     _assert_mobile_carousel(page, '[data-testid="pricing-tier-carousel"]')
     _assert_main_centered(page, '[data-testid="pricing-tier-carousel"]')
@@ -170,6 +170,20 @@ def test_pricing_mobile_carousel_free_copy_and_desktop_grid(django_server, page)
         free_card.locator('[data-testid="pricing-free-signup-cta"]')
     ).to_be_visible()
     _screenshot(page, '[data-testid="pricing-tier-carousel"]', "pricing-mobile-anon")
+    page.get_by_role("button", name="Show Project Mentorship tier").click()
+    page.wait_for_function(
+        """() => {
+            const card = document.querySelector('[data-tier-card="mentorship"]');
+            const bounds = card.getBoundingClientRect();
+            return bounds.left >= 0 && bounds.right <= window.innerWidth;
+        }""",
+        timeout=SETTLE_TIMEOUT_MS,
+    )
+    mentorship_card = page.locator('[data-tier-card="mentorship"]')
+    expect(mentorship_card.get_by_role("heading", name="Project Mentorship")).to_be_visible()
+    expect(mentorship_card.get_by_test_id("pricing-mentorship-vat-note")).to_be_visible()
+    expect(mentorship_card.get_by_role("link", name="Join")).to_be_visible()
+    _screenshot(page, '[data-tier-card="mentorship"]', "pricing-mobile-mentorship")
 
     page.set_viewport_size(DESKTOP)
     page.goto(f"{django_server}/membership", wait_until="networkidle")

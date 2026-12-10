@@ -248,6 +248,19 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         self.assertNotContains(pricing, 'data-testid="inline-register-card"')
         self.assertNotContains(pricing, 'data-testid="home-join-free-section"')
 
+    def test_mentorship_fallback_shows_price_and_capacity_once(self):
+        config = SiteConfig.objects.get(key='tiers')
+        config.data = [tier for tier in config.data if tier['stripe_key'] != 'mentorship']
+        config.save(update_fields=['data'])
+
+        card = self._card(self.client.get('/'), 'mentorship')
+
+        self.assertEqual(card.count('VAT included'), 1)
+        self.assertEqual(card.count('5 of 5 places left'), 1)
+        self.assertEqual(card.count('Everything in Premium'), 1)
+        self.assertNotIn('Limited to 5 places across monthly and annual plans', card)
+        self.assertIn('45-min call', card)
+
     def test_upcoming_section_is_live_schedule_and_omitted_when_empty(self):
         empty = self.client.get('/')
         self.assertNotContains(empty, 'id="upcoming-events"')

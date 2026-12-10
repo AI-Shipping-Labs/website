@@ -341,7 +341,7 @@
                 {% if tier.is_mentorship_full %}
                 {% member_label_badge "Full" tone="neutral" size="sm" testid="home-mentorship-cap-badge" %}
                 {% else %}
-                {% member_label_badge tier.mentorship_cap.places_label tone="accent" size="sm" testid="home-mentorship-cap-badge" %}
+                {% member_label_badge tier.mentorship_cap.places_label tone="neutral" size="sm" testid="home-mentorship-cap-badge" %}
                 {% endif %}
               {% endif %}
             </div>
@@ -390,7 +390,9 @@
               Full ({{ tier.mentorship_cap.active_count }}/{{ tier.mentorship_cap.capacity }} places taken)
             </span>
             {% else %}
+            {% if tier.positioning %}
             <p class="text-xs text-muted-foreground {% if not tier.highlighted %}max-lg:hidden{% endif %}">{{ tier.positioning }}</p>
+            {% endif %}
             {% if tier.is_monthly_only %}
             <a href="{{ tier.payment_link_monthly }}"
                class="{% button_classes 'secondary' size='lg' extra='w-full' %}"

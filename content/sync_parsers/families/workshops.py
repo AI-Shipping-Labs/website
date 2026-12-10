@@ -241,10 +241,15 @@ def _cleanup_stale_workshops_for_source(source, seen_slugs, failed_slugs, stats)
 
 def _mark_stale_workshops_draft(workshops):
     from content.models import Workshop
+    from content.workshop_cache import invalidate_workshop_pages
 
-    Workshop.objects.filter(
+    updated = Workshop.objects.filter(
         pk__in=[workshop.pk for workshop in workshops],
     ).update(status='draft')
+    # ``update()`` skips the model signals that version the anonymous
+    # landing/catalog cache, so invalidate explicitly.
+    if updated:
+        invalidate_workshop_pages(workshop.slug for workshop in workshops)
 
 
 @transaction.atomic

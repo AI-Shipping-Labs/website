@@ -33,6 +33,9 @@ def run_occurrence_publication_lifecycle(event):
     if event.event_series_id:
         enroll_series_registrants_in_event(event)
     maybe_register_host_as_attendee(event)
+    from events.services.post_event_transitions import schedule_followup_check
+
+    schedule_followup_check(event.pk)
 
 
 def _claim_draft_occurrence(event):

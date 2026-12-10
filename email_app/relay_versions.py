@@ -34,11 +34,12 @@ RELAY_TEMPLATE_KEYS = frozenset(
 def template_version_for(template_key):
     """Return the immutable version verified for this website release.
 
-    All 61 named Markdown templates and ``campaign-broadcast`` are verified at
-    version 2 with ``markdown_layout_context=true``. ``raw_transactional``,
-    internal forwarding, and unknown keys stay on version 1.
+    Published campaign templates use the shared Markdown email layout.
+    Raw transactional, internal forwarding, and unknown keys stay on version 1.
     """
 
+    if template_key == "post_event_followup":
+        return 4
     if template_key in RELAY_TEMPLATE_KEYS or template_key == "campaign-broadcast":
         return 2
     return 1

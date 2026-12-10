@@ -60,7 +60,10 @@ class StudioEventFormButtonStateTest(StaffMixin, TestCase):
             start_datetime=start,
             end_datetime=end,
             status='completed',
-            recording_url='https://youtube.com/watch?v=enabled',
+            published=True,
+            required_level=0,
+            recap_notes='We reviewed deployment trade-offs.',
+            recording_s3_url='https://recording.example.test/enabled.mp4',
         )
         response = self.client.get(f'/studio/events/{event.pk}/edit')
         self.assertContains(response, 'data-testid="send-followup-button"')
@@ -77,7 +80,7 @@ class StudioEventFormButtonStateTest(StaffMixin, TestCase):
         )
         response = self.client.get(f'/studio/events/{event.pk}/edit')
         self.assertContains(response, 'data-testid="send-followup-button-disabled"')
-        self.assertContains(response, 'Set a recording URL to enable.')
+        self.assertContains(response, 'Publish the event and notes, and upload the protected recording to enable.')
 
     def test_button_disabled_when_future(self):
         # Issue #713: gate is ``is_past``; a future event disables.
@@ -120,7 +123,10 @@ class StudioSendFollowupEndpointTest(StaffMixin, TestCase):
             start_datetime=start,
             end_datetime=end,
             status='completed',
-            recording_url='https://youtube.com/watch?v=send',
+            published=True,
+            required_level=0,
+            recap_notes='We reviewed deployment trade-offs.',
+            recording_s3_url='https://recording.example.test/send.mp4',
         )
         cls.attendee = User.objects.create_user(email='attendee@test.com')
 
@@ -158,7 +164,7 @@ class StudioSendFollowupEndpointTest(StaffMixin, TestCase):
         mock_enq.assert_not_called()
         self.assertContains(
             response,
-            'A post-event follow-up has already been sent for this event.',
+            'No eligible registered attendees are waiting for a follow-up.',
         )
 
     @patch(
@@ -169,6 +175,7 @@ class StudioSendFollowupEndpointTest(StaffMixin, TestCase):
         bad_event = Event.objects.create(
             title='No Recording',
             slug='no-rec-event',
+            published=True,
             start_datetime=start,
             end_datetime=end,
             status='completed',
@@ -178,7 +185,7 @@ class StudioSendFollowupEndpointTest(StaffMixin, TestCase):
             follow=True,
         )
         mock_enq.assert_not_called()
-        self.assertContains(response, 'Set a recording URL before sending')
+        self.assertContains(response, 'Upload the protected recording before sending')
 
     @patch(
         'studio.views.events.enqueue_post_event_followup',
@@ -187,6 +194,7 @@ class StudioSendFollowupEndpointTest(StaffMixin, TestCase):
         upcoming_event = Event.objects.create(
             title='Still Upcoming',
             slug='still-upcoming',
+            published=True,
             start_datetime=djtimezone.now() + timedelta(hours=2),
             end_datetime=djtimezone.now() + timedelta(hours=3),
             status='upcoming',

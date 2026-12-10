@@ -76,7 +76,10 @@ class RelayTemplateVersionPolicyTest(SimpleTestCase):
         self.assertEqual(len(RELAY_TEMPLATE_KEYS), 62)
         for template_key in RELAY_TEMPLATE_KEYS:
             with self.subTest(template_key=template_key):
-                self.assertEqual(template_version_for(template_key), 2)
+                expected = 2
+                if template_key == "post_event_followup":
+                    expected = 4
+                self.assertEqual(template_version_for(template_key), expected)
         self.assertEqual(template_version_for("campaign-broadcast"), 2)
 
     def test_compatibility_and_unknown_templates_stay_version_one(self):

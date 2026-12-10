@@ -1,85 +1,111 @@
-"""Worker-side render context for the post-event follow-up email.
+"""Readiness and canonical links for the combined attendee follow-up."""
 
-Issue #1613: the follow-up delivery persists no render data; the worker
-builds the whole context from the saved ``Event`` at delivery time, so
-event, recording (including the raw S3 URL), recap and feedback links
-never sit in a durable row. The producer keeps only the cheap
-has-recording gate so an unqualified event never queues a delivery.
-"""
+from urllib.parse import urlparse
 
-from __future__ import annotations
-
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.urls import NoReverseMatch, reverse
 
+from events.models.event import PUBLIC_EVENT_STATUSES
 from integrations.config import site_base_url
 
-FALLBACK_SUMMARY_TEMPLATE = (
-    "Thanks for joining us at {event_title}. The recording is now "
-    "available below."
-)
+_validate_url = URLValidator(schemes=["http", "https"])
 
 
 class PostEventMailContextError(ValueError):
-    """Raised when the saved event cannot yield a sendable context."""
+    """The persisted event is missing a required published asset."""
 
     def __init__(self, reason):
         self.reason = reason
         super().__init__(reason)
 
 
-def recording_url_for(event):
-    """Return the follow-up recording link exactly as the flow always has."""
+def canonical_event_url_for(event):
+    path = event.get_absolute_url()
+    if not path:
+        return ""
+    return f"{site_base_url().rstrip('/')}{path}"
 
-    return event.recording_s3_url or event.recording_url
+
+def has_protected_recording(event):
+    """An uploaded asset is served by the event's access-controlled player."""
+    asset = event.recording_s3_url or ""
+    if not asset:
+        return False
+    try:
+        _validate_url(asset)
+    except ValidationError:
+        return False
+    return urlparse(asset).path.lower().endswith(".mp4")
+
+
+def published_event_has_protected_recording(event):
+    return (
+        event.published
+        and event.status in PUBLIC_EVENT_STATUSES
+        and event.is_past
+        and has_protected_recording(event)
+    )
+
+
+def reserves_combined_attendee_mail(event):
+    """Native events bound to Zoom or a protected asset use the combined flow."""
+    return not event.is_external and bool(event.zoom_meeting_id or event.recording_s3_url)
+
+
+def published_notes_path(event):
+    workshop = getattr(event, "workshop", None)
+    if event.kind == "workshop" or workshop is not None:
+        if workshop is not None and workshop.slug and workshop.status == "published":
+            return workshop.get_absolute_url()
+        return ""
+    if event.recap_is_published and event.recap_body_html.strip():
+        return event.get_recap_url()
+    return ""
+
+
+def followup_readiness_error(event):
+    if event.is_external:
+        return "external_event"
+    if event.status == "draft":
+        return "event_draft"
+    if event.status == "cancelled":
+        return "event_cancelled"
+    if not event.published or event.status not in PUBLIC_EVENT_STATUSES:
+        return "event_unpublished"
+    if not event.is_past:
+        return "event_not_ended"
+    if not has_protected_recording(event):
+        return "no_recording_url"
+    if not canonical_event_url_for(event):
+        return "missing_event_url"
+    if not published_notes_path(event):
+        return "notes_unpublished"
+    return None
 
 
 def feedback_url_for(event):
-    """Return the public feedback submit URL or ``None`` when unavailable.
-
-    The CTA is wired conditionally on issue #679 having shipped: the
-    ``events.EventFeedback`` model must be importable and the submit
-    route must resolve. When either is unmet the template's
-    ``{% if feedback_url %}`` block stays empty.
-    """
-
-    try:
-        from events.models import EventFeedback  # noqa: F401
-    except ImportError:
-        return None
-
     try:
         path = reverse("event_feedback_submit", kwargs={"slug": event.slug})
     except NoReverseMatch:
         return None
-
-    return f"{site_base_url()}{path}"
+    return f"{site_base_url().rstrip('/')}{path}"
 
 
 def build_followup_context(event):
-    """Return the full in-memory render context from the saved event."""
+    reason = followup_readiness_error(event)
+    if reason:
+        raise PostEventMailContextError(reason)
 
-    recording_url = recording_url_for(event)
-    if not recording_url:
-        raise PostEventMailContextError("no_recording_url")
-
-    site_url = site_base_url()
+    event_url = canonical_event_url_for(event)
     context = {
         "event_title": event.title,
-        "event_summary": event.post_event_summary or FALLBACK_SUMMARY_TEMPLATE.format(
-            event_title=event.title,
-        ),
-        "recording_url": recording_url,
-        "event_url": f"{site_url}{event.get_absolute_url()}",
+        "event_summary": "The recording and notes from this session are ready.",
+        "event_url": event_url,
+        # Keep the canonical alias for previously published Relay templates.
+        "recording_url": event_url,
+        "recap_url": f"{site_base_url().rstrip('/')}{published_notes_path(event)}",
     }
-
-    # Issue #1458: link the real recap when one is published. Only fall back
-    # to the "notes are still being put together" line when there is nothing
-    # to link.
-    if event.recap_is_published:
-        context["recap_url"] = f"{site_url}{event.get_recap_url()}"
-    else:
-        context["notes_placeholder"] = True
-
     feedback_url = feedback_url_for(event)
     if feedback_url:
         context["feedback_url"] = feedback_url

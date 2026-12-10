@@ -349,7 +349,7 @@
                 data-testid="post-event-summary"
                 class="w-full bg-secondary border border-border rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent font-mono">{{ event.post_event_summary|default:'' }}</textarea>
       <p class="text-xs text-muted-foreground mt-1">
-        Used as the body of the post-event follow-up email. Leave blank for a short generic recap.
+        Saved for historical reference. Follow-up emails link to the published recap or workshop write-up.
       </p>
     </div>
     {% endif %}
@@ -850,13 +850,8 @@
 
     Enable conditions (must hold):
 
-    - event.is_past (time-derived; #713)
-    - event has recording_url OR recording_s3_url set
-
-    The actual no-double-send protection lives in the per-user task
-    (EventReminderLog dedup) and the view (already-sent flash) — the
-    button itself is a one-click POST without a confirmation dialog
-    because the dedup row makes accidental re-presses safe.
+    - a published event with an access-controlled recording
+    - a published recap or linked workshop write-up
   {% endcomment %}
   <div class="bg-card border border-border rounded-lg p-4" data-testid="event-followup-panel">
     <h2 class="text-sm font-medium text-foreground mb-3">Post-event follow-up</h2>
@@ -868,7 +863,7 @@
     <p class="mb-4 break-words text-xs text-muted-foreground" data-testid="new-campaign-to-registrants-help">
       Opens a blank editable campaign with this event selected. Nothing is created or sent until you save and send it.
     </p>
-    {% if event.is_past and event.video_url %}
+    {% if not followup_readiness_error %}
       <form method="post" action="{{ send_followup_url }}">
         {% csrf_token %}
         <button type="submit"
@@ -878,7 +873,7 @@
         </button>
       </form>
       <p class="text-xs text-muted-foreground mt-2">
-        Emails every registered attendee with the recap, recording link, and a notes-coming-soon placeholder. Safe to press more than once — already-sent recipients are skipped automatically.
+        Emails eligible attendees the event page and published notes. Attendees who already received a follow-up are skipped.
       </p>
     {% else %}
       <button type="button" disabled
@@ -890,7 +885,7 @@
         {% if not event.is_past %}
           Available once the event has ended.
         {% else %}
-          Set a recording URL to enable.
+          Publish the event and notes, and upload the protected recording to enable.
         {% endif %}
       </p>
     {% endif %}

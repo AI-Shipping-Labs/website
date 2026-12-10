@@ -4,6 +4,8 @@ import os
 import re
 import uuid
 
+from django.db import transaction
+
 from content.sync_parsers.base import FamilyParser
 from content.sync_parsers.checkout_view import (
     checkout_is_file,
@@ -245,6 +247,7 @@ def _mark_stale_workshops_draft(workshops):
     ).update(status='draft')
 
 
+@transaction.atomic
 def _sync_single_workshop(
     workshop_dir, repo_dir, source, commit_sha, stats,
     seen_slugs, failed_slugs, known_images=None,
@@ -262,6 +265,7 @@ def _sync_single_workshop(
     # used by every other ``_sync_*`` helper in this file.
     from content.access import UNIT_VISIBILITY_CHOICES
     from content.models import Workshop, normalize_workshop_skill_level
+    from events.services.post_event_transitions import schedule_followup_check
 
     yaml_path = os.path.join(workshop_dir, 'workshop.yaml')
     data = None
@@ -435,6 +439,14 @@ def _sync_single_workshop(
                 'workshop.yaml content_id or choose a new slug.'
             )
 
+        previous_event_id = None
+        previously_published = False
+        if workshop is not None:
+            previous_event_id = workshop.event_id
+            previously_published = workshop.status == 'published'
+            # Schedule against the final occurrence after the sync has linked it.
+            workshop._defer_followup_for_content_sync = True
+
         result = upsert_synced_object(
             model=Workshop,
             lookup=lambda: workshop,
@@ -536,6 +548,11 @@ def _sync_single_workshop(
             workshops_repo_name=workshops_repo_name,
             workshop_url_key=workshop_url_key,
         )
+
+        if workshop.event_id and (
+            not previously_published or workshop.event_id != previous_event_id
+        ):
+            schedule_followup_check(workshop.event_id)
 
     except Exception as e:
         raise_if_checkout_error(e)

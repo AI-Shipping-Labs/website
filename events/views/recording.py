@@ -19,8 +19,8 @@ from django.http import Http404, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_GET
 
-from content.access import can_access
 from events.models import Event
+from events.services.post_event_attendees import can_watch_event_recording
 from events.services.series_entitlement import is_entitled_for_series
 from integrations.config import get_config
 from jobs.tasks.recordings_s3 import build_recording_presigned_url
@@ -61,7 +61,7 @@ def event_recording_stream(request, event_id, slug):
     - On success, records a deduped best-effort ``resource_view`` and
       ``302``-redirects to a short-lived presigned ``GetObject`` URL.
     """
-    event = get_object_or_404(Event, pk=event_id)
+    event = get_object_or_404(Event.objects.select_related("workshop", "event_series"), pk=event_id)
 
     # Cosmetic-slug mismatch 301s to the canonical stream URL, mirroring
     # event_detail so a stale link still resolves.
@@ -103,7 +103,7 @@ def event_recording_stream(request, event_id, slug):
 
     # Access control BEFORE issuing any presigned URL. A bug here leaks
     # paid content, so this is the hard gate.
-    if not can_access(request.user, event):
+    if not can_watch_event_recording(event, request.user):
         if not request.user.is_authenticated:
             # Anonymous on a gated recording: send to login with ?next=,
             # the event-detail convention. No presigned URL is issued.

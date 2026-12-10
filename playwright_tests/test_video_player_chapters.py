@@ -1,4 +1,4 @@
-"""Playwright coverage for the shared player's chapter timeline."""
+"""Playwright coverage for the shared player's chapter navigation."""
 
 import datetime
 import os
@@ -118,7 +118,10 @@ def test_main_member_uses_keyboard_chapters_and_tracks_self_hosted_playback(
     )
     video = page.locator("video")
     page.wait_for_function("document.querySelector('video').readyState >= 1")
-    markers = page.get_by_test_id("video-chapter-timeline").get_by_role("button")
+    expect(page.get_by_test_id("video-chapter-timeline")).to_have_count(0)
+    chapters = page.get_by_test_id("video-chapters")
+    chapters.locator("summary").click()
+    markers = chapters.get_by_role("button")
     expect(markers).to_have_count(3)
     markers.nth(1).focus()
     markers.nth(1).press("Enter")
@@ -146,7 +149,10 @@ def test_youtube_playback_updates_the_active_chapter(browser, django_server):
         f"{django_server}/workshops/{workshop.url_key}/video",
         wait_until="domcontentloaded",
     )
-    markers = page.get_by_test_id("video-chapter-timeline").get_by_role("button")
+    expect(page.get_by_test_id("video-chapter-timeline")).to_have_count(0)
+    chapters = page.get_by_test_id("video-chapters")
+    chapters.locator("summary").click()
+    markers = chapters.get_by_role("button")
     expect(page.get_by_title("YouTube video player", exact=True)).to_be_visible()
     markers.nth(1).click()
     assert page.evaluate("window.__chapterClock.time") == 150

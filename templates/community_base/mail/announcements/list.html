@@ -48,7 +48,7 @@
           <th class="{% studio_list_class 'th' %}">Subject</th>
           <th class="{% studio_list_class 'th' %}">Audience</th>
           <th class="{% studio_list_class 'th' %}">Status</th>
-          <th class="{% studio_list_class 'th' %}">Recipients</th>
+          <th class="{% studio_list_class 'th' %}">Sent</th>
           <th class="{% studio_list_class 'th' 'right' %}">Created</th>
         </tr>
       </thead>
@@ -68,7 +68,7 @@
             {% studio_status_badge summary.status summary.status_label %}
           </td>
           <td class="px-6 py-3 text-sm text-muted-foreground" data-label="Sent">
-            <span data-testid="announcement-list-sent">{{ summary.sent_count }}/{{ summary.recipient_count }}</span>{% if summary.suppressed_count %} ({{ summary.suppressed_count }} suppressed){% endif %}
+            <span data-testid="announcement-list-sent">{{ summary.sent_count }}/{{ summary.recipient_count }}</span>{% if summary.queued_count %} · <span data-testid="announcement-list-queued">{{ summary.queued_count }} queued at Relay</span>{% endif %}{% if summary.suppressed_count %} · {{ summary.suppressed_count }} suppressed{% endif %}
           </td>
           <td class="px-6 py-3 text-right text-sm text-muted-foreground" data-label="Created">
             {{ item.created_at|operator_datetime }}

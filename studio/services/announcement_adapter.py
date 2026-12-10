@@ -92,7 +92,7 @@ class AislAnnouncementAdapter:
             raise AnnouncementError(f"Unsupported series audience mode: {mode}")
 
         regs = (
-            SeriesRegistration.objects.filter(event_series=series, user__is_active=True)
+            SeriesRegistration.objects.filter(series=series, user__is_active=True)
             .select_related("user")
             .order_by("user__email")
         )

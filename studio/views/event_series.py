@@ -21,6 +21,7 @@ import logging
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from community_base.events.series_sync import reconcile_events_into_series
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -730,22 +731,39 @@ def event_series_add_occurrence(request, series_id):
         base_slug = f'{series.slug}-session-{next_pos}'
     event_slug = _generate_unique_slug(base_slug)
 
-    new_event = Event.objects.create(
-        title=event_title,
-        slug=event_slug,
-        description='',
-        kind='standard',
-        platform='zoom',
-        start_datetime=event_start,
-        end_datetime=event_end,
-        timezone=occurrence_tz,
-        status='draft',
-        required_level=occurrence_level,
-        origin='studio',
-        event_series=series,
-        series_position=next_pos,
-        published=True,
-    )
+    # The series link comes from the shared community-base series policy
+    # (also used by DataTalks.Club): it attaches only an event that is in no
+    # series, keeps the proposed position when it is free and otherwise takes
+    # the next free one. It never renames, renumbers or changes visibility.
+    with transaction.atomic():
+        new_event = Event.objects.create(
+            title=event_title,
+            slug=event_slug,
+            description='',
+            kind='standard',
+            platform='zoom',
+            start_datetime=event_start,
+            end_datetime=event_end,
+            timezone=occurrence_tz,
+            status='draft',
+            required_level=occurrence_level,
+            origin='studio',
+            series_position=next_pos,
+            published=True,
+        )
+        report = reconcile_events_into_series(
+            series_model=EventSeries,
+            event_model=Event,
+            events=[new_event],
+            series_name=series.name,
+            existing_series=series,
+            timezone_name=series.timezone or 'UTC',
+        )
+        if report.linked_event_ids != (new_event.pk,):
+            raise RuntimeError(
+                f'series {series.pk} did not take new occurrence {new_event.pk}',
+            )
+        new_event.refresh_from_db(fields=['event_series', 'series_position'])
     # Issue #857: auto-enroll existing series registrants. Best-effort and
     # idempotent; a draft occurrence enrolls nobody until it is published
     # to ``upcoming`` (the helper gates on ``is_upcoming``).

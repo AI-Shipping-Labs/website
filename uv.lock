@@ -58,7 +58,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=0.105.2" },
     { name = "apispec", specifier = ">=6.6.0" },
     { name = "boto3", specifier = ">=1.42.52" },
-    { name = "community-base", extras = ["django-q"], git = "https://github.com/DataTalksClub/community-base?rev=v0.5.48" },
+    { name = "community-base", extras = ["django-q"], git = "https://github.com/DataTalksClub/community-base?rev=v0.5.50" },
     { name = "croniter", specifier = ">=6.0.0" },
     { name = "cryptography", specifier = ">=50.0.0" },
     { name = "dj-database-url", specifier = ">=3.1.2" },
@@ -173,7 +173,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.1.0" },
-    { name = "community-base", git = "https://github.com/DataTalksClub/community-base?rev=v0.5.48" },
+    { name = "community-base", git = "https://github.com/DataTalksClub/community-base?rev=v0.5.50" },
     { name = "httpx", specifier = ">=0.27.0" },
 ]
 
@@ -370,8 +370,8 @@ wheels = [
 
 [[package]]
 name = "community-base"
-version = "0.5.48"
-source = { git = "https://github.com/DataTalksClub/community-base?rev=v0.5.48#f430d482448cf1b0d3e9d13035f443225f2426e1" }
+version = "0.5.50"
+source = { git = "https://github.com/DataTalksClub/community-base?rev=v0.5.50#2cc5406dec7a1f634c8510d501eec6115fc4e640" }
 dependencies = [
     { name = "apispec" },
     { name = "cryptography" },

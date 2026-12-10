@@ -180,6 +180,7 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
                     [{"price": expected_price, "quantity": 1}],
                 )
                 self.assertEqual(params["automatic_tax"], {"enabled": True})
+                self.assertEqual(params["tax_id_collection"], {"enabled": True})
                 self.assertEqual(params["billing_address_collection"], "required")
                 self.assertEqual(params["adaptive_pricing"], {"enabled": False})
                 self.assertFalse(params["allow_promotion_codes"])
@@ -190,6 +191,34 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
         cap = get_mentorship_cap_status()
         self.assertEqual(cap["active_count"], 2)
         self.assertEqual(cap["remaining"], 3)
+
+    def test_checkout_can_update_existing_stripe_customers_business_details(self):
+        user = create_user_with_membership(
+            email="returning-member@test.com",
+            password="pw",
+            tier=self.free_tier,
+            stripe_customer_id="cus_mentorship_returning",
+        )
+        self.client.force_login(user)
+
+        with patch("payments.services.mentorship_checkout._get_stripe_client") as get_client:
+            create_session = get_client.return_value.checkout.sessions.create
+            create_session.return_value = {
+                "id": "cs_test_returning",
+                "url": "https://checkout.stripe.com/c/pay/cs_test_returning",
+            }
+            response = self.client.post("/payments/checkout/mentorship/monthly")
+
+        self.assertRedirects(
+            response,
+            "https://checkout.stripe.com/c/pay/cs_test_returning",
+            fetch_redirect_response=False,
+        )
+        params = create_session.call_args.kwargs["params"]
+        self.assertEqual(params["customer"], "cus_mentorship_returning")
+        self.assertEqual(params["customer_update"], {"address": "auto", "name": "auto"})
+        self.assertEqual(params["tax_id_collection"], {"enabled": True})
+        self.assertNotIn("customer_email", params)
 
     def test_shared_cap_blocks_annual_when_monthly_holds_fill_cap(self):
         for idx in range(4):

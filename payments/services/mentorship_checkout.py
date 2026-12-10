@@ -64,6 +64,7 @@ def _build_checkout_params(
         "mode": "subscription",
         "line_items": [{"price": price_id, "quantity": 1}],
         "automatic_tax": {"enabled": True},
+        "tax_id_collection": {"enabled": True},
         "billing_address_collection": "required",
         "adaptive_pricing": {"enabled": False},
         "allow_promotion_codes": False,
@@ -76,7 +77,7 @@ def _build_checkout_params(
     }
     if membership.stripe_customer_id:
         params["customer"] = membership.stripe_customer_id
-        params["customer_update"] = {"address": "auto"}
+        params["customer_update"] = {"address": "auto", "name": "auto"}
     else:
         params["customer_email"] = user.email
     return params

@@ -26,10 +26,6 @@ CHECKOUT_ERRORS = {
         'All initial Project Mentorship places are currently taken. Please '
         'choose another tier or contact support to join the waitlist.'
     ),
-    'mentorship_checkout_open': (
-        'You already started a Project Mentorship checkout. Complete it in '
-        'the original Stripe window or wait for it to expire before trying again.'
-    ),
     'existing_subscription': (
         'You already have an active subscription. Manage or cancel it in '
         'Manage Subscription first, then join after your current term ends.'
@@ -133,7 +129,7 @@ def _normalize_tier_state(tier, user, membership, tier_state, mentorship_cap):
 
 
 def _resolve_mentorship_links(tier_state, prefilled_email):
-    """Return server-gated links for Project Mentorship (never static links)."""
+    """Return authenticated binding routes or public registration CTAs."""
     if prefilled_email:
         monthly_link = reverse(
             'checkout_binding_create',

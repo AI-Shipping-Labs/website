@@ -28,7 +28,6 @@ from payments.services import (
     handle_checkout_async_payment_failed,
     handle_checkout_async_payment_succeeded,
     handle_checkout_completed,
-    handle_checkout_expired,
     handle_customer_updated,
     handle_invoice_paid,
     handle_invoice_payment_failed,
@@ -51,7 +50,6 @@ logger = logging.getLogger(__name__)
 # Event types we know how to handle. Only handled types get a delivery attempt.
 EVENT_HANDLERS = {
     "checkout.session.completed": handle_checkout_completed,
-    "checkout.session.expired": handle_checkout_expired,
     "checkout.session.async_payment_succeeded": handle_checkout_async_payment_succeeded,
     "checkout.session.async_payment_failed": handle_checkout_async_payment_failed,
     "customer.updated": handle_customer_updated,

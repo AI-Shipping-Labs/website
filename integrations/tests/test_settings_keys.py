@@ -97,8 +97,8 @@ def _project_stripe_group(group):
         "key": "PROJECT_MENTORSHIP_CAP",
         "is_secret": False,
         "description": (
-            "Maximum number of Project Mentorship places shared by monthly and annual signups, "
-            "including active checkout reservations. Defaults to 5."
+            "Maximum number of Project Mentorship places shared by monthly and annual memberships "
+            "and active overrides. Defaults to 5."
         ),
         "docs_url": "_docs/integrations/stripe.md#project_mentorship_cap",
         "optional": True,
@@ -197,9 +197,9 @@ def _project_email_descriptions(group):
             "runserver replay."
         ),
         "STRIPE_PAYMENT_LINKS": (
-            "JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual). Legacy Basic links are "
-            "optional, and Project Mentorship uses server-gated Stripe Checkout Sessions instead of static Payment "
-            "Links; invalid overrides fall back to the links bundled in Django settings."
+            "JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual), with optional "
+            "Project Mentorship and legacy Basic (monthly/annual) entries. Invalid overrides fall back "
+            "to the links bundled in Django settings."
         ),
         "STAFF_SIGNUP_NOTIFY_EMAIL": (
             "Single staff mailbox used for paid-signup BCC and internal notices. Replies still route only via "

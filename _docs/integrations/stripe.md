@@ -144,10 +144,6 @@ Prereqs: You must create a webhook endpoint first.
   - `charge.dispute.created`
   - `charge.dispute.closed`
 
-  Optionally subscribe to `checkout.session.expired` to release Project
-  Mentorship checkout reservations as soon as Stripe expires them. The
-  site also expires reservations at their stored expiration time.
-
   Other events (e.g. `invoice.payment_succeeded`) are
   not handled and add log/audit noise without enabling any platform
   behavior. Don't subscribe speculatively.
@@ -170,18 +166,21 @@ endpoint must match — otherwise events are dropped silently.
 
 ## STRIPE_PAYMENT_LINKS
 
-Purpose: Complete JSON matrix of the public Stripe Payment Links used by
-the anonymous homepage and `/membership`. A Studio or API override takes
-effect on the next request without a deploy.
+Purpose: JSON matrix of the Stripe Payment Links used by the anonymous
+homepage, `/membership`, and authenticated membership checkout redirects. A
+Studio or API override takes effect on the next request without a deploy.
 
-The value must be valid JSON with exactly these tiers and billing periods;
-replace every example URL with its matching live or test Payment Link:
+The value must be valid JSON with `main` and `premium` (`monthly` and `annual`)
+entries; `mentorship` (`monthly` and `annual`, used for authenticated Project
+Mentorship redirects while public CTAs route through registration) and legacy
+`basic` (`monthly` and `annual`) entries are optional:
 
 ```json
 {
   "basic": {"monthly": "https://buy.stripe.com/...", "annual": "https://buy.stripe.com/..."},
   "main": {"monthly": "https://buy.stripe.com/...", "annual": "https://buy.stripe.com/..."},
-  "premium": {"monthly": "https://buy.stripe.com/...", "annual": "https://buy.stripe.com/..."}
+  "premium": {"monthly": "https://buy.stripe.com/...", "annual": "https://buy.stripe.com/..."},
+  "mentorship": {"monthly": "https://buy.stripe.com/...", "annual": "https://buy.stripe.com/..."}
 }
 ```
 
@@ -193,14 +192,17 @@ Where to find it: Stripe Dashboard > More > Payment links. Copy the link
 for each tier/period combination. Test and live modes have separate links;
 do not mix them in one matrix.
 
-Rotation: Create or activate all six replacement links first, save the full
-matrix in one Studio/API update, verify both public surfaces, then deactivate
-the old links. Clearing the override restores the Django-settings fallback.
+Rotation: Create or activate replacement links first, save the full
+matrix in one Studio/API update, verify the public and authenticated surfaces,
+then deactivate the old links. Clearing the override restores the
+Django-settings fallback.
 
 ## PROJECT_MENTORSHIP_CAP
 
 Purpose: Limit Project Mentorship enrollment across monthly and annual plans.
-Current members and active checkout reservations count toward the same cap.
+Current Project Mentorship members and active tier overrides count toward the
+same cap, while Stripe Payment Links enforce native paid completion limits
+(3 monthly and 2 annual).
 
 Without it: The site uses the default of 5 places.
 
@@ -208,7 +210,9 @@ Where to set it: Studio > Integration settings > Stripe. Use a nonnegative
 integer. Set it to 0 to pause enrollment. The limit affects new
 checkout attempts and leaves memberships and prices in place.
 
-Prereqs: Project Mentorship must have valid monthly and annual Stripe Price IDs.
+Prereqs: `STRIPE_PAYMENT_LINKS` must include the `mentorship` `monthly` and
+`annual` Payment Links, and the Project Mentorship `Tier` must have matching
+`stripe_price_id_monthly` and `stripe_price_id_yearly` values.
 
 Rotation: Save the new cap in Studio. The next pricing or checkout request
 uses the updated value.

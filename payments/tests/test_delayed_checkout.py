@@ -441,7 +441,7 @@ class DelayedCheckoutDispatchContractTest(TestCase):
         self.assertEqual(REQUIRED_EVENTS, expected)
         self.assertEqual(len(REQUIRED_EVENTS), len(set(REQUIRED_EVENTS)))
         self.assertEqual(OPTIONAL_EVENTS, ["checkout.session.expired"])
-        self.assertEqual(set(EVENT_HANDLERS), set(expected + OPTIONAL_EVENTS))
+        self.assertEqual(set(EVENT_HANDLERS), set(expected))
 
     def test_async_attempt_and_terminal_event_are_recorded(self):
         with patch(

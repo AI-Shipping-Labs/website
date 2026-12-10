@@ -24,6 +24,7 @@ FALLBACK_LINKS = {
     },
     'mentorship': {
         'monthly': 'https://fallback.test/mentorship/monthly',
+        'annual': 'https://fallback.test/mentorship/annual',
     },
 }
 OVERRIDE_LINKS = {
@@ -37,6 +38,7 @@ OVERRIDE_LINKS = {
     },
     'mentorship': {
         'monthly': 'https://override.test/mentorship/monthly',
+        'annual': 'https://override.test/mentorship/annual',
     },
 }
 

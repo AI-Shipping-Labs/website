@@ -169,8 +169,7 @@ def _resolve_checkout_user(
             }
         )
         created_during_binding = (
-            allow_reserved_binding
-            and fulfillment.binding_id is None
+            fulfillment.binding_id is None
             and _binding_was_valid_for_session(binding, session_created)
         )
         if binding.revoked_at or (
@@ -543,6 +542,7 @@ def _record_awaiting_payment(session_data, fulfillment, event_context):
     else:
         user_resolution = _resolve_checkout_user(
             session_data, fulfillment, allow_user_creation=False,
+            session_created=session_data.get("created"),
         )
         if user_resolution is None:
             return
@@ -643,7 +643,7 @@ def handle_checkout_completed(session_data, event_context=None):
     user_resolution = _resolve_checkout_user(
         session_data,
         fulfillment,
-        allow_reserved_binding=bool((event_context or {}).get("async_success")),
+        allow_reserved_binding=True,
         # This must be the immutable Checkout Session creation timestamp, not
         # the later Stripe Event creation timestamp threaded by the dispatcher.
         session_created=session_data.get("created"),

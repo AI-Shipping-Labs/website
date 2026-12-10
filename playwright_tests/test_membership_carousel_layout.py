@@ -185,6 +185,31 @@ def test_pricing_mobile_carousel_free_copy_and_desktop_grid(django_server, page)
     expect(mentorship_card.get_by_role("link", name="Join")).to_be_visible()
     _screenshot(page, '[data-tier-card="mentorship"]', "pricing-mobile-mentorship")
 
+    page.set_viewport_size({"width": 768, "height": 1024})
+    page.goto(f"{django_server}/membership", wait_until="networkidle")
+    for slug, name in (
+        ("mentorship", "Project Mentorship"),
+        ("premium", "Premium"),
+        ("free", "Free"),
+        ("main", "Main"),
+    ):
+        indicator = page.get_by_role("button", name=f"Show {name} tier", exact=True)
+        indicator.click()
+        page.wait_for_function(
+            """slug => {
+                const carousel = document.querySelector('[data-testid="pricing-tier-carousel"]');
+                const card = carousel.querySelector(`[data-tier-card="${slug}"]`);
+                const viewport = carousel.getBoundingClientRect();
+                const bounds = card.getBoundingClientRect();
+                const cardCenter = bounds.left + bounds.width / 2;
+                const carouselCenter = viewport.left + viewport.width / 2;
+                return Math.abs(cardCenter - carouselCenter) <= 2;
+            }""",
+            arg=slug,
+            timeout=SETTLE_TIMEOUT_MS,
+        )
+        expect(indicator).to_have_attribute("aria-current", "true")
+
     page.set_viewport_size(DESKTOP)
     page.goto(f"{django_server}/membership", wait_until="networkidle")
     carousel = page.locator('[data-testid="pricing-tier-carousel"]')

@@ -79,8 +79,13 @@
         Also: on mobile, Main is the dominant card — wider, full feature list,
         larger padding. Free / Premium / Project Mentorship are compact peers —
         narrower, top 3 features only. Desktop layout (lg:grid-cols-4) is unchanged.
+
+        At tablet widths, leave room for the first and last cards to reach the
+        center snap point. Each inset is half the carousel width minus half the
+        corresponding edge card's width (22rem for Free, 18rem for paid peers).
+        The extra 1rem accounts for the carousel's negative horizontal margins.
       {% endcomment %}
-      <div class="mx-auto mt-6 grid max-w-7xl items-start gap-8 sm:gap-6 sm:mt-16 max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:snap-mandatory max-lg:overflow-x-auto max-lg:scroll-smooth max-lg:px-4 max-lg:pb-4 max-lg:pt-6 max-lg:[scrollbar-width:none] sm:grid-cols-2 lg:grid-cols-4 lg:items-stretch"
+      <div class="mx-auto mt-6 grid max-w-7xl items-start gap-8 sm:gap-6 sm:mt-16 max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:snap-mandatory max-lg:overflow-x-auto max-lg:scroll-smooth max-lg:px-4 max-lg:pb-4 max-lg:pt-6 max-lg:[scrollbar-width:none] sm:max-lg:pl-[calc(50%-11rem+1rem)] sm:max-lg:pr-[calc(50%-9rem+1rem)] sm:grid-cols-2 lg:grid-cols-4 lg:items-stretch"
            data-tier-carousel
            data-testid="pricing-tier-carousel">
         {% for item in tiers_data %}

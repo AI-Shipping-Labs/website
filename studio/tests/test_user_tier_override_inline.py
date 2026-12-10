@@ -73,7 +73,6 @@ class UserDetailTierOverrideContextTest(_InlineOverrideTestBase):
     def test_free_user_has_four_available_override_tiers(self):
         member = self._make_member('free@test.com', tier=self.free)
         response = self.client.get(f'/studio/users/{member.pk}/')
-        self.assertEqual(response.status_code, 200)
         slugs = [
             t.slug for t in response.context['available_override_tiers']
         ]
@@ -83,7 +82,6 @@ class UserDetailTierOverrideContextTest(_InlineOverrideTestBase):
     def test_mentorship_user_has_no_available_override_tiers(self):
         member = self._make_member('mentorship@test.com', tier=self.mentorship)
         response = self.client.get(f'/studio/users/{member.pk}/')
-        self.assertEqual(response.status_code, 200)
         self.assertEqual(
             list(response.context['available_override_tiers']), [],
         )

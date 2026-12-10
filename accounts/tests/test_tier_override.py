@@ -1251,7 +1251,6 @@ class StudioTierOverrideViewTest(TierOverrideTestBase):
         response = self.client.get(
             f"/studio/users/{target.pk}/tier_override/",
         )
-        self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["is_highest_tier"])
         self.assertContains(response, "already at the highest tier")
 

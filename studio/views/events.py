@@ -59,6 +59,7 @@ from events.services.recording_transcript import (
     transcript_status,
 )
 from events.services.recording_upload import (
+    RECORDING_UPLOAD_STATUS_EDITED,
     RECORDING_UPLOAD_STATUS_IDLE,
     RECORDING_UPLOAD_STATUS_IN_PROGRESS,
     RECORDING_UPLOAD_STATUS_UPLOADED,
@@ -1396,6 +1397,11 @@ def event_retry_recording_upload(request, event_id):
     )
     if result == 'queued':
         messages.success(request, 'Recording upload queued.')
+    elif result == RECORDING_UPLOAD_STATUS_EDITED:
+        messages.info(
+            request,
+            'An edited recording is attached; the Zoom original is not re-uploaded.',
+        )
     elif result == RECORDING_UPLOAD_STATUS_UPLOADED:
         messages.info(request, 'Recording is already on S3.')
     elif result == RECORDING_UPLOAD_STATUS_IN_PROGRESS:

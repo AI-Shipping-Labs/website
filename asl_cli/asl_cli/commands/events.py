@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import click
+import httpx
 
 from asl_cli.commands._banner_notice import warn_banner_result
 from asl_cli.commands._shared import (
@@ -398,6 +400,125 @@ def events_promote_registrations(slug, fmt):
         ),
         fmt,
     )
+
+
+UPLOAD_CHUNK_BYTES = 1024 * 1024
+UPLOAD_TIMEOUT_SECONDS = 1800.0
+
+
+def _parse_duration(value):
+    """Accept seconds (``2352.9``) or ``[h:]mm:ss`` (``39:13``)."""
+    if value is None:
+        return None
+    try:
+        parts = [float(p) for p in str(value).split(":")]
+    except ValueError as exc:
+        raise click.BadParameter("use seconds or [h:]mm:ss") from exc
+    if not 1 <= len(parts) <= 3 or any(p < 0 for p in parts):
+        raise click.BadParameter("use seconds or [h:]mm:ss")
+    seconds = 0.0
+    for part in parts:
+        seconds = seconds * 60 + part
+    return seconds
+
+
+def _file_sha256_and_size(path):
+    digest = hashlib.sha256()
+    size = 0
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(UPLOAD_CHUNK_BYTES), b""):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def _put_file(upload, path, size):
+    """PUT the file to the presigned URL. The staff token is never sent."""
+    headers = dict(upload.get("headers") or {})
+    headers["Content-Length"] = str(size)
+
+    def body():
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(UPLOAD_CHUNK_BYTES), b""):
+                yield chunk
+
+    with httpx.Client(timeout=UPLOAD_TIMEOUT_SECONDS, follow_redirects=False) as http:
+        response = http.request(
+            upload.get("method", "PUT"), upload["url"], headers=headers, content=body(),
+        )
+    if response.status_code >= 300:
+        raise click.ClickException(
+            f"Upload to private storage failed: HTTP {response.status_code}"
+        )
+
+
+@events.command("attach-edited-recording")
+@click.argument("slug")
+@click.argument("mp4", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--sha256", "expected_sha256", help="Abort unless the local file has this SHA-256.")
+@click.option(
+    "--expect-duration",
+    help="Expected length (seconds or [h:]mm:ss); the server rejects a >1.5 s mismatch.",
+)
+@click.option("--note", default="", help="Audit note stored on the revision.")
+@click.option("--dry-run", is_flag=True, help="Hash and check the file and event; upload nothing.")
+@format_option
+def events_attach_edited_recording(slug, mp4, expected_sha256, expect_duration, note, dry_run, fmt):
+    """Attach an edited MP4 as an event's protected recording.
+
+    Uploads straight to the private recordings bucket under a new versioned
+    key, then has the server verify size, SHA-256 and MP4 duration before it
+    switches the served recording. The event is then locked so Zoom retries
+    cannot restore the unedited original. No email is sent and no transcript
+    is queued.
+    """
+    duration = _parse_duration(expect_duration)
+    sha256, size = _file_sha256_and_size(mp4)
+    if expected_sha256 and expected_sha256.strip().lower() != sha256:
+        raise click.ClickException(
+            f"Local SHA-256 {sha256} does not match --sha256 {expected_sha256}."
+        )
+    client = get_client()
+    event = client.get(f"{API}/events/{slug}")
+    if not isinstance(event, dict) or event.get("slug") != slug:
+        raise click.ClickException("Event identity verification failed.")
+    if dry_run:
+        emit({
+            "dry_run": True,
+            "event_id": event.get("id"),
+            "slug": slug,
+            "sha256": sha256,
+            "size_bytes": size,
+            "expected_duration_seconds": duration,
+            "recording_upload_status": event.get("recording_upload_status"),
+            "recording_edited_at": event.get("recording_edited_at"),
+        }, fmt)
+        return
+
+    body = {"sha256": sha256, "size_bytes": size, "note": note}
+    if duration is not None:
+        body["expected_duration_seconds"] = duration
+    started = client.post(f"{API}/events/{slug}/recording-edits", json_body=body)
+    revision_id = started["revision"]["id"]
+    _put_file(started["upload"], mp4, size)
+    result = client.post(f"{API}/events/{slug}/recording-edits/{revision_id}/complete")
+    revision = result.get("revision", {})
+    if (
+        revision.get("status") != "active"
+        or revision.get("sha256") != sha256
+        or revision.get("size_bytes") != size
+        or not result.get("event", {}).get("recording_edited")
+    ):
+        raise click.ClickException("Server read-back did not confirm the edited recording.")
+    emit(result, fmt)
+
+
+@events.command("recording-revisions")
+@click.argument("slug")
+@format_option
+def events_recording_revisions(slug, fmt):
+    """List an event's audited edited-recording revisions."""
+    emit(get_client().get(f"{API}/events/{slug}/recording-edits"), fmt)
 
 
 groups = [events]

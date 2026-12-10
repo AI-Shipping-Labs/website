@@ -15,6 +15,7 @@ import requests
 
 from integrations.config import recording_auto_publish_on_s3_upload_enabled
 from jobs.tasks.recordings_s3 import (
+    build_original_recording_s3_key,
     build_recording_s3_key,
     get_recordings_s3_config,
     upload_recording_mp4,
@@ -66,6 +67,17 @@ def upload_recording_to_s3(event_id, download_url):
 
     from django.utils import timezone
 
+    # Intake 8da15aed: once an edited recording is attached, a Zoom task
+    # (already queued before the lock, or a stray retry) may only archive
+    # the original privately; it never touches the served recording.
+    if event.recording_edited_at is not None and event.recording_original_s3_url:
+        logger.info(
+            'Event %s has an edited recording and an archived original; '
+            'skipping Zoom upload',
+            event_id,
+        )
+        return {'status': 'skipped', 'reason': 'edited_recording', 'event_id': event_id}
+
     event.recording_upload_enqueued_at = timezone.now()
     event.save(update_fields=['recording_upload_enqueued_at', 'updated_at'])
 
@@ -86,7 +98,10 @@ def upload_recording_to_s3(event_id, download_url):
         )
         return {'status': 'error', 'message': 'S3 bucket not configured'}
 
-    s3_key = build_recording_s3_key(event)
+    if event.recording_edited_at is not None:
+        s3_key = build_original_recording_s3_key(event)
+    else:
+        s3_key = build_recording_s3_key(event)
 
     logger.info(
         'Starting download of recording for event "%s" from Zoom: %s',
@@ -113,20 +128,13 @@ def upload_recording_to_s3(event_id, download_url):
             except FileNotFoundError:
                 pass
 
-    # Store S3 URL on event. Issue #1134 (Phase B): when auto-publish is
-    # enabled (default on), flip the event live in the same save so entitled
-    # members can watch immediately and the host "available to watch"
-    # notification is truthful. The model's save() syncs published_at.
-    event.recording_s3_url = s3_url
-    update_fields = ['recording_s3_url', 'updated_at']
-    if recording_auto_publish_on_s3_upload_enabled() and not event.published:
-        event.published = True
-        update_fields += ['published', 'published_at']
+    if _store_uploaded_recording(event, s3_url) == 'archived_original':
         logger.info(
-            'Auto-publishing event "%s" after successful S3 recording upload',
+            'Event "%s" has an edited recording; archived the Zoom original '
+            'privately without serving it',
             event.title,
         )
-    event.save(update_fields=update_fields)
+        return {'status': 'skipped', 'reason': 'edited_recording', 'event_id': event_id}
 
     logger.info(
         'Successfully uploaded recording for event "%s" to S3: %s',
@@ -175,6 +183,45 @@ def upload_recording_to_s3(event_id, download_url):
         'host_notification_email_log_ids': host_notification['email_log_ids'],
         'host_notification_results': host_notification['results'],
     }
+
+
+def _store_uploaded_recording(event, s3_url):
+    """Record the uploaded Zoom file, re-checking the edited lock under a row lock.
+
+    Returns ``'served'`` when the file became the event's recording, or
+    ``'archived_original'`` when an edited recording was attached meanwhile:
+    the Zoom file is then kept only as the private original.
+    """
+    from django.db import transaction
+
+    from events.models import Event
+
+    with transaction.atomic():
+        locked = Event.objects.select_for_update().get(pk=event.pk)
+        if locked.recording_edited_at is not None:
+            if not locked.recording_original_s3_url:
+                locked.recording_original_s3_url = s3_url
+                locked.save(update_fields=['recording_original_s3_url', 'updated_at'])
+            event.recording_edited_at = locked.recording_edited_at
+            event.recording_original_s3_url = locked.recording_original_s3_url
+            return 'archived_original'
+
+        # Store S3 URL on event. Issue #1134 (Phase B): when auto-publish is
+        # enabled (default on), flip the event live in the same save so
+        # entitled members can watch immediately and the host "available to
+        # watch" notification is truthful. The model's save() syncs
+        # published_at.
+        event.recording_s3_url = s3_url
+        update_fields = ['recording_s3_url', 'updated_at']
+        if recording_auto_publish_on_s3_upload_enabled() and not event.published:
+            event.published = True
+            update_fields += ['published', 'published_at']
+            logger.info(
+                'Auto-publishing event "%s" after successful S3 recording upload',
+                event.title,
+            )
+        event.save(update_fields=update_fields)
+    return 'served'
 
 
 def _build_authenticated_download_url(download_url):

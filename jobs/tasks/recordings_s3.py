@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from urllib.parse import urlparse
 
 import boto3
+from botocore.config import Config
 
 from integrations.config import get_config
 
@@ -45,6 +46,19 @@ def get_recordings_s3_client(config):
 
 def build_recording_s3_key(event):
     return f'recordings/{event.start_datetime.year}/{event.slug}.mp4'
+
+
+def build_original_recording_s3_key(event):
+    """Private key for a Zoom original archived after an edited attach."""
+    return f'recordings/{event.start_datetime.year}/{event.slug}.original.mp4'
+
+
+def build_edited_recording_s3_key(event, revision_id, sha256_hex):
+    """Versioned key for one edited revision; never reuses the Zoom key."""
+    return (
+        f'recordings/{event.start_datetime.year}/{event.slug}'
+        f'.edited-r{revision_id}-{sha256_hex[:12]}.mp4'
+    )
 
 
 def build_transcript_s3_key(event):
@@ -130,3 +144,73 @@ def build_recording_presigned_url(s3_url, ttl_seconds, config=None):
         Params={'Bucket': config.bucket, 'Key': key},
         ExpiresIn=ttl_seconds,
     )
+
+
+def _get_presign_put_client(config):
+    """Regional, virtual-hosted client so the PUT never hits a redirect."""
+    return boto3.client(
+        's3',
+        region_name=config.region,
+        endpoint_url=f'https://s3.{config.region}.amazonaws.com',
+        aws_access_key_id=config.access_key_id,
+        aws_secret_access_key=config.secret_access_key,
+        config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}),
+    )
+
+
+def build_recording_presigned_put(key, checksum_sha256_b64, ttl_seconds, config):
+    """Return ``(url, headers)`` for a checksum-pinned private MP4 PUT.
+
+    ``Content-Type`` and ``x-amz-checksum-sha256`` are signed headers, so S3
+    rejects any body whose SHA-256 differs from the declared digest. The URL
+    is for the staff uploader only and must never reach viewer output.
+    """
+    client = _get_presign_put_client(config)
+    url = client.generate_presigned_url(
+        'put_object',
+        Params={
+            'Bucket': config.bucket,
+            'Key': key,
+            'ContentType': RECORDING_CONTENT_TYPE,
+            'ChecksumSHA256': checksum_sha256_b64,
+        },
+        ExpiresIn=ttl_seconds,
+    )
+    headers = {
+        'Content-Type': RECORDING_CONTENT_TYPE,
+        'x-amz-checksum-sha256': checksum_sha256_b64,
+    }
+    return url, headers
+
+
+def head_recording_object(key, config):
+    """Return S3 ``HeadObject`` metadata including the stored SHA-256.
+
+    Returns ``None`` when the object does not exist.
+    """
+    from botocore.exceptions import ClientError
+
+    client = get_recordings_s3_client(config)
+    try:
+        return client.head_object(
+            Bucket=config.bucket, Key=key, ChecksumMode='ENABLED',
+        )
+    except ClientError as exc:
+        code = str(exc.response.get('Error', {}).get('Code', ''))
+        if code in {'404', 'NoSuchKey', 'NotFound'}:
+            return None
+        raise
+
+
+def read_recording_range(key, start, length, config):
+    """Read ``length`` bytes at ``start`` from a private recording object."""
+    client = get_recordings_s3_client(config)
+    end = start + length - 1
+    response = client.get_object(
+        Bucket=config.bucket, Key=key, Range=f'bytes={start}-{end}',
+    )
+    body = response['Body']
+    try:
+        return body.read()
+    finally:
+        body.close()

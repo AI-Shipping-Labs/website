@@ -222,6 +222,7 @@ def refresh_transcript_from_zoom(event):
         download_url
         and not event.recording_s3_url
         and not event.recording_zoom_download_url
+        and event.recording_edited_at is None
     ):
         event.recording_zoom_download_url = download_url
         update_fields.append('recording_zoom_download_url')

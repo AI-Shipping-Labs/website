@@ -211,6 +211,7 @@ class EventsListAndDetailTest(EventsApiTestBase):
                 "recording_s3_url",
                 "recording_upload_enqueued_at",
                 "recording_upload_status",
+                "recording_edited_at",
                 "transcript_url",
                 "transcript_text",
                 "transcript_s3_url",

@@ -9182,6 +9182,7 @@
                       "recap_notes": "## What we covered\n\nBatching and KV cache.",
                       "recap_published": true,
                       "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                      "recording_edited_at": null,
                       "recording_s3_url": "",
                       "recording_upload_enqueued_at": null,
                       "recording_upload_status": "idle",
@@ -9461,6 +9462,7 @@
                   "recap_notes": "## What we covered\n\nBatching and KV cache.",
                   "recap_published": true,
                   "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                  "recording_edited_at": null,
                   "recording_s3_url": "",
                   "recording_upload_enqueued_at": null,
                   "recording_upload_status": "idle",
@@ -10068,6 +10070,7 @@
                   "recap_notes": "## What we covered\n\nBatching and KV cache.",
                   "recap_published": true,
                   "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                  "recording_edited_at": null,
                   "recording_s3_url": "",
                   "recording_upload_enqueued_at": null,
                   "recording_upload_status": "idle",
@@ -10328,6 +10331,7 @@
                   "recap_notes": "## What we covered\n\nBatching and KV cache.",
                   "recap_published": true,
                   "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                  "recording_edited_at": null,
                   "recording_s3_url": "",
                   "recording_upload_enqueued_at": null,
                   "recording_upload_status": "idle",
@@ -10812,6 +10816,199 @@
         ]
       }
     },
+    "/api/events/{slug}/recording-edits": {
+      "get": {
+        "description": "Audit trail of staff-attached edited recordings for the event, newest first. No storage URLs are returned.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event recording state and revisions."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "404": {
+            "description": "Event not found."
+          }
+        },
+        "summary": "List edited recording revisions",
+        "tags": [
+          "Events"
+        ]
+      },
+      "post": {
+        "description": "Records a pending revision for the declared SHA-256 and size and returns a presigned PUT to a new versioned key in the private recordings bucket. The PUT must send the returned headers; S3 rejects bytes whose SHA-256 differs. Call complete afterwards. The served recording is unchanged until completion verifies the file.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "expected_duration_seconds": 2352.9,
+                "note": "Removed waiting segment",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "size_bytes": 142087022
+              },
+              "schema": {
+                "properties": {
+                  "expected_duration_seconds": {
+                    "description": "Optional; completion fails if the MP4 differs by more than 1.5 s.",
+                    "type": "number"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "description": "Hex SHA-256 of the MP4.",
+                    "type": "string"
+                  },
+                  "size_bytes": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Pending revision and upload instructions."
+          },
+          "400": {
+            "description": "Malformed JSON body."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "404": {
+            "description": "Event not found."
+          },
+          "422": {
+            "description": "Invalid sha256, size, or duration."
+          },
+          "503": {
+            "description": "Recordings bucket not configured."
+          }
+        },
+        "summary": "Start an edited recording upload",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/api/events/{slug}/recording-edits/{revision_id}/complete": {
+      "post": {
+        "description": "Reads the uploaded object back from the private bucket, verifies size, the S3-stored SHA-256, and the MP4 duration, then atomically makes it the served recording and locks the event against every Zoom upload path so retries cannot restore the original. Idempotent for an active revision. Sends no email and queues no transcript.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "revision": {
+                      "properties": {
+                        "activated_at": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "expected_duration_seconds": {
+                          "type": "number"
+                        },
+                        "failure_reason": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "integer"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "replaced_previous_recording": {
+                          "type": "boolean"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "size_bytes": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "verified_duration_seconds": {
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Activated revision and event state."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "404": {
+            "description": "Event or revision not found."
+          },
+          "409": {
+            "description": "Upload missing or revision not pending."
+          },
+          "422": {
+            "description": "Verification failed; revision marked failed."
+          }
+        },
+        "summary": "Verify and activate an edited recording",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
     "/api/events/{slug}/regenerate-banner": {
       "post": {
         "description": "Force-enqueues a banner-generator render for an existing event and returns the django-q task id. The render runs as a background task; the resolved banner_url stays empty until the worker finishes, so poll GET /api/worker/tasks/<task_id> (or re-GET the event: banner_status reports the render outcome, including a failed state with result_excerpt when the Lambda render errored). Regeneration is ALLOWED for synced/GitHub-origin events: the PATCH read-only rule protects content fields owned by the source repo, but the auto-banner is derived presentation state the platform owns regardless of origin (the sync pipeline itself enqueues renders for synced records), so there is no 409 here. Returns 422 banner_generator_not_configured (no enqueue) when the generator is not configured.",
@@ -10899,7 +11096,7 @@
             "description": "Event not found."
           },
           "409": {
-            "description": "Already uploaded or upload already running."
+            "description": "Already uploaded, upload already running, or an edited recording is attached."
           },
           "422": {
             "description": "No stored Zoom download URL."

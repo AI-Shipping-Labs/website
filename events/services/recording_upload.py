@@ -13,6 +13,8 @@ RECORDING_UPLOAD_STATUS_UPLOADED = 'uploaded'
 RECORDING_UPLOAD_STATUS_IN_PROGRESS = 'in_progress'
 RECORDING_UPLOAD_STATUS_STUCK = 'stuck'
 RECORDING_UPLOAD_STATUS_IDLE = 'idle'
+# Intake 8da15aed: an edited recording owns the served file; Zoom paths stop.
+RECORDING_UPLOAD_STATUS_EDITED = 'edited'
 
 
 def recording_upload_lease_is_active(event, now=None):
@@ -77,6 +79,8 @@ def claim_and_enqueue_recording_upload(event_id, *, source):
         )
         if event is None:
             return None, 'missing'
+        if event.recording_edited_at is not None:
+            return event, RECORDING_UPLOAD_STATUS_EDITED
         if event.recording_s3_url:
             return event, RECORDING_UPLOAD_STATUS_UPLOADED
         if recording_upload_lease_is_active(event):
@@ -97,7 +101,7 @@ def retry_stuck_recording_uploads(limit=RECORDING_UPLOAD_RECLAIM_LIMIT):
     now = timezone.now()
     lease_cutoff = now - RECORDING_UPLOAD_LEASE_TTL
     candidate_ids = list(
-        Event.objects.filter(recording_s3_url='')
+        Event.objects.filter(recording_s3_url='', recording_edited_at__isnull=True)
         .exclude(recording_zoom_download_url='')
         .filter(
             Q(recording_upload_enqueued_at__isnull=True)

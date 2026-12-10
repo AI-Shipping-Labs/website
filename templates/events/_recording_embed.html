@@ -9,9 +9,9 @@
   events keep playing.
 {% endcomment %}
 {% if recording_playback_url %}
-  {% video_player video_url=recording_playback_url timestamps=recording_timestamps|default:event.timestamps start_seconds=embed_start_seconds %}
+  {% video_player video_url=recording_playback_url timestamps=recording_timestamps|default:event.timestamps start_seconds=embed_start_seconds poster_url=recording_poster_url poster_source=event %}
 {% elif event.recording_url %}
-  {% video_player video_url=event.recording_url timestamps=recording_timestamps|default:event.timestamps start_seconds=embed_start_seconds %}
+  {% video_player video_url=event.recording_url timestamps=recording_timestamps|default:event.timestamps start_seconds=embed_start_seconds poster_url=recording_poster_url poster_source=event %}
 {% elif event.recording_embed_url %}
 <div class="aspect-video rounded-lg overflow-hidden border border-border bg-black">
   <iframe

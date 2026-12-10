@@ -7,7 +7,7 @@ Expects `timestamps`, `source_type`, and `video_id` in the parent context
 <div class="rounded-md">
   <button
     type="button"
-    class="video-timestamp flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-secondary/50"
+    class="video-timestamp flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-secondary/50 data-[active=true]:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     data-time-seconds="{{ ts.time_seconds }}"
     data-source="{{ source_type }}"
     {% if source_type == "youtube" %}data-video-id="{{ video_id }}"{% endif %}

@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='event',
             name='recording_zoom_uuid',
-            field=models.CharField(blank=True, default='', editable=False, help_text='Canonical Zoom recording occurrence identity; conflicting identities require operator review.', max_length=255),
+            field=models.CharField(blank=True, db_default='', default='', editable=False, help_text='Canonical Zoom recording occurrence identity; conflicting identities require operator review.', max_length=255),
         ),
     ]

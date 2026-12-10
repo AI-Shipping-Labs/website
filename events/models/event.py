@@ -306,7 +306,7 @@ class Event(
     # review" email must complete within RECORDING_READY_BOUND of this time,
     # otherwise the pipeline watch posts a stall alert to the staff channel.
     recording_zoom_uuid = models.CharField(
-        max_length=255, blank=True, default='', editable=False,
+        max_length=255, blank=True, default='', db_default='', editable=False,
         help_text='Canonical Zoom recording occurrence identity; conflicting identities require operator review.',
     )
     recording_zoom_available_at = models.DateTimeField(

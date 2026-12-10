@@ -1,9 +1,15 @@
+from django.core.cache import caches
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
 from accounts.models import User
 from content.models import Course, Module, Unit
+from integrations.config import reset_local_config_cache
+from integrations.shared_cache import (
+    SHARED_CACHE_ALIAS,
+    reset_local_shared_cache_memo,
+)
 
 
 class CourseHomeSearchIndexTest(TestCase):
@@ -27,6 +33,16 @@ class CourseHomeSearchIndexTest(TestCase):
         )
 
     def setUp(self):
+        # The shared django_q cache (LocMem in tests) and its in-process memos
+        # outlive a single test. An entry cached by an earlier test can expire
+        # between the warm-up request and the first measurement, which makes
+        # that measurement pay one extra query (seen in CI as 32 -> 31).
+        # Start cold so the warm-up repopulates every entry with a fresh TTL.
+        caches[SHARED_CACHE_ALIAS].clear()
+        reset_local_shared_cache_memo()
+        reset_local_config_cache()
+        self.addCleanup(reset_local_shared_cache_memo)
+        self.addCleanup(reset_local_config_cache)
         self.client.force_login(self.user)
 
     def _course_home_query_count(self):

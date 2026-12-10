@@ -26,6 +26,10 @@ CHECKOUT_ERRORS = {
         'All initial Project Mentorship places are currently taken. Please '
         'choose another tier or contact support to join the waitlist.'
     ),
+    'mentorship_checkout_open': (
+        'You already started a Project Mentorship checkout. Complete it in '
+        'the original Stripe window or wait for it to expire before trying again.'
+    ),
     'existing_subscription': (
         'You already have an active subscription. Manage or cancel it in '
         'Manage Subscription first, then join after your current term ends.'

@@ -32,7 +32,6 @@ class MentorshipBookingHandoffAndBasicRetentionTest(TierSetupMixin, TestCase):
         self.client.force_login(member)
 
         response = self.client.get("/account/")
-        self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-testid="mentorship-review-callout"')
         self.assertContains(
             response,
@@ -53,7 +52,6 @@ class MentorshipBookingHandoffAndBasicRetentionTest(TierSetupMixin, TestCase):
         self.client.force_login(basic_member)
 
         response = self.client.get("/account/")
-        self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Basic")
         self.assertContains(response, "Manage Subscription")
         self.assertNotContains(response, 'data-testid="mentorship-review-callout"')
@@ -74,7 +72,6 @@ class MentorshipBookingHandoffAndBasicRetentionTest(TierSetupMixin, TestCase):
         self.client.force_login(member)
 
         response = self.client.get("/onboarding/")
-        self.assertEqual(response.status_code, 200)
         self.assertContains(
             response,
             'data-testid="onboarding-complete-mentorship-block"',

@@ -13,9 +13,10 @@ from django.utils import timezone
 
 from integrations.config import clear_config_cache
 from integrations.models import IntegrationSetting
-from payments.models import CheckoutAccountBinding, Tier, TierOverride
+from payments.models import CheckoutAccountBinding, Membership, Tier, TierOverride
 from payments.services import handle_checkout_expired
 from payments.services.mentorship_cap import get_mentorship_cap_status
+from payments.services.mentorship_checkout import create_mentorship_checkout_session
 from payments.services.subscription_reconciliation import _PAID_TIER_SLUGS
 from payments.services.tier_resolution import resolve_subscription_tier
 from payments.stripe_links import get_stripe_payment_links
@@ -173,7 +174,9 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
                     response["Location"],
                     f"https://checkout.stripe.com/c/pay/cs_test_{period}",
                 )
-                params = mock_client.checkout.sessions.create.call_args.kwargs["params"]
+                stripe_call = mock_client.checkout.sessions.create.call_args.kwargs
+                self.assertEqual(stripe_call["options"]["stripe_version"], "2026-11-18.endive")
+                params = stripe_call["params"]
                 self.assertEqual(params["mode"], "subscription")
                 self.assertEqual(
                     params["line_items"],
@@ -183,9 +186,16 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
                 self.assertEqual(params["tax_id_collection"], {"enabled": True})
                 self.assertEqual(params["billing_address_collection"], "required")
                 self.assertEqual(params["adaptive_pricing"], {"enabled": False})
+                self.assertEqual(params["allowed_payment_method_types"], ["card"])
                 self.assertFalse(params["allow_promotion_codes"])
                 self.assertEqual(params["customer_email"], f"free-{period}@test.com")
                 self.assertTrue(params["client_reference_id"].startswith("aisl_cb_"))
+                binding = CheckoutAccountBinding.objects.get(user=user)
+                self.assertEqual(params["expires_at"], binding.expires_at.timestamp())
+                self.assertGreaterEqual(
+                    binding.expires_at - binding.created_at,
+                    timedelta(minutes=34),
+                )
 
         # Both monthly and annual holds count against one shared cap.
         cap = get_mentorship_cap_status()
@@ -219,6 +229,55 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
         self.assertEqual(params["customer_update"], {"address": "auto", "name": "auto"})
         self.assertEqual(params["tax_id_collection"], {"enabled": True})
         self.assertNotIn("customer_email", params)
+
+    @patch("payments.services.mentorship_checkout._get_stripe_client")
+    def test_open_monthly_checkout_blocks_a_second_checkout(self, get_client):
+        user = User.objects.create_user(email="already-started@test.com", password="pw")
+        binding, _reference = CheckoutAccountBinding.issue(
+            user=user,
+            tier=self.mentorship_tier,
+            billing_period=CheckoutAccountBinding.PERIOD_MONTHLY,
+            expires_at=timezone.now() + timedelta(minutes=25),
+        )
+        self.client.force_login(user)
+
+        for interval in ("monthly", "annual"):
+            with self.subTest(interval=interval):
+                response = self.client.post(
+                    f"/payments/checkout/mentorship/{interval}",
+                    follow=True,
+                )
+                self.assertContains(
+                    response,
+                    "Complete it in the original Stripe window",
+                )
+
+        get_client.assert_not_called()
+        binding.refresh_from_db()
+        self.assertIsNone(binding.revoked_at)
+        self.assertEqual(CheckoutAccountBinding.objects.filter(user=user).count(), 1)
+        self.assertEqual(get_mentorship_cap_status()["active_count"], 1)
+
+    @patch("payments.services.mentorship_checkout._get_stripe_client")
+    def test_checkout_rechecks_membership_after_the_view_loaded_it(self, get_client):
+        user = User.objects.create_user(email="just-subscribed@test.com", password="pw")
+        stale_membership = Membership.for_user(user)
+        Membership.objects.filter(pk=stale_membership.pk).update(
+            tier=self.mentorship_tier,
+            subscription_id="sub_recently_fulfilled",
+        )
+
+        result = create_mentorship_checkout_session(
+            user=user,
+            membership=stale_membership,
+            billing_period=CheckoutAccountBinding.PERIOD_ANNUAL,
+            success_url="https://aishippinglabs.com/account/",
+            cancel_url="https://aishippinglabs.com/membership",
+        )
+
+        self.assertEqual(result.error_code, "existing_subscription")
+        get_client.assert_not_called()
+        self.assertFalse(CheckoutAccountBinding.objects.filter(user=user).exists())
 
     def test_shared_cap_blocks_annual_when_monthly_holds_fill_cap(self):
         for idx in range(4):

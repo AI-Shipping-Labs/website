@@ -13,8 +13,8 @@ from payments.models import CheckoutAccountBinding
 from payments.services.mentorship_cap import (
     MENTORSHIP_CHECKOUT_HOLD_MINUTES,
     get_mentorship_cap_status,
+    has_user_mentorship_hold,
     lock_mentorship_tier,
-    revoke_user_mentorship_holds,
 )
 from payments.services.stripe_client import (
     _get_stripe_client,
@@ -22,6 +22,10 @@ from payments.services.stripe_client import (
 )
 
 logger = logging.getLogger(__name__)
+
+# The shared Stripe client still defaults to Clover. Checkout's payment
+# method allowlist requires the Endive API without changing other calls.
+MENTORSHIP_CHECKOUT_STRIPE_VERSION = "2026-11-18.endive"
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,9 @@ def _build_checkout_params(
         "tax_id_collection": {"enabled": True},
         "billing_address_collection": "required",
         "adaptive_pricing": {"enabled": False},
+        # Delayed payments can finish after the shared place hold expires.
+        "allowed_payment_method_types": ["card"],
+        "integration_identifier": "aisl-mentorship-luefpxed",
         "allow_promotion_codes": False,
         "client_reference_id": reference,
         "expires_at": int(expires_at.timestamp()),
@@ -95,8 +102,6 @@ def create_mentorship_checkout_session(
     """Reserve a shared mentorship slot and create a single-use Checkout."""
     if not get_config("STRIPE_SECRET_KEY", ""):
         return MentorshipCheckoutResult(error_code="tier_unavailable")
-    if now is None:
-        now = timezone.now()
     try:
         return _reserve_and_create_session(
             user=user,
@@ -110,6 +115,22 @@ def create_mentorship_checkout_session(
         return MentorshipCheckoutResult(error_code="temporarily_unavailable")
 
 
+def _checkout_unavailable_reason(user, membership, *, now):
+    if has_user_mentorship_hold(user, now=now):
+        return "mentorship_checkout_open"
+
+    # Webhook fulfillment can finish after the view loaded the Membership.
+    # Check again after checking the hold, which fulfillment consumes.
+    membership.refresh_from_db(fields=["subscription_id"])
+    if membership.subscription_id:
+        return "existing_subscription"
+
+    cap = get_mentorship_cap_status(now=now, exclude_user_id=user.pk)
+    if cap["is_full"]:
+        return "mentorship_full"
+    return ""
+
+
 def _reserve_and_create_session(
     *,
     user,
@@ -121,14 +142,17 @@ def _reserve_and_create_session(
 ):
     with transaction.atomic():
         tier = lock_mentorship_tier()
+        if now is None:
+            now = timezone.now()
         price_id = resolve_mentorship_price_id(tier, billing_period)
         if not price_id:
             return MentorshipCheckoutResult(error_code="tier_unavailable")
-        cap = get_mentorship_cap_status(now=now, exclude_user_id=user.pk)
-        if cap["is_full"]:
-            return MentorshipCheckoutResult(error_code="mentorship_full")
-        revoke_user_mentorship_holds(user, now=now)
-        expires_at = now + timedelta(minutes=MENTORSHIP_CHECKOUT_HOLD_MINUTES)
+        unavailable_reason = _checkout_unavailable_reason(user, membership, now=now)
+        if unavailable_reason:
+            return MentorshipCheckoutResult(error_code=unavailable_reason)
+        expires_at = (now + timedelta(minutes=MENTORSHIP_CHECKOUT_HOLD_MINUTES)).replace(
+            microsecond=0,
+        )
         _binding, reference = CheckoutAccountBinding.issue(
             user=user,
             tier=tier,
@@ -146,7 +170,10 @@ def _reserve_and_create_session(
             cancel_url=cancel_url,
         )
         try:
-            session = _get_stripe_client().checkout.sessions.create(params=params)
+            session = _get_stripe_client().checkout.sessions.create(
+                params=params,
+                options={"stripe_version": MENTORSHIP_CHECKOUT_STRIPE_VERSION},
+            )
         except stripe.StripeError as exc:
             logger.exception(
                 "Stripe Checkout session creation failed for mentorship user=%s",

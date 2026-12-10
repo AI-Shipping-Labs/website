@@ -7,7 +7,8 @@ from integrations.config import get_config
 from payments.models import CheckoutAccountBinding, Membership, Tier, TierOverride
 
 DEFAULT_PROJECT_MENTORSHIP_CAP = 5
-MENTORSHIP_CHECKOUT_HOLD_MINUTES = 30
+# Stripe requires at least 30 minutes from session creation; allow for request time.
+MENTORSHIP_CHECKOUT_HOLD_MINUTES = 35
 
 
 def get_mentorship_capacity():
@@ -22,17 +23,19 @@ def get_mentorship_capacity():
     return value
 
 
-def _active_hold_user_ids(now):
-    """Return user IDs with an active, unfulfilled mentorship checkout hold."""
-    return set(
-        CheckoutAccountBinding.objects.filter(
-            tier__slug="mentorship",
-            revoked_at__isnull=True,
-            expires_at__gt=now,
-            fulfillment__isnull=True,
-            user_id__isnull=False,
-        ).values_list("user_id", flat=True)
+def _active_mentorship_holds(now):
+    return CheckoutAccountBinding.objects.filter(
+        tier__slug="mentorship",
+        revoked_at__isnull=True,
+        expires_at__gt=now,
+        fulfillment__isnull=True,
+        user_id__isnull=False,
     )
+
+
+def has_user_mentorship_hold(user, *, now):
+    """Check for an existing unpaid Checkout before reserving another."""
+    return _active_mentorship_holds(now).filter(user=user).exists()
 
 
 def get_mentorship_cap_status(*, now=None, exclude_user_id=None):
@@ -51,7 +54,7 @@ def get_mentorship_cap_status(*, now=None, exclude_user_id=None):
             expires_at__gt=now,
         ).values_list("user_id", flat=True)
     )
-    hold_ids = _active_hold_user_ids(now)
+    hold_ids = set(_active_mentorship_holds(now).values_list("user_id", flat=True))
     occupied_ids = member_ids | override_ids | hold_ids
     if exclude_user_id is not None:
         occupied_ids.discard(exclude_user_id)
@@ -74,15 +77,3 @@ def lock_mentorship_tier():
     if not transaction.get_connection().in_atomic_block:
         raise RuntimeError("lock_mentorship_tier requires transaction.atomic()")
     return Tier.objects.select_for_update().get(slug="mentorship")
-
-
-def revoke_user_mentorship_holds(user, *, now=None):
-    """Revoke any active unfulfilled mentorship checkout bindings for *user*."""
-    if now is None:
-        now = timezone.now()
-    return CheckoutAccountBinding.objects.filter(
-        user=user,
-        tier__slug="mentorship",
-        revoked_at__isnull=True,
-        fulfillment__isnull=True,
-    ).update(revoked_at=now)

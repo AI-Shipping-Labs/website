@@ -323,10 +323,7 @@ PREVIEW_CONTEXTS = {
             'Thanks for joining the AI Shipping Workshop. We covered '
             'three deployment patterns and ended with live Q&A.'
         ),
-        'recording_url': (
-            'https://cdn.aishippinglabs.com/recordings/'
-            'ai-shipping-workshop.mp4'
-        ),
+        'recording_url': 'https://aishippinglabs.com/events/42/ai-shipping-workshop',
         'event_url': 'https://aishippinglabs.com/events/42/ai-shipping-workshop',
         # Issue #1458: preview the recap-link variant. The real send sets
         # either ``recap_url`` (published recap) or ``notes_placeholder``,

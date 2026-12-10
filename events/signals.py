@@ -18,8 +18,11 @@ from events.services.event_recap_notification import (
     is_recap_ready,
     maybe_enqueue_recap_auto_notify,
 )
+from events.services.post_event_mail import is_recording_followup_ready
+from events.tasks.send_post_event_followup import maybe_enqueue_post_event_followup
 
 _WAS_READY_ATTR = "_recap_ready_before_save"
+_FOLLOWUP_WAS_READY_ATTR = "_recording_followup_ready_before_save"
 
 
 @receiver(pre_save, sender=Event)
@@ -48,6 +51,31 @@ def queue_recap_auto_notify(sender, instance, created, raw=False, **kwargs):
     except KeyError:
         pass
     maybe_enqueue_recap_auto_notify(instance, was_ready=was_ready)
+
+
+@receiver(pre_save, sender=Event)
+def remember_recording_followup_readiness(sender, instance, raw=False, **kwargs):
+    """Record whether the stored event already had a playable recording."""
+    if raw or instance.pk is None:
+        return
+    if not is_recording_followup_ready(instance):
+        setattr(instance, _FOLLOWUP_WAS_READY_ATTR, True)
+        return
+    stored = Event.objects.filter(pk=instance.pk).first()
+    setattr(
+        instance,
+        _FOLLOWUP_WAS_READY_ATTR,
+        stored is None or is_recording_followup_ready(stored),
+    )
+
+
+@receiver(post_save, sender=Event)
+def queue_recording_followup_auto_notify(sender, instance, created, raw=False, **kwargs):
+    """Queue the registrant recording notice once the event video is playable."""
+    if raw or created:
+        return
+    was_ready = instance.__dict__.pop(_FOLLOWUP_WAS_READY_ATTR, True)
+    maybe_enqueue_post_event_followup(instance, was_ready=was_ready)
 
 
 _DATAOPS_BEFORE_ATTR = "_dataops_queue_before"

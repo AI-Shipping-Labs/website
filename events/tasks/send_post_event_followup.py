@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import logging
 
+from django.db import transaction
+
 from email_app.relay_transactional import recipient_template_context
 from email_app.services.relay_templates import relay_template_subject
 from events.models import Event, EventRegistration
+from events.services.event_audience import email_skip_status
 from events.services.post_event_mail import (
     build_followup_context,
-    recording_url_for,
+    followup_readiness_error,
+    is_recording_followup_ready,
 )
 from events.services.relay_event_notice import (
     build_relay_recipient,
@@ -43,33 +47,77 @@ def enqueue_post_event_followup(event_id):
     )
 
 
-def send_post_event_followup_fanout(event_id):
-    """Submit all eligible post-event follow-ups as one Relay campaign."""
+def maybe_enqueue_post_event_followup(event, *, was_ready):
+    """Queue the automatic recording notice on a not-ready -> ready transition."""
     from notifications.models import EventReminderLog
 
-    event = Event.objects.filter(pk=event_id).first()
-    if event is None:
-        logger.warning("send_post_event_followup_fanout: event %s no longer exists", event_id)
-        return {"status": "skipped", "reason": "missing_event", "event_id": event_id}
+    if was_ready:
+        return False
+    if not is_recording_followup_ready(event):
+        return False
+    already_sent = EventReminderLog.objects.filter(
+        event_id=event.pk,
+        interval=INTERVAL_FOLLOWUP,
+    ).exists()
+    if already_sent:
+        return False
+    event_id = event.pk
+    transaction.on_commit(lambda: enqueue_post_event_followup(event_id))
+    return True
 
-    if not recording_url_for(event):
-        logger.warning(
-            "send_post_event_followup_fanout: event %s has no recording URL",
-            event_id,
-        )
-        return {"status": "skipped", "reason": "no_recording_url", "event_id": event_id}
+
+def _eligible_followup_recipients(event):
+    """Return active, unsuppressed, not-yet-sent registrants for this occurrence."""
+    from notifications.models import EventReminderLog
 
     already_sent_ids = set(
         EventReminderLog.objects.filter(event=event, interval=INTERVAL_FOLLOWUP)
         .values_list("user_id", flat=True),
     )
-    registrations = list(
-        EventRegistration.objects.filter(event=event).select_related("user"),
+    registrations = (
+        EventRegistration.objects.filter(event=event)
+        .select_related("user")
+        .order_by("user_id")
     )
-    eligible = [reg.user for reg in registrations if reg.user_id not in already_sent_ids]
+    eligible = []
+    seen_ids = set()
+    for reg in registrations:
+        user = reg.user
+        if user.pk in seen_ids or user.pk in already_sent_ids:
+            continue
+        if not user.is_active:
+            continue
+        if email_skip_status(user, signed_up=True):
+            continue
+        seen_ids.add(user.pk)
+        eligible.append(user)
+    return eligible
+
+
+def send_post_event_followup_fanout(event_id):
+    """Submit all eligible post-event follow-ups as one Relay campaign."""
+    event = Event.objects.filter(pk=event_id).first()
+    if event is None:
+        logger.warning("send_post_event_followup_fanout: event %s no longer exists", event_id)
+        return {"status": "skipped", "reason": "missing_event", "event_id": event_id}
+
+    reason = followup_readiness_error(event)
+    if reason is not None:
+        logger.warning(
+            "send_post_event_followup_fanout: event %s skipped (%s)",
+            event_id,
+            reason,
+        )
+        return {"status": "skipped", "reason": reason, "event_id": event_id}
+
+    eligible = _eligible_followup_recipients(event)
     if not eligible:
         return {"status": "skipped", "reason": "no_recipients", "event_id": event_id, "count": 0}
 
+    return _submit_followup_campaign(event, eligible)
+
+
+def _submit_followup_campaign(event, eligible):
     base_context = build_followup_context(event)
     recipients = [
         build_relay_recipient(
@@ -99,7 +147,7 @@ def send_post_event_followup_fanout(event_id):
     )
     return {
         "status": "submitted",
-        "event_id": event_id,
+        "event_id": event.pk,
         "count": len(eligible),
         "external_key": external_key,
     }

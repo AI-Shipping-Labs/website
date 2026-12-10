@@ -1468,22 +1468,29 @@ def event_send_followup(request, event_id):
     """
     event = get_object_or_404(Event, pk=event_id)
 
+    from events.services.post_event_mail import followup_readiness_error
+
     # Issue #713: gate on the time-derived ``is_past`` so a stale
     # ``status='upcoming'`` row whose end has passed can still trigger
     # the follow-up via the Studio escape hatch without waiting for the
     # daily cron.
-    if not event.is_past:
+    readiness_error = followup_readiness_error(event)
+    if readiness_error == 'event_not_ended':
         messages.error(
             request,
             'Follow-up emails can only be sent after the event has ended.',
         )
         return redirect('studio_event_edit', event_id=event.pk)
-
-    recording_url = event.recording_s3_url or event.recording_url
-    if not recording_url:
+    if readiness_error == 'no_recording_url':
         messages.error(
             request,
             'Set a recording URL before sending the follow-up email.',
+        )
+        return redirect('studio_event_edit', event_id=event.pk)
+    if readiness_error is not None:
+        messages.error(
+            request,
+            'Publish this event before sending the follow-up email.',
         )
         return redirect('studio_event_edit', event_id=event.pk)
 

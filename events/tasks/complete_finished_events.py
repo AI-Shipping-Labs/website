@@ -119,12 +119,13 @@ def _maybe_enqueue_post_event_followups(event_pks):
     ``send_post_event_followup_one`` is the second layer of defence.
     """
     from events.models import Event
+    from events.services.post_event_mail import is_recording_followup_ready
     from notifications.models import EventReminderLog
 
-    events_with_recording = (
+    candidate_events = (
         Event.objects
         .filter(pk__in=event_pks)
-        .exclude(recording_s3_url='', recording_url='')
+        .exclude(recording_s3_url='', recording_url='', recording_embed_url='')
     )
 
     already_sent_pks = set(
@@ -135,8 +136,10 @@ def _maybe_enqueue_post_event_followups(event_pks):
     )
 
     enqueued = 0
-    for event in events_with_recording:
+    for event in candidate_events:
         if event.pk in already_sent_pks:
+            continue
+        if not is_recording_followup_ready(event):
             continue
         try:
             enqueue_post_event_followup(event.pk)

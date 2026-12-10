@@ -10,7 +10,8 @@ These are PRE-FILL DEFAULTS ONLY: the operator reviews/edits the draft and
 presses send in Studio. No send ever happens from the pre-fill flow.
 """
 
-from integrations.config import get_config, site_base_url
+from events.services.post_event_mail import canonical_event_url_for
+from integrations.config import get_config
 
 # The template token that selects the recording-available pre-fill.
 RECORDING_AVAILABLE_TEMPLATE = 'recording_available'
@@ -34,13 +35,8 @@ _FALLBACK_WRITEUP_TEMPLATE = (
 
 
 def _recording_url_for(event):
-    """Absolute URL where members watch the event recording."""
-    path = event.get_recording_url() or ''
-    if not path:
-        return ''
-    if path.startswith('http://') or path.startswith('https://'):
-        return path
-    return f'{site_base_url()}{path}'
+    """Canonical AI Shipping Labs event page where members watch the recording."""
+    return canonical_event_url_for(event)
 
 
 def _workshop_writeup_for(event):

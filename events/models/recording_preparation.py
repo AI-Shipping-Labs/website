@@ -19,3 +19,28 @@ class RecordingPreparation(models.Model):
     start_alerted_at = models.DateTimeField(null=True, blank=True)
     finish_alerted_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # Review-draft outputs and durable step evidence reported by the Hetzner
+    # preparation job. Nothing here is member-facing until an operator
+    # publishes the linked workshop draft.
+    steps = models.JSONField(
+        default=list, db_default=[], blank=True,
+        help_text='Step evidence from the preparation job: [{step, status, at, detail}].',
+    )
+    chapters = models.JSONField(
+        default=list, db_default=[], blank=True,
+        help_text='Review-draft video chapters: ordered [{time, title}].',
+    )
+    summary_markdown = models.TextField(
+        blank=True, default='', db_default='',
+        help_text='Review-draft workshop summary in Markdown; untrusted until reviewed.',
+    )
+    review_notes = models.TextField(
+        blank=True, default='', db_default='',
+        help_text='Missing sources and publication prerequisites listed by the job.',
+    )
+    code_state = models.CharField(
+        max_length=30, default='not_requested', db_default='not_requested',
+        help_text='Workshop code state: not_requested, missing_source, unsafe, staged or released.',
+    )
+    code_repo_url = models.CharField(max_length=500, blank=True, default='', db_default='')
+    code_commit_sha = models.CharField(max_length=64, blank=True, default='', db_default='')

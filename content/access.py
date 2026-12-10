@@ -56,6 +56,7 @@ LEVEL_TO_TIER_NAME = {
     LEVEL_BASIC: 'Basic',
     LEVEL_MAIN: 'Main',
     LEVEL_PREMIUM: 'Premium',
+    40: 'Project Mentorship',
 }
 
 # Issue #481: public-facing badge / sentence labels. Replaces the
@@ -71,6 +72,7 @@ LEVEL_TO_PUBLIC_LABEL = {
     LEVEL_BASIC: 'Basic or above',
     LEVEL_MAIN: 'Main or above',
     LEVEL_PREMIUM: 'Premium',
+    40: 'Project Mentorship',
 }
 
 # Public-facing access label keyed by the bare tier NAME (not level). Used
@@ -83,6 +85,7 @@ NAME_TO_PUBLIC_LABEL = {
     'Basic': 'Basic or above',
     'Main': 'Main or above',
     'Premium': 'Premium',
+    'Project Mentorship': 'Project Mentorship',
 }
 
 # Issue #1335: single source of the gated-banner verb/noun copy, keyed by

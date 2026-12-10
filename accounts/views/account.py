@@ -27,6 +27,7 @@ from accounts.gating import is_newsletter_only_user
 from accounts.models import MemberAPIKey
 from accounts.return_context import sanitize_verification_return_path
 from accounts.services.email_change import confirm_email_change
+from accounts.services.onboarding_booking import get_founder_booking_url
 from accounts.services.privacy import (
     build_user_data_export,
     get_account_deletion_request,
@@ -139,6 +140,11 @@ _ACCOUNT_TIER_BENEFIT_FALLBACKS = {
         "Courses",
         "Resume and LinkedIn teardown",
         "GitHub feedback",
+    ],
+    "mentorship": [
+        "Everything in Premium",
+        "Monthly private review with Alexey",
+        "Limited to 5 initial places",
     ],
 }
 
@@ -332,6 +338,12 @@ def _render_account_page(
     is_effective_premium = (
         effective_tier is not None and effective_tier.slug == "premium"
     )
+    is_effective_mentorship = (
+        effective_tier is not None and effective_tier.slug == "mentorship"
+    )
+    mentorship_booking_url = ""
+    if is_effective_mentorship:
+        mentorship_booking_url = get_founder_booking_url("alexey") or "/book/alexey"
     # A paid tier may come from a comp, import, or temporary override rather
     # than Stripe. That internal billing distinction is not an action for the
     # member, so keep both the warning and pricing fallback out of the account
@@ -398,6 +410,8 @@ def _render_account_page(
         "membership_benefits": membership_benefits,
         "next_tier_upsell": next_tier_upsell,
         "is_effective_premium": is_effective_premium,
+        "is_effective_mentorship": is_effective_mentorship,
+        "mentorship_booking_url": mentorship_booking_url,
         "show_paid_plan_pricing_action": show_paid_plan_pricing_action,
         "paid_without_subscription_note": paid_without_subscription_note,
         "show_manage_subscription": show_manage_subscription,

@@ -36,22 +36,13 @@ PRICING_TIERS = [
         "features": ["Newsletter emails", "Access to open content"],
     },
     {
-        "slug": "basic",
-        "name": "Basic",
-        "level": 10,
-        "price_eur_month": 20,
-        "price_eur_year": 200,
-        "description": "Access curated educational content, tutorials, and research.",
-        "features": ["Exclusive articles", "Tutorials with code examples"],
-    },
-    {
         "slug": "main",
         "name": "Main",
         "level": 20,
         "price_eur_month": 50,
         "price_eur_year": 500,
-        "description": "Everything in Basic, plus structure and peer support.",
-        "features": ["Everything in Basic", "Slack community access"],
+        "description": "Community sprints, live events, and peer support.",
+        "features": ["Exclusive written content", "Slack community access"],
     },
     {
         "slug": "premium",
@@ -61,6 +52,15 @@ PRICING_TIERS = [
         "price_eur_year": 1000,
         "description": "Everything in Main, plus courses and personalized feedback.",
         "features": ["Everything in Main", "All mini-courses"],
+    },
+    {
+        "slug": "mentorship",
+        "name": "Project Mentorship",
+        "level": 40,
+        "price_eur_month": 300,
+        "price_eur_year": None,
+        "description": "Monthly private project review with Alexey.",
+        "features": ["Everything in Premium", "Monthly private review with Alexey"],
     },
 ]
 
@@ -197,9 +197,13 @@ def test_pricing_mobile_carousel_preserves_current_plan_state(
         page.goto(f"{django_server}/membership", wait_until="networkidle")
         _assert_mobile_carousel(page, '[data-testid="pricing-tier-carousel"]')
         _assert_main_centered(page, '[data-testid="pricing-tier-carousel"]')
+        expect(page.locator('[data-tier-card="basic"]')).to_have_count(0)
         expect(page.locator('[data-tier-card="main"]')).to_contain_text("Current plan")
-        expect(page.locator('[data-tier-card="basic"]')).to_contain_text("Downgrade")
+        expect(page.locator('[data-tier-card="free"]')).to_contain_text("Downgrade")
         expect(page.locator('[data-tier-card="premium"]')).to_contain_text(
+            "Manage Subscription"
+        )
+        expect(page.locator('[data-tier-card="mentorship"]')).to_contain_text(
             "Manage Subscription"
         )
         _screenshot(page, '[data-testid="pricing-tier-carousel"]', "pricing-mobile-member")

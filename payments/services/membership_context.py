@@ -5,6 +5,7 @@ from django.urls import reverse
 from content.access import get_active_override
 from integrations.config import get_config
 from payments.models import Membership, Tier
+from payments.services.mentorship_cap import get_mentorship_cap_status
 from payments.stripe_links import get_stripe_payment_links
 from payments.tier_state import build_tier_state
 
@@ -21,7 +22,137 @@ CHECKOUT_ERRORS = {
         'Checkout is not configured for that membership tier. Please choose '
         'another tier or contact support.'
     ),
+    'mentorship_full': (
+        'All initial Project Mentorship places are currently taken. Please '
+        'choose another tier or contact support to join the waitlist.'
+    ),
+    'existing_subscription': (
+        'You already have an active subscription. Please use Manage '
+        'Subscription to switch plans without double billing.'
+    ),
 }
+
+
+def _apply_mentorship_cap_state(tier_state, mentorship_cap, user, membership):
+    """Apply cap-reached disabled state when mentorship is full."""
+    if not mentorship_cap['is_full']:
+        return tier_state
+    is_current_mentorship = (
+        user.is_authenticated
+        and membership is not None
+        and membership.tier is not None
+        and membership.tier.slug == 'mentorship'
+    )
+    if is_current_mentorship:
+        return tier_state
+    active = mentorship_cap['active_count']
+    capacity = mentorship_cap['capacity']
+    return {
+        **tier_state,
+        'action_kind': 'disabled',
+        'action_label': f'Full ({active}/{capacity} places taken)',
+        'note': (
+            f'All {capacity} initial places are taken. '
+            'Contact support to join the waitlist.'
+        ),
+    }
+
+
+def _normalize_tier_state(tier, user, membership, tier_state, mentorship_cap):
+    """Apply free-tier copy overrides and mentorship cap state."""
+    if (
+        tier.slug == 'free'
+        and tier_state['action_kind'] == 'disabled'
+        and tier_state['action_label'] == 'Current plan'
+    ):
+        tier_state = {**tier_state, 'badge': '', 'note': ''}
+
+    if (
+        tier.slug == 'free'
+        and user.is_authenticated
+        and membership.subscription_id
+        and tier_state['action_label'] == 'Included'
+    ):
+        tier_state = _membership_state_without_helper_copy(
+            tier_state,
+            badge='',
+            action_label='Downgrade',
+            action_kind='portal',
+        )
+    elif tier_state['note'] in {
+        'Included with every paid membership.',
+        'Manage your subscription to switch to this tier.',
+    }:
+        tier_state = {**tier_state, 'note': ''}
+
+    if tier.slug == 'mentorship':
+        return _apply_mentorship_cap_state(
+            tier_state, mentorship_cap, user, membership,
+        )
+    return tier_state
+
+
+def _resolve_tier_links(tier, stripe_links, prefilled_email, is_monthly_only):
+    """Return (monthly_link, annual_link, checkout_is_bound) for a tier."""
+    checkout_is_bound = bool(prefilled_email and tier.level > 0)
+    if checkout_is_bound:
+        monthly_link = reverse(
+            'checkout_binding_create',
+            kwargs={'tier_slug': tier.slug, 'billing_period': 'monthly'},
+        )
+        if is_monthly_only:
+            return monthly_link, monthly_link, True
+        annual_link = reverse(
+            'checkout_binding_create',
+            kwargs={'tier_slug': tier.slug, 'billing_period': 'annual'},
+        )
+        return monthly_link, annual_link, True
+
+    payment_links = stripe_links.get(tier.slug, {})
+    monthly_link = payment_links.get('monthly', '#')
+    annual_link = payment_links.get('annual', '#')
+    if is_monthly_only:
+        annual_link = monthly_link
+    return monthly_link, annual_link, False
+
+
+def _build_tier_entry(
+    tier,
+    user,
+    membership,
+    active_override,
+    stripe_links,
+    prefilled_email,
+    mentorship_cap,
+):
+    """Build one tier entry dict for the public Membership context."""
+    is_monthly_only = (
+        tier.slug == 'mentorship'
+        or (tier.price_eur_month is not None and tier.price_eur_year is None)
+    )
+    tier_state = _normalize_tier_state(
+        tier,
+        user,
+        membership,
+        build_tier_state(tier, user, active_override),
+        mentorship_cap,
+    )
+    monthly_link, annual_link, checkout_is_bound = _resolve_tier_links(
+        tier, stripe_links, prefilled_email, is_monthly_only,
+    )
+    cap_context = None
+    if tier.slug == 'mentorship':
+        cap_context = mentorship_cap
+
+    return {
+        'tier': tier,
+        'payment_link_monthly': monthly_link,
+        'payment_link_annual': annual_link,
+        'checkout_is_bound': checkout_is_bound,
+        'is_monthly_only': is_monthly_only,
+        'mentorship_cap': cap_context,
+        'state': tier_state,
+    }
 
 
 def build_membership_payment_context(user, *, checkout_error_code=''):
@@ -36,66 +167,25 @@ def build_membership_payment_context(user, *, checkout_error_code=''):
         and membership.tier is not None
         and membership.tier.level > 0
     )
+    mentorship_cap = get_mentorship_cap_status()
 
     tiers_data = []
-    for tier in Tier.objects.all():
-        payment_links = stripe_links.get(tier.slug, {})
-        monthly_link = payment_links.get('monthly', '#')
-        annual_link = payment_links.get('annual', '#')
-        tier_state = build_tier_state(tier, user, active_override)
-
-        if (
-            tier.slug == 'free'
-            and tier_state['action_kind'] == 'disabled'
-            and tier_state['action_label'] == 'Current plan'
-        ):
-            tier_state = {**tier_state, 'badge': '', 'note': ''}
-
-        if (
-            tier.slug == 'free'
-            and user.is_authenticated
-            and membership.subscription_id
-            and tier_state['action_label'] == 'Included'
-        ):
-            tier_state = _membership_state_without_helper_copy(
-                tier_state,
-                badge='',
-                action_label='Downgrade',
-                action_kind='portal',
+    for tier in Tier.objects.exclude(slug='basic'):
+        tiers_data.append(
+            _build_tier_entry(
+                tier,
+                user,
+                membership,
+                active_override,
+                stripe_links,
+                prefilled_email,
+                mentorship_cap,
             )
-        elif tier_state['note'] in {
-            'Included with every paid membership.',
-            'Manage your subscription to switch to this tier.',
-        }:
-            tier_state = {**tier_state, 'note': ''}
-
-        checkout_is_bound = bool(prefilled_email and tier.level > 0)
-        if checkout_is_bound:
-            monthly_link = reverse(
-                'checkout_binding_create',
-                kwargs={
-                    'tier_slug': tier.slug,
-                    'billing_period': 'monthly',
-                },
-            )
-            annual_link = reverse(
-                'checkout_binding_create',
-                kwargs={
-                    'tier_slug': tier.slug,
-                    'billing_period': 'annual',
-                },
-            )
-
-        tiers_data.append({
-            'tier': tier,
-            'payment_link_monthly': monthly_link,
-            'payment_link_annual': annual_link,
-            'checkout_is_bound': checkout_is_bound,
-            'state': tier_state,
-        })
+        )
 
     return {
         'tiers_data': tiers_data,
+        'mentorship_cap': mentorship_cap,
         'stripe_checkout_enabled': False,
         'is_paid_member': is_paid_member,
         'prefilled_email': prefilled_email,

@@ -53,7 +53,7 @@ class PricingFreeTierJoinButtonTest(TestCase):
         body = response.content.decode()
         self.assertNotContains(response, "Compare activities by tier")
         self.assertLess(body.index('id="pricing-section"'), body.index('id="activities"'))
-        self.assertContains(response, 'data-testid="membership-benefit-row"', count=8)
+        self.assertContains(response, 'data-testid="membership-benefit-row"', count=9)
 
     def test_authenticated_pricing_hides_free_signup_cta(self):
         """A logged-in user on /membership never sees the free-tier signup
@@ -88,7 +88,7 @@ class PricingFreeTierJoinButtonTest(TestCase):
             body,
         )
         self.assertIn('data-tier-indicator-dot', body)
-        for tier_name in ("Free", "Basic", "Main", "Premium"):
+        for tier_name in ("Free", "Main", "Premium", "Project Mentorship"):
             self.assertIn(f'aria-label="Show {tier_name} tier"', body)
 
     def test_main_tier_uses_the_shared_most_popular_badge(self):

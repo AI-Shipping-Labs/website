@@ -8,7 +8,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from integrations.config import get_bool_config, get_config
-from payments.models import CheckoutAccountBinding, Tier
+from payments.models import CheckoutAccountBinding, Membership, Tier
+from payments.services.mentorship_cap import get_mentorship_cap_status
 from payments.stripe_links import get_stripe_payment_links
 
 
@@ -36,6 +37,27 @@ def create_checkout_binding(request, tier_slug, billing_period):
         return _checkout_recovery_redirect("invalid_interval")
 
     tier = get_object_or_404(Tier, slug=tier_slug, level__gt=0)
+    if tier.slug == "basic":
+        return _checkout_recovery_redirect("tier_unavailable")
+
+    if (
+        tier.slug == "mentorship"
+        and billing_period == CheckoutAccountBinding.PERIOD_ANNUAL
+    ):
+        return _checkout_recovery_redirect("invalid_interval")
+
+    membership = Membership.for_user(request.user)
+    has_active_paid_sub = bool(
+        membership.subscription_id
+        and membership.tier is not None
+        and membership.tier.level > 0
+    )
+    if has_active_paid_sub:
+        return _checkout_recovery_redirect("existing_subscription")
+
+    if tier.slug == "mentorship" and get_mentorship_cap_status()["is_full"]:
+        return _checkout_recovery_redirect("mentorship_full")
+
     payment_link = (
         get_stripe_payment_links()
         .get(tier.slug, {})

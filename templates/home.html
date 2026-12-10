@@ -310,8 +310,8 @@
         without converting the badge to an in-flow element first.
 
         Also: on mobile, Main (highlighted) is the dominant card — wider, with
-        its full feature list and larger padding. Basic and Premium are compact
-        peers. Desktop shows the three paid tiers in one row.
+        its full feature list and larger padding. Premium and Project Mentorship
+        are compact peers. Desktop shows the three paid tiers in one row.
       {% endcomment %}
       <div class="mx-auto mt-4 grid max-w-7xl gap-6 max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:snap-mandatory max-lg:items-start max-lg:overflow-x-auto max-lg:scroll-smooth max-lg:px-4 max-lg:pb-4 max-lg:pt-6 max-lg:[scrollbar-width:none] sm:mt-16 lg:grid-cols-3 lg:items-start"
            data-tier-carousel
@@ -335,15 +335,32 @@
           {% endif %}
 
           <div class="mb-6 max-lg:mb-3">
-            <h3 class="text-lg font-semibold text-foreground">{{ tier.name }}</h3>
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-lg font-semibold text-foreground">{{ tier.name }}</h3>
+              {% if tier.mentorship_cap %}
+                {% if tier.is_mentorship_full %}
+                {% member_label_badge "Full" tone="neutral" size="sm" testid="home-mentorship-cap-badge" %}
+                {% else %}
+                {% member_label_badge tier.mentorship_cap.places_label tone="accent" size="sm" testid="home-mentorship-cap-badge" %}
+                {% endif %}
+              {% endif %}
+            </div>
             <p class="mt-1 text-sm text-accent">{{ tier.tagline }}</p>
           </div>
 
           <div class="mb-6 max-lg:mb-3">
+            {% if tier.is_monthly_only %}
+            <div class="flex flex-wrap items-baseline gap-x-2">
+              <span class="text-4xl font-semibold text-foreground">&euro;{{ tier.price_monthly }}</span>
+              <span class="text-muted-foreground">/month</span>
+              <span class="text-xs font-medium text-muted-foreground">Monthly only</span>
+            </div>
+            {% else %}
             <div class="flex items-baseline">
               <span class="text-4xl font-semibold text-foreground tier-price" data-annual="{{ tier.price_annual }}" data-monthly="{{ tier.price_monthly }}">&euro;{{ tier.price_monthly }}</span>
               <span class="ml-2 text-muted-foreground tier-period">/month</span>
             </div>
+            {% endif %}
             <p class="mt-2 text-sm text-muted-foreground">{{ tier.hook }}</p>
           </div>
 
@@ -364,13 +381,28 @@
           </ul>
 
           <div class="mt-auto space-y-4 max-lg:space-y-3">
+            {% if tier.is_mentorship_full %}
+            <p class="text-xs text-muted-foreground">All {{ tier.mentorship_cap.capacity }} initial places are taken. Contact support to join the waitlist.</p>
+            <span class="{% button_classes 'secondary' size='lg' extra='w-full cursor-not-allowed bg-secondary/50 text-muted-foreground hover:bg-secondary/50' %}" data-testid="home-mentorship-full-cta">
+              Full ({{ tier.mentorship_cap.active_count }}/{{ tier.mentorship_cap.capacity }} places taken)
+            </span>
+            {% else %}
             <p class="text-xs text-muted-foreground {% if not tier.highlighted %}max-lg:hidden{% endif %}">{{ tier.positioning }}</p>
+            {% if tier.is_monthly_only %}
+            <a href="{{ tier.payment_link_monthly }}"
+               class="{% button_classes 'secondary' size='lg' extra='w-full' %}"
+               data-testid="home-mentorship-join-cta">
+              Join
+            </a>
+            {% else %}
             <a href="{{ tier.payment_link_monthly }}"
                class="tier-cta-link {% if tier.highlighted %}{% button_classes 'primary' size='lg' extra='w-full' %}{% else %}{% button_classes 'secondary' size='lg' extra='w-full' %}{% endif %}"
                data-link-annual="{{ tier.payment_link_annual }}" data-link-monthly="{{ tier.payment_link_monthly }}"
                style="{% if tier.highlighted %}box-shadow: 0 10px 25px -5px hsl(75 100% 50% / 0.2);{% endif %}">
               Join
             </a>
+            {% endif %}
+            {% endif %}
           </div>
         </div>
         {% endfor %}

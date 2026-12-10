@@ -106,7 +106,7 @@ _NON_ENTITLED_REVIEW_STATUSES = frozenset({
 })
 _ENDED_STATUSES = frozenset({"canceled"})
 
-_PAID_TIER_SLUGS = frozenset({"basic", "main", "premium"})
+_PAID_TIER_SLUGS = frozenset({"basic", "main", "premium", "mentorship"})
 
 Finding = SubscriptionReconciliationFinding
 Run = SubscriptionReconciliationRun

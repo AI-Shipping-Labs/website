@@ -26,7 +26,7 @@ from studio.decorators import staff_required
 from studio.utils import studio_pagination_context
 
 _FILTERS = {"actionable", "scheduled", "warnings", "payment_grace", "all"}
-_TIER_FILTERS = {"basic", "main", "premium"}
+_TIER_FILTERS = {"basic", "main", "premium", "mentorship"}
 
 _CLASSIFICATION_LABELS = {
     _recon.CLASSIFICATION_OK: "In sync",

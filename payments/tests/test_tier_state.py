@@ -66,6 +66,12 @@ class TierStateSnapshotTest(TestCase):
                     "action_label": "Join",
                     "action_kind": "checkout",
                 },
+                "mentorship": {
+                    "badge": "",
+                    "note": "",
+                    "action_label": "Join",
+                    "action_kind": "checkout",
+                },
             },
         )
 
@@ -94,6 +100,12 @@ class TierStateSnapshotTest(TestCase):
                     "action_kind": "checkout",
                 },
                 "premium": {
+                    "badge": "",
+                    "note": "",
+                    "action_label": "Upgrade",
+                    "action_kind": "checkout",
+                },
+                "mentorship": {
                     "badge": "",
                     "note": "",
                     "action_label": "Upgrade",
@@ -136,6 +148,12 @@ class TierStateSnapshotTest(TestCase):
                     "action_label": "Manage Subscription",
                     "action_kind": "portal",
                 },
+                "mentorship": {
+                    "badge": "",
+                    "note": "Manage your subscription to switch to this tier.",
+                    "action_label": "Manage Subscription",
+                    "action_kind": "portal",
+                },
             },
         )
 
@@ -173,6 +191,12 @@ class TierStateSnapshotTest(TestCase):
                     "action_kind": "portal",
                 },
                 "premium": {
+                    "badge": "",
+                    "note": "Your subscription is already scheduled to cancel.",
+                    "action_label": "Manage Subscription",
+                    "action_kind": "portal",
+                },
+                "mentorship": {
                     "badge": "",
                     "note": "Your subscription is already scheduled to cancel.",
                     "action_label": "Manage Subscription",
@@ -222,6 +246,14 @@ class TierStateSnapshotTest(TestCase):
                     "action_label": "Manage Subscription",
                     "action_kind": "portal",
                 },
+                "mentorship": {
+                    "badge": "Manage Subscription",
+                    "note": (
+                        "Your subscription needs review before changing plans."
+                    ),
+                    "action_label": "Manage Subscription",
+                    "action_kind": "portal",
+                },
             },
         )
 
@@ -264,6 +296,12 @@ class TierStateSnapshotTest(TestCase):
                 "premium": {
                     "badge": "Temporary access",
                     "note": "Temporary access active until July 2, 2026.",
+                    "action_label": "Manage Subscription",
+                    "action_kind": "portal",
+                },
+                "mentorship": {
+                    "badge": "",
+                    "note": "Manage your subscription to switch to this tier.",
                     "action_label": "Manage Subscription",
                     "action_kind": "portal",
                 },

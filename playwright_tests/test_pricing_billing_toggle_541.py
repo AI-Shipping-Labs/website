@@ -24,22 +24,13 @@ PRICING_TIERS = [
         "features": ["Newsletter emails", "Access to open content"],
     },
     {
-        "slug": "basic",
-        "name": "Basic",
-        "level": 10,
-        "price_eur_month": 20,
-        "price_eur_year": 200,
-        "description": "Access curated educational content and tutorials.",
-        "features": ["Exclusive articles", "Tutorials with code examples"],
-    },
-    {
         "slug": "main",
         "name": "Main",
         "level": 20,
         "price_eur_month": 50,
         "price_eur_year": 500,
-        "description": "Everything in Basic, plus structure and peer support.",
-        "features": ["Everything in Basic", "Slack community access"],
+        "description": "Community sprints, live events, and peer support.",
+        "features": ["Exclusive written content", "Slack community access"],
     },
     {
         "slug": "premium",
@@ -49,6 +40,15 @@ PRICING_TIERS = [
         "price_eur_year": 1000,
         "description": "Everything in Main, plus courses and feedback.",
         "features": ["Everything in Main", "All mini-courses"],
+    },
+    {
+        "slug": "mentorship",
+        "name": "Project Mentorship",
+        "level": 40,
+        "price_eur_month": 300,
+        "price_eur_year": None,
+        "description": "Monthly private project review with Alexey.",
+        "features": ["Everything in Premium", "Monthly private review with Alexey"],
     },
 ]
 
@@ -79,10 +79,16 @@ def _goto_home(page, django_server, width=1280, height=900):
 
 def _paid_prices(page):
     return {
-        "basic": page.locator('[data-tier-card="basic"] .tier-price').inner_text(),
         "main": page.locator('[data-tier-card="main"] .tier-price').inner_text(),
         "premium": page.locator('[data-tier-card="premium"] .tier-price').inner_text(),
     }
+
+
+def _assert_mentorship_stays_monthly(page):
+    mentorship = page.locator('[data-tier-card="mentorship"]')
+    expect(mentorship).to_contain_text("€300")
+    expect(mentorship).to_contain_text("/month")
+    expect(mentorship).to_contain_text("Monthly only")
 
 
 def _billing_control_metrics(page):
@@ -115,11 +121,11 @@ def test_pricing_billing_toggle_defaults_to_annual(django_server, page):
         "class"
     )
     assert _paid_prices(page) == {
-        "basic": "€200",
         "main": "€500",
         "premium": "€1000",
     }
-    for tier in ["basic", "main", "premium"]:
+    _assert_mentorship_stays_monthly(page)
+    for tier in ["main", "premium"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-annual"
@@ -139,11 +145,11 @@ def test_pricing_billing_toggle_keyboard_switches_monthly_and_back(
 
     expect(toggle).to_have_attribute("aria-pressed", "false")
     assert _paid_prices(page) == {
-        "basic": "€20",
         "main": "€50",
         "premium": "€100",
     }
-    for tier in ["basic", "main", "premium"]:
+    _assert_mentorship_stays_monthly(page)
+    for tier in ["main", "premium"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-monthly"
@@ -169,11 +175,11 @@ def test_home_billing_toggle_defaults_to_monthly_and_switches_annual_and_back(
         "#annual-label"
     ).get_attribute("class")
     assert _paid_prices(page) == {
-        "basic": "€20",
         "main": "€50",
         "premium": "€100",
     }
-    for tier in ["basic", "main", "premium"]:
+    _assert_mentorship_stays_monthly(page)
+    for tier in ["main", "premium"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-monthly"
@@ -185,11 +191,11 @@ def test_home_billing_toggle_defaults_to_monthly_and_switches_annual_and_back(
 
     expect(toggle).to_have_attribute("aria-pressed", "true")
     assert _paid_prices(page) == {
-        "basic": "€200",
         "main": "€500",
         "premium": "€1000",
     }
-    for tier in ["basic", "main", "premium"]:
+    _assert_mentorship_stays_monthly(page)
+    for tier in ["main", "premium"]:
         cta = page.locator(f'[data-tier-card="{tier}"] .tier-cta-link')
         assert cta.get_attribute("href") == cta.get_attribute(
             "data-link-annual"

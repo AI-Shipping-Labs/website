@@ -65,8 +65,8 @@ class RecordingAvailableEventButtonTest(TestCase):
             response, 'data-testid="email-registrants-recording-button"',
         )
         self.assertContains(response, 'Email registrants: recording available')
-        # Distinct from the transactional follow-up button.
-        self.assertContains(response, 'data-testid="send-followup-button"')
+        # The editable legacy campaign is distinct from the readiness-gated follow-up.
+        self.assertContains(response, 'data-testid="send-followup-button-disabled"')
 
     def test_button_links_to_prefill_flow(self):
         response = self.client.get(f'/studio/events/{self.event.pk}/edit')

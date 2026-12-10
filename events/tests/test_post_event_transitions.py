@@ -79,8 +79,8 @@ class AttendeePublicationTransitionTests(TestCase):
         enqueue.assert_called_once_with(self.event.pk)
         self.assertEqual(send_post_event_followup_fanout(self.event.pk)["count"], 1)
         self.assertEqual(send_post_event_followup_fanout(self.event.pk)["reason"], "no_recipients")
-        verify.assert_called_once()
-        submit.assert_called_once()
+        verify.assert_called_once_with(self.event)
+        self.assertEqual(submit.call_count, 1)
         context = submit.call_args.kwargs["context"]
         self.assertEqual(context["recap_url"], f"https://aishippinglabs.com{workshop.get_absolute_url()}")
 

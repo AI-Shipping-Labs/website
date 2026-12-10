@@ -983,19 +983,21 @@ class EventDetailRecordingRemovedTest(TierSetupMixin, TestCase):
             response, 'This event has ended. No recording is available.',
         )
 
-    def test_external_recording_url_preferred_over_s3_recording(self):
-        """Issue #1911: the curated external URL wins over the S3 upload."""
+    def test_curated_external_resource_coexists_with_the_protected_player(self):
+        """Keep the curated link and play the private upload via the event route."""
         s3_url = self._s3_url('both-urls-event')
         event = self._create_completed_event(
             slug='both-urls-event',
             recording_url='https://youtube.com/watch?v=both',
             recording_s3_url=s3_url,
+            published=True,
         )
         response = self.client.get(event.get_absolute_url())
         self.assertContains(response, 'data-testid="event-recording-resource"')
         self.assertContains(response, 'href="https://youtube.com/watch?v=both"')
         self.assertContains(response, 'youtube.com')
-        self.assertNotContains(response, self._playback_path(event))
+        self.assertContains(response, 'data-testid="event-protected-recording"')
+        self.assertContains(response, f'src="http://testserver{self._playback_path(event)}"')
         self.assertNotContains(response, 'Streaming')
         self.assertNotContains(response, s3_url)
 

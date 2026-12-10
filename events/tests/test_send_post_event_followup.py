@@ -167,11 +167,12 @@ class PostEventFollowupCampaignSubmitTest(TestCase):
         with self.assertRaisesRegex(ValueError, 'has no content'):
             send_post_event_followup_fanout(self.event.pk)
         mock_submit.assert_not_called()
-        head.assert_called_once()
+        self.assertEqual(head.call_count, 1)
         self.assertEqual(head.call_args.kwargs['Key'], 'archive/benign.mp4')
         head.return_value = {'ContentLength': 42}
         self.assertEqual(send_post_event_followup_fanout(self.event.pk)['count'], 2)
-        mock_submit.assert_called_once()
+        self.assertEqual(mock_submit.call_count, 1)
+        self.assertEqual(mock_submit.call_args.kwargs['idempotency_key'], f'event-followup-{self.event.pk}-combined')
 
     @patch('events.tasks.send_post_event_followup.submit_transient_list')
     def test_missing_event_returns_skipped(self, mock_submit):

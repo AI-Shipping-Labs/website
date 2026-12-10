@@ -81,6 +81,7 @@ class EntrypointRegistersSchedulesTest(TestCase):
             'onboarding-reminders',
             'cb-jobs-run-due',
             'cb-jobs-sweep',
+            'coursework-close-due-deadlines',
             'coursework-form-pooled-batches',
             'coursework-expire-pooled-reviews',
             'reconcile-schedules',

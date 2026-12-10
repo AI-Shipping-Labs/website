@@ -4,6 +4,12 @@
 def content_schedule_definitions(definition):
     return (
         definition(
+            'coursework-close-due-deadlines',
+            'community_base.coursework.deadlines.close_due_deadlines',
+            '*/5 * * * *',
+            description='every 5 min',
+        ),
+        definition(
             'self-paced-peer-review-batches',
             'content.tasks.peer_reviews.form_self_paced_review_batches',
             '*/15 * * * *',

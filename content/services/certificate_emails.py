@@ -120,7 +120,7 @@ def review_certificate_emails(project, actor):
         subject=subject,
         opening=opening,
         digest=digest,
-        token=signing.dumps([actor.pk, project.pk, digest], salt=_REVIEW_SALT),
+        token=signing.dumps([getattr(actor, "pk", None), project.pk, digest], salt=_REVIEW_SALT),
         reference=f"aisl-certificate-notice-{project.pk}",
         relay_activity_url=_relay_activity_url(subject),
     )
@@ -179,6 +179,10 @@ def _submit_review(batch, review):
 def queue_certificate_emails(project, actor, token):
     review = review_certificate_emails(project, actor)
     _check_review(project, actor, token, review)
+    return _queue_review(project, review, actor=actor)
+
+
+def _queue_review(project, review, *, actor=None):
     batch = CertificateEmailBatch.objects.create(
         project=project,
         actor=actor,
@@ -188,3 +192,18 @@ def queue_certificate_emails(project, actor, token):
     )
     _submit_review(batch, review)
     return batch
+
+
+def queue_automatic_certificate_emails(project):
+    """Submit the issued recipient set with the same Relay keys used by Studio."""
+    review = review_certificate_emails(project, None)
+    if not review.recipients:
+        return
+    if CertificateEmailBatch.objects.filter(
+        project=project, snapshot_digest=review.digest,
+        receipt=CertificateEmailBatch.Receipt.ACKNOWLEDGED,
+    ).exists():
+        return
+    batch = _queue_review(project, review)
+    if batch.receipt != CertificateEmailBatch.Receipt.ACKNOWLEDGED:
+        raise RuntimeError(f'Relay has not acknowledged certificate notices for project {project.pk}.')

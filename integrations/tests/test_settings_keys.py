@@ -90,6 +90,14 @@ def _project_site_group(group):
         "docs_url": "_docs/integrations/site.md#indexnow_key",
         "optional": True,
     })
+    group["keys"].append({
+        "key": "COURSEWORK_DEADLINE_START_AT",
+        "is_secret": False,
+        "description": "Earliest nominal coursework deadline eligible for automatic closure. Use an ISO 8601 timestamp with timezone. Leave blank to disable.",
+        "docs_url": "_docs/integrations/site.md#coursework_deadline_start_at",
+        "optional": True,
+        "default": "",
+    })
 
 
 def _project_stripe_group(group):
@@ -244,7 +252,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 181)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 182)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

@@ -200,6 +200,7 @@ _KEY_ORDER = {
         "SOCIAL_GITHUB_URL",
         "SOCIAL_X_URL",
         "INDEXNOW_KEY",
+        "COURSEWORK_DEADLINE_START_AT",
     ),
     "slack": (
         "SLACK_ENABLED",
@@ -2369,4 +2370,16 @@ CRM_CALL_CAPTURE_ENABLED = declare(
     default="true",
     secret=False,
     docs_url="_docs/configuration.md#crm",
+)
+
+
+COURSEWORK_DEADLINE_START_AT = declare(
+    key="COURSEWORK_DEADLINE_START_AT",
+    group="site",
+    label="Automatic coursework deadlines from",
+    default="",
+    value_type="str",
+    description="Earliest nominal coursework deadline eligible for automatic closure. Use an ISO 8601 timestamp with timezone. Leave blank to disable.",
+    docs_url="_docs/integrations/site.md#coursework_deadline_start_at",
+    optional=True,
 )

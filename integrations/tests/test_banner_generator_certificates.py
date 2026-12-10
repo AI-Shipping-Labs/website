@@ -17,18 +17,20 @@ from integrations.services.banner_generator import BannerGeneratorError
 from integrations.services.banner_generator.certificates import (
     CERTIFICATE_FORMAT,
     CERTIFICATE_SIZE,
-    CERTIFICATE_TEMPLATE,
     build_certificate_payload,
     certificate_s3_key,
     render_certificate_pdf_to_s3,
     render_certificate_preview_pdf,
 )
 
+CERTIFICATE_TEMPLATE = 'ai-buildcamp-certificate'
+
 
 def _fake_course():
     return SimpleNamespace(
         title='AI Engineering Buildcamp: From RAG to Agents',
         slug='ai-buildcamp',
+        aisl_extension=SimpleNamespace(certificate_template=CERTIFICATE_TEMPLATE),
         enroll_url='https://maven.com/alexey-grigorev/from-rag-to-agents/self-paced/join?seats=1',
     )
 
@@ -142,6 +144,24 @@ class BannerGeneratorCertificateAdapterTest(SimpleTestCase):
         self.assertEqual(sent_payload['data']['course_name'], 'AI Engineering Buildcamp')
         self.assertEqual(sent_payload['data']['course_url'], 'https://maven.com/alexey-grigorev/from-rag-to-agents')
         self.assert_verification_qr(sent_payload['data'], 'https://aishippinglabs.com/certificates/preview')
+
+    @patch('integrations.services.banner_generator.certificates.render_direct_pdf_bytes')
+    def test_ai_hero_uses_its_own_template_with_a_verification_qr(self, render):
+        course = SimpleNamespace(
+            title='7-Day AI Agents Crash-Course', slug='aihero', enroll_url='',
+            aisl_extension=SimpleNamespace(certificate_template='ai-hero-certificate'),
+        )
+        render.return_value = b'%PDF-1.4'
+        render_certificate_preview_pdf(recipient_name='Owner', course=course)
+        payload = render.call_args.kwargs
+        self.assertEqual(payload['template'], 'ai-hero-certificate')
+        self.assert_verification_qr(payload['data'], 'https://aishippinglabs.com/certificates/preview')
+
+    def test_unknown_course_needs_an_explicit_template(self):
+        course = _fake_course()
+        course.aisl_extension.certificate_template = ''
+        with self.assertRaisesRegex(BannerGeneratorError, 'No certificate template'):
+            render_certificate_preview_pdf(recipient_name='Owner', course=course)
 
     def test_buildcamp_payload_preserves_qr_override(self):
         payload = build_certificate_payload(

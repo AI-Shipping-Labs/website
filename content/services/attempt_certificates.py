@@ -151,6 +151,8 @@ class AISLAttemptCertificateAdapter:
             user_id=submission.user_id,
             course=self.course,
         )
+        if cert.submission_id != submission.pk:
+            raise ValueError(f'Certificate {cert.pk} must be completed from its original submission.')
         return self._render_to_s3(cert, course=self.course)
 
     def persist_attachment(self, submission, credential, attachment_url):
@@ -159,6 +161,7 @@ class AISLAttemptCertificateAdapter:
                 pk=credential.certificate_id,
                 user_id=submission.user_id,
                 course=self.course,
+                submission_id=submission.pk,
                 pdf_url='',
                 revoked_at__isnull=True,
             ).update(pdf_url=attachment_url)

@@ -986,6 +986,12 @@ def _package_relay_base_url():
         return os.getenv('RELAY_BASE_URL', '')
 
 
+def _package_coursework_deadline_start_at():
+    from content.services.deadline_configuration import configured_deadline_start
+
+    return configured_deadline_start()
+
+
 def _package_relay_api_key():
     try:
         from integrations.config import get_config
@@ -1053,6 +1059,8 @@ COMMUNITY_BASE = {
     # (AISL issues CourseCertificate); it persists to the learner's
     # curriculum enrollment via content.services.coursework_bridge.
     'COURSEWORK_STUDIO_ENABLED': False,
+    'COURSEWORK_DEADLINE_BACKEND': 'content.services.coursework_deadlines',
+    'COURSEWORK_DEADLINE_START_AT': _package_coursework_deadline_start_at,
     'COURSEWORK_MEMBER_API_ENABLED': False,
     'COURSEWORK_PROJECT_CERTIFICATE_NAME_FIELD': True,
     # Review links in coursework mail point at AISL course routes. The hook

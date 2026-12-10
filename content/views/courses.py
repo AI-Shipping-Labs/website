@@ -7,6 +7,7 @@ from community_base.homework_steps.state import homework_state_for
 from community_base.homework_steps.views import handle_stepper
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db.models import Prefetch
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -1705,11 +1706,14 @@ def _handle_homework_submission_post(request, unit, *, cohort=None):
 
     answers_by_question_id = parse_submission_post(request.POST, homework)
     homework_link = request.POST.get('homework_link', '').strip()
-    save_submission(
-        homework, request.user,
-        homework_link=homework_link,
-        answers_by_question_id=answers_by_question_id,
-    )
+    try:
+        save_submission(
+            homework, request.user, homework_link=homework_link,
+            answers_by_question_id=answers_by_question_id, enforce_window=True,
+        )
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return redirect(unit_url)
     if homework.stepper_enabled:
         completion_service.mark_completed(request.user, unit)
         from community_base.homework_steps.services import clear_draft

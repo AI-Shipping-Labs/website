@@ -2,6 +2,7 @@
 
 import logging
 from datetime import timedelta
+from functools import partial
 
 from django.utils import timezone
 
@@ -53,12 +54,15 @@ class PeerReviewService:
         return form_course_batches(course, PeerReviewService._assign_reviews)
 
     @staticmethod
-    def form_batches_for_project(project):
+    def form_batches_for_project(project, *, send_email=True, now=None, review_due_override=None):
         """Form review assignments for one CourseProject."""
         if project.is_self_paced:
             return PeerReviewService.form_self_paced_batches_for_project(project)
+        assign = PeerReviewService._assign_reviews
+        if not send_email:
+            assign = partial(assign, send_email=False)
         return form_dated_project_batch(
-            project.course, project, PeerReviewService._assign_reviews,
+            project.course, project, assign, now=now, review_due_override=review_due_override,
         )
 
     @staticmethod
@@ -69,7 +73,7 @@ class PeerReviewService:
         )
 
     @staticmethod
-    def _assign_reviews(course, submissions, project=None, *, no_deadline=False):
+    def _assign_reviews(course, submissions, project=None, *, no_deadline=False, send_email=True):
         """Assign peer reviews using round-robin.
 
         Each student gets assigned `peer_review_count` other submissions to
@@ -95,7 +99,9 @@ class PeerReviewService:
         reviews_created = PeerReviewService._create_review_assignments(
             submissions, review_count,
         )
-        PeerReviewService._notify_batch_ready(course, submissions, deadline, project)
+        PeerReviewService._notify_batch_ready(
+            course, submissions, deadline, project, send_email=send_email,
+        )
         return reviews_created
 
     @staticmethod
@@ -127,7 +133,7 @@ class PeerReviewService:
         return reviews_created
 
     @staticmethod
-    def _notify_batch_ready(course, submissions, deadline, project=None):
+    def _notify_batch_ready(course, submissions, deadline, project=None, *, send_email=True):
         """Send on-platform notifications and emails when a batch is formed."""
         notify_batch_ready(
             course,
@@ -135,6 +141,7 @@ class PeerReviewService:
             deadline,
             PeerReviewService._batch_ready_body,
             project=project,
+            send_email=send_email,
         )
 
     @staticmethod

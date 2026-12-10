@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from api.safety import error_response
+from content.models import CourseProject, PeerReview
 from content.services.peer_review_service import PeerReviewService
 
 
@@ -156,8 +157,16 @@ def _resolve_update_fields(request, review, body, draft):
     return (feedback, scores, legacy_score), None
 
 
+@transaction.atomic
 def apply_peer_review_update(request, review, body):
     """Validate and persist a draft or completed peer review update."""
+    project_id = review.submission.course_project_id
+    locked_project = None
+    if project_id:
+        locked_project = CourseProject.objects.select_for_update().get(pk=project_id)
+    review.refresh_from_db(from_queryset=PeerReview.objects.select_for_update())
+    if locked_project is not None:
+        review.submission.course_project = locked_project
     window_err = _check_window(review)
     if window_err is not None:
         return window_err

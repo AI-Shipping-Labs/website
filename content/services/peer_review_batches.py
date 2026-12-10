@@ -1,5 +1,6 @@
 """Review pool selection for dated, legacy, and self-paced attempts."""
 
+from community_base.coursework.deadlines import effective_deadline
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -13,15 +14,28 @@ def _add(summary, submissions, reviews):
     summary['reviews_assigned'] += reviews
 
 
-def form_dated_project_batch(course, project, assign_reviews):
-    """Form round-robin review assignments for one dated project attempt."""
+@transaction.atomic
+def form_dated_project_batch(course, project, assign_reviews, *, now=None, review_due_override=None):
+    """Lock the attempt before assigning its waiting submissions."""
+    locked = CourseProject.objects.select_for_update(of=('self',)).select_related('cohort').get(pk=project.pk)
+    summary = _form_locked_batch(course, locked, assign_reviews, now, review_due_override)
+    project.state = locked.state
+    return summary
+
+
+def _form_locked_batch(course, project, assign_reviews, now, review_due_override):
     summary = {'batched': 0, 'reviews_assigned': 0}
     if project.is_self_paced:
         return summary
     if project.state != ProjectState.COLLECTING_SUBMISSIONS:
         return summary
-    if project.submission_due_at is None or project.submission_due_at > timezone.now():
+    cutoff = project.submission_due_at
+    if project.cohort_id:
+        cutoff = effective_deadline(cutoff)
+    if cutoff is None or cutoff > (now or timezone.now()):
         return summary
+    if review_due_override is not None:
+        project.review_due_at = review_due_override
     waiting = ProjectSubmission.objects.filter(
         course=course,
         course_project=project,

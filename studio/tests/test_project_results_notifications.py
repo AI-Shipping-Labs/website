@@ -4,6 +4,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from community_base.coursework.models import ProjectResultsNotification
+from community_base.coursework.project_results_notifications import send_project_results_notifications
 from community_base.mail.jobs import deliver as deliver_job
 from community_base.mail.models import EmailDelivery
 from django.contrib.auth import get_user_model
@@ -120,8 +121,12 @@ class AISLProjectResultsNotificationTests(TestCase):
         self.client.post(other_send_url)
         self.assertEqual(EmailDelivery.objects.count(), 0)
 
-        # Explicit send queues exactly the 2 submitters of attempt-1.
-        self.client.post(send_url)
+        # A pre-upgrade notification remains visible and the Studio send
+        # deduplicates it while keeping existing delivery retries available.
+        send_project_results_notifications(self.project, actor=self.staff)
+        with patch('content.services.deadline_notices.submit_transient_list') as submit:
+            self.client.post(send_url)
+            submit.assert_not_called()
         self.assertEqual(ProjectResultsNotification.objects.count(), 1)
         deliveries = list(
             EmailDelivery.objects.filter(purpose='coursework.project_results').order_by('id'),
@@ -156,3 +161,28 @@ class AISLProjectResultsNotificationTests(TestCase):
             EmailDelivery.objects.filter(purpose='coursework.project_results').count(),
             3,
         )
+
+
+    @patch('studio.views.peer_reviews.project_results_relay_url', return_value='https://relay.example.com/email-activity/')
+    @patch('content.services.deadline_notices.submit_transient_list')
+    def test_staff_send_uses_single_relay_batch_and_shows_its_receipt(self, submit, _relay_url):
+        def relay_ack(**call):
+            return {
+                'idempotency_key': call['idempotency_key'],
+                'created_count': 2,
+                'idempotent_replay_count': 0,
+                'skipped': [{'reason': 'suppressed'}],
+            }
+
+        submit.side_effect = relay_ack
+        url_args = {'course_id': self.course.pk, 'project_id': self.project.pk}
+        send_url = reverse('studio_peer_review_results_notifications_send', kwargs=url_args)
+        preview_url = reverse('studio_peer_review_results_notifications', kwargs=url_args)
+        self.client.force_login(self.staff)
+        self.client.post(send_url)
+        self.client.post(send_url)
+        submit.assert_called_once()
+        self.assertEqual(EmailDelivery.objects.count(), 0)
+        response = self.client.get(preview_url)
+        self.assertContains(response, '1 queued, 1 skipped.')
+        self.assertContains(response, 'https://relay.example.com/email-activity/')

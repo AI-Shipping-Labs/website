@@ -30,6 +30,7 @@ instead.
 """
 
 
+from community_base.coursework.deadlines import deadline_is_due
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -109,18 +110,10 @@ class Homework(SourceMetadataMixin, models.Model):
 
     @property
     def is_accepting_submissions(self):
-        """True while ``state == OPEN``, matching cmp parity (issue #1917).
-
-        The deadline is informational: a dated cohort may keep submitting
-        past ``due_date`` until an operator flips ``state`` to ``CLOSED``
-        or ``SCORED`` (``HomeworkAdmin`` exposes the flip; sync never
-        writes ``state``, so a manual close survives re-syncs). This
-        restores the donor's ``state``-only gate -- the ``due_date``
-        clause #1683 tranche 1 added as a stopgap (no operator surface
-        back then) is gone. ``is_past_due`` carries the display-only
-        "Was due" wording.
-        """
-        return self.state == HomeworkState.OPEN
+        """Keep manually managed and undated homework open until staff close it."""
+        if self.state != HomeworkState.OPEN:
+            return False
+        return self.is_self_paced or not deadline_is_due(self.due_date, timezone.now())
 
     @property
     def is_past_due(self):

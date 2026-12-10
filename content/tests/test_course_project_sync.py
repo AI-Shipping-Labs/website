@@ -16,6 +16,7 @@ from content.models.peer_review import (
     ProjectSubmission,
 )
 from content.sync_parsers.common import GitHubSyncError
+from content.sync_parsers.families.course_certificates import assign_initial_certificate_template
 from content.sync_parsers.families.courses import _build_course_defaults, _sync_course_projects
 
 
@@ -298,3 +299,18 @@ class CourseProjectAttemptSyncTest(TestCase):
             malformed.full_clean()
         self.assertTrue(malformed.is_submission_open(timezone.now()))
         self.assertFalse(malformed.is_review_open(timezone.now()))
+
+
+class InitialCertificateTemplateAssignmentTest(TestCase):
+    def test_import_assignment_is_course_and_source_specific_and_preserves_operator_choices(self):
+        course = Course.objects.create(title='AI Hero', slug='aihero')
+        assign_initial_certificate_template(course, 'another/aihero')
+        self.assertEqual(Course.objects.get(pk=course.pk).aisl_extension.certificate_template, '')
+        assign_initial_certificate_template(course, 'AI-Shipping-Labs/content')
+        extension = Course.objects.get(pk=course.pk).aisl_extension
+        self.assertEqual(extension.certificate_template, 'ai-hero-certificate')
+        extension.certificate_template = 'operator-selected-aihero-template'
+        extension.save(update_fields=['certificate_template'])
+        assign_initial_certificate_template(course, 'AI-Shipping-Labs/content')
+        extension.refresh_from_db()
+        self.assertEqual(extension.certificate_template, 'operator-selected-aihero-template')

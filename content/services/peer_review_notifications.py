@@ -58,7 +58,7 @@ def notify_batch_ready_email(course, submission, review_count, deadline, project
         return None
 
 
-def notify_batch_ready(course, submissions, deadline, body_builder, project=None):
+def notify_batch_ready(course, submissions, deadline, body_builder, project=None, *, send_email=True):
     """Send on-platform notifications and emails when a batch is formed."""
     from content.models import PeerReview
     from notifications.models import Notification
@@ -85,9 +85,10 @@ def notify_batch_ready(course, submissions, deadline, body_builder, project=None
                 'Failed to send batch ready notification for submission %s',
                 submission.pk,
             )
-        notify_batch_ready_email(
-            course, submission, review_count, deadline, project=project,
-        )
+        if send_email:
+            notify_batch_ready_email(
+                course, submission, review_count, deadline, project=project,
+            )
 
 
 def notify_reviews_complete(submission):

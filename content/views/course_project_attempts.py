@@ -1,5 +1,6 @@
 """Learner pages for dated course project attempts."""
 
+from django.db import transaction
 from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -32,6 +33,7 @@ from content.services.peer_review_service import PeerReviewService
 from content.services.project_criteria import criteria_summary, settle_completion
 from content.services.project_form_adapter import (
     REMOVAL_UNAVAILABLE_MESSAGE,
+    ProjectSubmissionClosed,
     build_submission_form,
     certificate_cohort,
     lookup_curriculum_enrollment,
@@ -165,7 +167,10 @@ def _handle_attempt_submit(
     context['project_form'] = form
     if not form.is_valid():
         return render(request, 'content/peer_review/submit.html', context, status=400)
-    submission, _created = form.save()
+    try:
+        submission, _created = form.save()
+    except ProjectSubmissionClosed as error:
+        return HttpResponseForbidden(str(error))
     context['commit_notice'] = form.commit_notice
     reader = project_reader_context(
         request, course, project, nav_page=AttemptNavPage(SUBMIT_PAGE),
@@ -192,7 +197,10 @@ def _handle_update_commit(
         certificate_cohort=cert_cohort,
         commit_id_enabled=False, resolve_commit=True,
     )
-    ok, message = update_commit_action(form, submission)
+    try:
+        ok, message = update_commit_action(form, submission)
+    except ProjectSubmissionClosed as error:
+        return HttpResponseForbidden(str(error))
     context.update(
         project_form=form, submission=submission,
         commit_notice=message,
@@ -249,18 +257,24 @@ def attempt_review_form(request, slug, attempt_slug, submission_id):
     return render(request, 'content/peer_review/review_form.html', context)
 
 
+@transaction.atomic
 def _autosave_draft(request, project, review):
     """JSON autosave of the form state; a submitted review is not changed."""
+    project = CourseProject.objects.select_for_update().get(pk=project.pk)
     if not project.is_review_open(timezone.now()):
         return JsonResponse({'saved': False, 'error': 'closed'}, status=403)
+    review.refresh_from_db(from_queryset=PeerReview.objects.select_for_update())
     saved = save_draft(review, project.evaluation_criteria, request.POST)
     return JsonResponse({'saved': saved, 'submitted': review.is_complete})
 
 
+@transaction.atomic
 def _complete_attempt_review(request, project, submission, review, context):
+    project = CourseProject.objects.select_for_update().get(pk=project.pk)
     if not project.is_review_open(timezone.now()):
         context['error'] = 'Peer review is not open for this project.'
         return render(request, 'content/peer_review/review_form.html', context, status=403)
+    review.refresh_from_db(from_queryset=PeerReview.objects.select_for_update())
     form, complete = save_review(review, project.evaluation_criteria, request.POST)
     if not complete:
         context.update(evaluation=form, feedback_value=form['feedback'], error=missing_criteria_message(form['missing_titles']))

@@ -2,7 +2,9 @@
 
 import logging
 
-from content.models.peer_review import ProjectState
+from django.db import transaction
+
+from content.models.peer_review import CourseProject, ProjectState
 
 logger = logging.getLogger(__name__)
 
@@ -22,12 +24,14 @@ def parse_state(value):
     )
 
 
+@transaction.atomic
 def set_project_state(project, state, *, actor=None):
     """Move ``project`` to ``state``; returns the previous state."""
     state = ProjectState(state)
     if project.is_self_paced:
         raise ProjectStateError('Self-paced attempts have no project state.')
-    previous = project.state
+    previous = CourseProject.objects.select_for_update().values_list('state', flat=True).get(pk=project.pk)
+    project.state = previous
     if previous == state:
         return previous
     if state == ProjectState.COMPLETED and previous != ProjectState.PEER_REVIEWING:

@@ -243,14 +243,13 @@ class ProjectMentorshipCapAndPaymentLinkTest(TierSetupMixin, TestCase):
             own_resp["Location"].startswith("https://buy.stripe.com/test_ment_y?")
         )
 
-    def test_anonymous_public_cta_preserves_registration_vat_and_prices(self):
+    def test_anonymous_public_cta_preserves_registration_and_prices(self):
         pricing = self.client.get("/membership")
         mentorship_item = _find_tier_entry(pricing.context["tiers_data"], "mentorship")
         self.assertNotIn("buy.stripe.com", mentorship_item["payment_link_monthly"])
         self.assertNotIn("buy.stripe.com", mentorship_item["payment_link_annual"])
         self.assertIn("/accounts/register/", mentorship_item["payment_link_monthly"])
         self.assertIn("/accounts/register/", mentorship_item["payment_link_annual"])
-        self.assertContains(pricing, "VAT included")
         self.assertContains(pricing, "&euro;300")
         self.assertContains(pricing, 'data-annual="3000"')
 
@@ -299,10 +298,8 @@ class ProjectMentorshipCapAndPaymentLinkTest(TierSetupMixin, TestCase):
         pricing = self.client.get("/membership")
         mentorship_item = _find_tier_entry(pricing.context["tiers_data"], "mentorship")
         self.assertEqual(mentorship_item["state"]["action_kind"], "disabled")
-        self.assertEqual(
-            mentorship_item["state"]["action_label"],
-            "Full (5/5 places taken)",
-        )
+        self.assertEqual(mentorship_item["state"]["action_label"], "Full")
+        self.assertFalse(mentorship_item["state"]["note"])
         resp = self.client.post("/payments/checkout/mentorship/monthly")
         self.assertEqual(resp.status_code, 302)
         self.assertIn("checkout_error=existing_subscription", resp["Location"])

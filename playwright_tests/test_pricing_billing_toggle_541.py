@@ -47,7 +47,7 @@ PRICING_TIERS = [
         "level": 40,
         "price_eur_month": 300,
         "price_eur_year": 3000,
-        "description": "Monthly private project review with Alexey.",
+        "description": "Monthly private project review with Alexey. VAT included.",
         "features": ["Everything in Premium", "Monthly private review with Alexey"],
     },
 ]
@@ -86,8 +86,12 @@ def _paid_prices(page):
 
 
 def _assert_mentorship_vat_note(page):
-    mentorship = page.locator('[data-tier-card="mentorship"]')
-    expect(mentorship).to_contain_text("VAT included")
+    # VAT is disclosed inside the card's description copy, not as an extra row.
+    description = page.locator(
+        '[data-tier-card="mentorship"] p', has_text="VAT included"
+    )
+    expect(description).to_have_count(1)
+    expect(description).to_be_visible()
 
 
 def _billing_control_metrics(page):

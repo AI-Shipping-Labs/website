@@ -181,7 +181,7 @@ def test_pricing_mobile_carousel_free_copy_and_desktop_grid(django_server, page)
     )
     mentorship_card = page.locator('[data-tier-card="mentorship"]')
     expect(mentorship_card.get_by_role("heading", name="Project Mentorship")).to_be_visible()
-    expect(mentorship_card.get_by_test_id("pricing-mentorship-vat-note")).to_be_visible()
+    expect(mentorship_card.locator(".tier-price")).to_be_visible()
     expect(mentorship_card.get_by_role("link", name="Join")).to_be_visible()
     _screenshot(page, '[data-tier-card="mentorship"]', "pricing-mobile-mentorship")
 

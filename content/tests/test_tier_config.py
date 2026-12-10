@@ -449,7 +449,7 @@ class MembershipViewIntegrationTest(TestCase):
             [
                 'Everything in Premium',
                 'Monthly private review with Alexey',
-                'Limited to 5 places across monthly and annual plans',
+                'Only 5 places',
             ],
         )
 

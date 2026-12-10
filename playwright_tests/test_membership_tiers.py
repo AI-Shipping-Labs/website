@@ -17,6 +17,7 @@ Usage:
 
 import pytest
 from django.conf import settings
+from playwright.sync_api import expect
 
 from scripts.browser_journey_policy import browser_journey
 
@@ -108,14 +109,13 @@ EXPECTED_TIERS = [
         "monthly": 300,
         "annual": 3000,
         "description": (
-            "Monthly private project review with Alexey for one active AI "
-            "project. Limited to 5 places across monthly and annual plans "
-            "(VAT included)."
+            "Work directly with Alexey on one active AI project with structured "
+            "monthly reviews. VAT included."
         ),
         "features": [
             "Everything in Premium",
             "Monthly private review with Alexey",
-            "Limited to 5 places across monthly and annual plans",
+            "Only 5 places",
         ],
     },
 ]
@@ -816,7 +816,7 @@ class TestScenario9CumulativeFeatureLists:
         for expected in [
             "Everything in Premium",
             "Monthly private review with Alexey",
-            "Limited to 5 initial places",
+            "Only 5 places",
         ]:
             assert expected in features_text, (
                 f"Project Mentorship tier missing feature: {expected}"
@@ -968,7 +968,8 @@ class TestScenario11ProjectMentorship:
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
         mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
-        assert "Full (5/5 places taken)" in mentorship_card.inner_text()
+        expect(mentorship_card.get_by_text("Full", exact=True)).to_be_visible()
+        expect(mentorship_card).not_to_contain_text("waitlist")
         assert mentorship_card.locator("a").count() == 0
 
     @browser_journey

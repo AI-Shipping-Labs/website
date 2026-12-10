@@ -12,9 +12,15 @@ from django.utils import timezone
 
 from accounts.templatetags.accounts_extras import button_classes
 from content.models import SiteConfig
+from content.sync_parsers.families.tiers import _sync_tier_fields
 from events.models import Event
+from payments.models import Tier
 from plans.models import Sprint
-from tests.fixtures import TierSetupMixin, set_membership
+from tests.fixtures import (
+    TierSetupMixin,
+    create_user_with_membership,
+    set_membership,
+)
 
 HOME_TEMPLATE = Path(settings.BASE_DIR) / 'templates' / 'home.html'
 
@@ -28,6 +34,49 @@ def _anchor_with_testid(source, testid):
     if match is None:
         raise AssertionError(f'Could not find anchor with data-testid={testid!r}')
     return match.group(0)
+
+
+def _tier_card_html(source, slug):
+    """Return one rendered tier card, from its opening div to its closing div."""
+    marker = f'data-tier-card="{slug}"'
+    start = source.rfind('<div', 0, source.index(marker))
+    depth = 0
+    for match in re.finditer(r'</?div\b', source[start:]):
+        if match.group(0) == '<div':
+            depth += 1
+        else:
+            depth -= 1
+        if depth == 0:
+            return source[start:start + match.end()]
+    raise AssertionError(f'Tier card {slug!r} never closes')
+
+
+def _card_skeleton(card):
+    """Return tag names with class strings: a card's layout without its content."""
+    single_item = re.sub(
+        r'(<li\b.*?</li>)(?:\s*<li\b.*?</li>)+', r'\1', card, flags=re.DOTALL
+    )
+    without_positioning = re.sub(
+        r'<p\b[^>]*>[^<]*</p>\s*(?=<a\b)', '', single_item
+    )
+    skeleton = []
+    tags = re.findall(r'<([a-z0-9]+)\b([^>]*)>', without_positioning)
+    for tag_name, attributes in tags:
+        class_value = ''
+        class_match = re.search(r'\bclass="([^"]*)"', attributes)
+        if class_match is not None:
+            class_value = class_match.group(1)
+        skeleton.append((tag_name, class_value))
+    return skeleton
+
+
+def _feature_texts(card):
+    """Return the bullets rendered in a tier card's feature list."""
+    feature_list = re.search(r'<ul\b.*?</ul>', card, re.DOTALL)
+    if feature_list is None:
+        raise AssertionError('Tier card has no feature list')
+    pattern = r'<span\b[^>]*>(.*?)</span>'
+    return re.findall(pattern, feature_list.group(0), re.DOTALL)
 
 
 HOME_CTA_OWNERS = {
@@ -99,6 +148,23 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         start = tier.index(f'data-tier-card="{slug}"')
         end = tier.find('data-tier-card="', start + 1)
         return tier[start:end if end != -1 else len(tier)]
+
+    def _rendered_card(self, path, slug):
+        return _tier_card_html(self._body(self.client.get(path)), slug)
+
+    def _sync_fixture_onto_tier_rows(self):
+        """Copy yaml-managed columns onto Tier rows, as the content sync does."""
+        _sync_tier_fields(SiteConfig.objects.get(key='tiers').data)
+
+    def _fill_mentorship_cap(self):
+        mentorship_tier = Tier.objects.get(slug='mentorship')
+        for index in range(5):
+            create_user_with_membership(
+                email=f'funnel-cap-{index}@test.com',
+                password='pw',
+                tier=mentorship_tier,
+                subscription_id=f'sub_funnel_cap_{index}',
+            )
 
     def test_changed_home_ctas_use_the_documented_button_owner(self):
         source = HOME_TEMPLATE.read_text(encoding='utf-8')
@@ -251,7 +317,6 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
             self.assertIn(f'&euro;{price}', card)
             self.assertIn('data-link-annual=', card)
             if slug == 'mentorship':
-                self.assertIn('VAT included', card)
                 self.assertIn('/accounts/register/?next=/membership%3Fbilling%3Dmonthly', card)
                 self.assertNotIn('buy.stripe.com', card)
             else:
@@ -265,18 +330,58 @@ class HomepageFunnelTest(TierSetupMixin, TestCase):
         self.assertNotContains(pricing, 'data-testid="inline-register-card"')
         self.assertNotContains(pricing, 'data-testid="home-join-free-section"')
 
-    def test_mentorship_fallback_shows_price_and_capacity_once(self):
+    def test_mentorship_card_reuses_the_premium_card_layout(self):
+        self._sync_fixture_onto_tier_rows()
+
+        for path in ('/', '/membership'):
+            with self.subTest(path=path):
+                body = self._body(self.client.get(path))
+                self.assertEqual(
+                    _card_skeleton(_tier_card_html(body, 'mentorship')),
+                    _card_skeleton(_tier_card_html(body, 'premium')),
+                )
+
+    def test_mentorship_card_lists_places_once_and_discloses_vat_in_copy(self):
+        self._sync_fixture_onto_tier_rows()
+
+        for path in ('/', '/membership'):
+            with self.subTest(path=path):
+                card = self._rendered_card(path, 'mentorship')
+
+                self.assertEqual(_feature_texts(card)[-1], 'Only 5 places')
+                self.assertEqual(card.count('Only 5 places'), 1)
+                self.assertNotIn('places left', card)
+                self.assertNotIn('places taken', card)
+                vat_copy = re.search(r'<p\b[^>]*>([^<]*VAT included[^<]*)</p>', card)
+                self.assertIsNotNone(vat_copy)
+                self.assertTrue(vat_copy.group(1).startswith('Work directly with Alexey'))
+                self.assertEqual(card.count('VAT included'), 1)
+
+    def test_mentorship_fallback_lists_places_once_as_a_feature(self):
         config = SiteConfig.objects.get(key='tiers')
         config.data = [tier for tier in config.data if tier['stripe_key'] != 'mentorship']
         config.save(update_fields=['data'])
+        places_copy = 'Limited to 5 places across monthly and annual plans'
 
         card = self._card(self.client.get('/'), 'mentorship')
 
-        self.assertEqual(card.count('VAT included'), 1)
-        self.assertEqual(card.count('5 of 5 places left'), 1)
-        self.assertEqual(card.count('Everything in Premium'), 1)
-        self.assertNotIn('Limited to 5 places across monthly and annual plans', card)
+        self.assertEqual(_feature_texts(card)[-1], places_copy)
+        self.assertEqual(card.count(places_copy), 1)
+        self.assertNotIn('places left', card)
         self.assertIn('45-min call', card)
+
+    def test_pricing_cards_show_the_standard_disabled_action_when_cap_is_full(self):
+        self._sync_fixture_onto_tier_rows()
+        self._fill_mentorship_cap()
+
+        for path in ('/', '/membership'):
+            with self.subTest(path=path):
+                card = self._rendered_card(path, 'mentorship')
+                self.assertNotIn('<a ', card)
+                self.assertIsNotNone(re.search(r'>\s*Full\s*</span>', card))
+                self.assertEqual(card.count('Only 5 places'), 1)
+                self.assertNotIn('places are taken', card)
+                self.assertNotIn('waitlist', card)
 
     def test_upcoming_section_is_live_schedule_and_omitted_when_empty(self):
         empty = self.client.get('/')

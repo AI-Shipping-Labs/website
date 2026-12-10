@@ -44,16 +44,11 @@ def _apply_mentorship_state(tier_state, mentorship_cap, user, membership):
     if is_current_mentorship:
         return tier_state
     if mentorship_cap['is_full']:
-        active = mentorship_cap['active_count']
-        capacity = mentorship_cap['capacity']
         return {
             **tier_state,
             'action_kind': 'disabled',
-            'action_label': f'Full ({active}/{capacity} places taken)',
-            'note': (
-                f'All {capacity} places are taken. '
-                'Contact support to join the waitlist.'
-            ),
+            'action_label': 'Full',
+            'note': '',
         }
     has_active_paid_sub = (
         user.is_authenticated
@@ -198,9 +193,6 @@ def _build_tier_entry(
     monthly_link, annual_link, checkout_is_bound = _resolve_tier_links(
         tier, stripe_links, prefilled_email, is_monthly_only, tier_state,
     )
-    cap_context = None
-    if tier.slug == 'mentorship':
-        cap_context = mentorship_cap
 
     return {
         'tier': tier,
@@ -208,7 +200,6 @@ def _build_tier_entry(
         'payment_link_annual': annual_link,
         'checkout_is_bound': checkout_is_bound,
         'is_monthly_only': is_monthly_only,
-        'mentorship_cap': cap_context,
         'state': tier_state,
     }
 
@@ -243,7 +234,6 @@ def build_membership_payment_context(user, *, checkout_error_code=''):
 
     return {
         'tiers_data': tiers_data,
-        'mentorship_cap': mentorship_cap,
         'stripe_checkout_enabled': False,
         'is_paid_member': is_paid_member,
         'prefilled_email': prefilled_email,

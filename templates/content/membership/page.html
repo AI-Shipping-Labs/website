@@ -109,12 +109,6 @@
               <h2 class="text-lg font-semibold text-foreground">{{ item.tier.name }}</h2>
               {% if item.state.badge %}
               {% member_label_badge item.state.badge tone="neutral" %}
-              {% elif item.mentorship_cap %}
-                {% if item.mentorship_cap.is_full %}
-                {% member_label_badge "Full" tone="neutral" size="sm" testid="pricing-mentorship-cap-badge" %}
-                {% else %}
-                {% member_label_badge item.mentorship_cap.places_label tone="neutral" size="sm" testid="pricing-mentorship-cap-badge" %}
-                {% endif %}
               {% endif %}
             </div>
           </div>
@@ -134,9 +128,6 @@
                     data-annual="{{ item.tier.price_eur_year }}">&euro;{{ item.tier.price_eur_month }}</span>
               <span class="ml-2 text-muted-foreground tier-period">/month</span>
             </div>
-            {% if item.tier.slug == 'mentorship' %}
-            <p class="mt-1 text-xs text-muted-foreground" data-testid="pricing-mentorship-vat-note">VAT included</p>
-            {% endif %}
             {% else %}
             <div class="flex items-baseline">
               <span class="text-4xl font-semibold text-foreground">&euro;0</span>

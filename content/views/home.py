@@ -246,12 +246,11 @@ def _mentorship_fallback_tier():
     if tier is None:
         return None
     features = [{'text': 'Everything in Premium', 'included': True}]
-    # The card already shows the current number of places in its badge.
+    # Older tier rows also repeat the capacity in the description.
     capacity_copy = 'Limited to 5 places across monthly and annual plans'
-    repeated_features = {'Everything in Premium', capacity_copy}
     for item in tier.features:
         text = str(item).strip()
-        if text and text not in repeated_features:
+        if text and text != 'Everything in Premium':
             features.append({'text': text, 'included': True})
     return {
         'name': tier.name,
@@ -268,8 +267,8 @@ def _mentorship_fallback_tier():
     }
 
 
-def _build_home_tiers(stripe_links, mentorship_cap):
-    """Assemble public paid tiers with links and mentorship cap state."""
+def _build_home_tiers(stripe_links, mentorship_is_full):
+    """Assemble public paid tiers with payment links and availability."""
     tiers_with_links = []
     seen_keys = set()
     for tier in get_tiers_with_features():
@@ -277,20 +276,16 @@ def _build_home_tiers(stripe_links, mentorship_cap):
         if key in ('free', 'basic'):
             continue
         seen_keys.add(key)
-        tiers_with_links.append(
-            _decorate_home_tier(tier, stripe_links, mentorship_cap)
-        )
+        tiers_with_links.append(_decorate_home_tier(tier, stripe_links, mentorship_is_full))
     if 'mentorship' not in seen_keys:
         fallback = _mentorship_fallback_tier()
         if fallback is not None:
-            tiers_with_links.append(
-                _decorate_home_tier(fallback, stripe_links, mentorship_cap)
-            )
+            tiers_with_links.append(_decorate_home_tier(fallback, stripe_links, mentorship_is_full))
     return tiers_with_links
 
 
-def _decorate_home_tier(tier, stripe_links, mentorship_cap):
-    """Attach payment links, monthly-only flag, and cap state to a home tier."""
+def _decorate_home_tier(tier, stripe_links, mentorship_is_full):
+    """Attach payment links and action state to a home tier."""
     tier_copy = dict(tier)
     key = tier_copy['stripe_key']
     is_monthly_only = tier_copy.get('price_annual') is None
@@ -306,12 +301,7 @@ def _decorate_home_tier(tier, stripe_links, mentorship_cap):
     tier_copy['payment_link_monthly'] = monthly_link
     tier_copy['payment_link_annual'] = annual_link
     tier_copy['is_monthly_only'] = is_monthly_only
-    if key == 'mentorship':
-        tier_copy['mentorship_cap'] = mentorship_cap
-        tier_copy['is_mentorship_full'] = mentorship_cap['is_full']
-    else:
-        tier_copy['mentorship_cap'] = None
-        tier_copy['is_mentorship_full'] = False
+    tier_copy['is_full'] = key == 'mentorship' and mentorship_is_full
     return tier_copy
 
 
@@ -340,8 +330,7 @@ def _public_home(request):
 
     # Add payment links to tiers
     stripe_links = get_stripe_payment_links()
-    mentorship_cap = get_mentorship_cap_status()
-    tiers_with_links = _build_home_tiers(stripe_links, mentorship_cap)
+    tiers_with_links = _build_home_tiers(stripe_links, get_mentorship_cap_status()['is_full'])
 
     featured_sprint = _get_featured_homepage_sprint()
 

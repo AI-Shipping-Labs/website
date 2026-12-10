@@ -43,12 +43,14 @@ def create_checkout_binding(request, tier_slug, billing_period):
         return _checkout_recovery_redirect("tier_unavailable")
 
     membership = Membership.for_user(request.user)
-    has_active_paid_sub = bool(
+    has_existing_contract = bool(
         membership.subscription_id
-        and membership.tier is not None
-        and membership.tier.level > 0
+        or (
+            membership.tier is not None
+            and membership.tier.slug == "mentorship"
+        )
     )
-    if has_active_paid_sub:
+    if has_existing_contract:
         return _checkout_recovery_redirect("existing_subscription")
 
     if tier.slug == "mentorship":

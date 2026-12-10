@@ -180,6 +180,8 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
                     [{"price": expected_price, "quantity": 1}],
                 )
                 self.assertEqual(params["automatic_tax"], {"enabled": True})
+                self.assertEqual(params["billing_address_collection"], "required")
+                self.assertEqual(params["adaptive_pricing"], {"enabled": False})
                 self.assertFalse(params["allow_promotion_codes"])
                 self.assertEqual(params["customer_email"], f"free-{period}@test.com")
                 self.assertTrue(params["client_reference_id"].startswith("aisl_cb_"))
@@ -256,7 +258,7 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
         self.assertNotIn("buy.stripe.com", mentorship_item["payment_link_annual"])
         self.assertContains(pricing, "VAT included")
 
-    def test_paid_member_gets_server_gated_upgrade_instead_of_portal(self):
+    def test_paid_member_sees_portal_and_is_blocked_from_duplicate_checkout(self):
         paid_user = create_user_with_membership(
             email="paid-main@test.com",
             password="pw",
@@ -271,64 +273,35 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
             for item in pricing.context["tiers_data"]
             if item["tier"].slug == "mentorship"
         )
-        self.assertEqual(mentorship_item["state"]["action_kind"], "mentorship_upgrade")
-        self.assertEqual(mentorship_item["state"]["action_label"], "Upgrade")
+        self.assertEqual(mentorship_item["state"]["action_kind"], "portal")
         self.assertEqual(
-            mentorship_item["payment_link_monthly"],
-            "/payments/mentorship/upgrade/monthly",
+            mentorship_item["state"]["action_label"],
+            "Manage Subscription",
+        )
+        self.assertIn(
+            "after your current term ends",
+            mentorship_item["state"]["note"],
+        )
+
+        # Direct new-checkout POST is blocked for both intervals to keep one active contract.
+        for period in ("monthly", "annual"):
+            response = self.client.post(f"/payments/checkout/mentorship/{period}")
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("checkout_error=existing_subscription", response["Location"])
+
+        # In-place upgrade route does not exist and never mutates the subscription.
+        self.assertEqual(
+            self.client.get("/payments/mentorship/upgrade/annual").status_code,
+            404,
         )
         self.assertEqual(
-            mentorship_item["payment_link_annual"],
-            "/payments/mentorship/upgrade/annual",
-        )
-
-        # Direct new-checkout POST still blocked to prevent double billing.
-        response = self.client.post("/payments/checkout/mentorship/monthly")
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("checkout_error=existing_subscription", response["Location"])
-
-        # GET preview shows non-charging VAT-inclusive invoice preview.
-        mock_client = MagicMock()
-        mock_client.subscriptions.retrieve.return_value = {
-            "id": "sub_main_active",
-            "customer": "cus_main_123",
-            "items": {"data": [{"id": "si_main_1"}]},
-        }
-        mock_client.invoices.create_preview.return_value = {
-            "amount_due": 250000,
-            "total": 250000,
-            "total_taxes": [{"amount": 39916}],
-            "currency": "eur",
-        }
-        with patch(
-            "payments.services.mentorship_checkout._get_stripe_client",
-            return_value=mock_client,
-        ):
-            preview_resp = self.client.get("/payments/mentorship/upgrade/annual")
-        self.assertEqual(preview_resp.status_code, 200)
-        self.assertContains(preview_resp, "Confirm your upgrade")
-        self.assertContains(preview_resp, "VAT included")
-        self.assertContains(preview_resp, "€2,500.00")
-        mock_client.subscriptions.update.assert_not_called()
-
-        # POST executes in-place subscription update under shared cap lock.
-        with patch(
-            "payments.services.mentorship_checkout._get_stripe_client",
-            return_value=mock_client,
-        ):
-            upgrade_resp = self.client.post("/payments/mentorship/upgrade/annual")
-        self.assertEqual(upgrade_resp.status_code, 302)
-        self.assertEqual(upgrade_resp["Location"], "/account/")
-        mock_client.subscriptions.update.assert_called_once()
-        update_params = mock_client.subscriptions.update.call_args.kwargs["params"]
-        self.assertEqual(
-            update_params["items"],
-            [{"id": "si_main_1", "price": "price_ment_y_live"}],
+            self.client.post("/payments/mentorship/upgrade/annual").status_code,
+            404,
         )
         paid_user.membership.refresh_from_db()
-        self.assertEqual(paid_user.membership.tier, self.mentorship_tier)
+        self.assertEqual(paid_user.membership.tier, self.main_tier)
 
-    def test_paid_member_upgrade_blocked_when_cap_is_reached(self):
+    def test_paid_member_sees_full_when_cap_is_reached(self):
         for idx in range(5):
             create_user_with_membership(
                 email=f"cap-paid-{idx}@test.com",
@@ -356,9 +329,9 @@ class ProjectMentorshipCapAndCheckoutTest(TierSetupMixin, TestCase):
             "Full (5/5 places taken)",
         )
 
-        resp = self.client.post("/payments/mentorship/upgrade/monthly")
+        resp = self.client.post("/payments/checkout/mentorship/monthly")
         self.assertEqual(resp.status_code, 302)
-        self.assertIn("checkout_error=mentorship_full", resp["Location"])
+        self.assertIn("checkout_error=existing_subscription", resp["Location"])
 
 
 class ProjectMentorshipResolutionAndSyncTest(TierSetupMixin, TestCase):

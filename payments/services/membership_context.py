@@ -7,7 +7,7 @@ from integrations.config import get_config
 from payments.models import Membership, Tier
 from payments.services.mentorship_cap import get_mentorship_cap_status
 from payments.stripe_links import get_stripe_payment_links
-from payments.tier_state import build_tier_state
+from payments.tier_state import build_tier_state, format_period_end
 
 CHECKOUT_ERRORS = {
     'temporarily_unavailable': (
@@ -27,8 +27,8 @@ CHECKOUT_ERRORS = {
         'choose another tier or contact support to join the waitlist.'
     ),
     'existing_subscription': (
-        'You already have an active subscription. Please use Manage '
-        'Subscription to switch plans without double billing.'
+        'You already have an active subscription. Manage or cancel it in '
+        'Manage Subscription first, then join after your current term ends.'
     ),
 }
 
@@ -61,17 +61,35 @@ def _apply_mentorship_state(tier_state, mentorship_cap, user, membership):
         and bool(membership.subscription_id)
         and membership.tier is not None
         and membership.tier.level > 0
-        and not (
+    )
+    if has_active_paid_sub and tier_state['action_kind'] == 'portal':
+        is_pending_cancel = (
             membership.pending_tier is not None
             and membership.pending_tier.slug == 'free'
         )
-    )
-    if has_active_paid_sub and tier_state['action_kind'] == 'portal':
+        if is_pending_cancel:
+            end_label = format_period_end(membership.billing_period_end)
+            if end_label:
+                note = (
+                    f'Your current plan ends on {end_label}. '
+                    'Join Project Mentorship after your current term ends.'
+                )
+            else:
+                note = (
+                    'Your current plan is scheduled to end. '
+                    'Join Project Mentorship after your current term ends.'
+                )
+        else:
+            note = (
+                'Your current plan continues until it ends. Cancel in '
+                'Manage Subscription first, then join Project Mentorship '
+                'after your current term ends.'
+            )
         return {
             **tier_state,
-            'action_kind': 'mentorship_upgrade',
-            'action_label': 'Upgrade',
-            'note': '',
+            'action_kind': 'portal',
+            'action_label': 'Manage Subscription',
+            'note': note,
         }
     return tier_state
 
@@ -112,16 +130,6 @@ def _normalize_tier_state(tier, user, membership, tier_state, mentorship_cap):
 
 def _resolve_mentorship_links(tier_state, prefilled_email):
     """Return server-gated links for Project Mentorship (never static links)."""
-    if tier_state['action_kind'] == 'mentorship_upgrade':
-        monthly_link = reverse(
-            'mentorship_upgrade',
-            kwargs={'billing_period': 'monthly'},
-        )
-        annual_link = reverse(
-            'mentorship_upgrade',
-            kwargs={'billing_period': 'annual'},
-        )
-        return monthly_link, annual_link, False
     if prefilled_email:
         monthly_link = reverse(
             'checkout_binding_create',

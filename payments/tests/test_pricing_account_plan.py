@@ -83,8 +83,9 @@ class PricingAccountPlanStateTest(TestCase):
         self.assertEqual(states["main"]["action_kind"], "portal")
         self.assertEqual(states["premium"]["action_label"], "Manage Subscription")
         self.assertEqual(states["premium"]["action_kind"], "portal")
-        self.assertEqual(states["mentorship"]["action_label"], "Upgrade")
-        self.assertEqual(states["mentorship"]["action_kind"], "mentorship_upgrade")
+        self.assertEqual(states["mentorship"]["action_label"], "Manage Subscription")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
+        self.assertIn("after your current term ends", states["mentorship"]["note"])
 
     def test_main_member_sees_lower_tier_as_downgrade_not_join(self):
         user = self._user("main-pricing@test.com", self.main, "sub_main")
@@ -97,8 +98,9 @@ class PricingAccountPlanStateTest(TestCase):
         self.assertEqual(states["premium"]["action_label"], "Manage Subscription")
         self.assertEqual(states["premium"]["action_kind"], "portal")
         self.assertEqual(states["premium"]["note"], "")
-        self.assertEqual(states["mentorship"]["action_label"], "Upgrade")
-        self.assertEqual(states["mentorship"]["action_kind"], "mentorship_upgrade")
+        self.assertEqual(states["mentorship"]["action_label"], "Manage Subscription")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
+        self.assertIn("after your current term ends", states["mentorship"]["note"])
 
     def test_premium_member_sees_lower_paid_tiers_as_management(self):
         user = self._user("premium-pricing@test.com", self.premium, "sub_premium")
@@ -109,8 +111,9 @@ class PricingAccountPlanStateTest(TestCase):
         self.assertEqual(states["main"]["action_label"], "Downgrade")
         self.assertEqual(states["main"]["action_kind"], "portal")
         self.assertEqual(states["main"]["note"], "")
-        self.assertEqual(states["mentorship"]["action_label"], "Upgrade")
-        self.assertEqual(states["mentorship"]["action_kind"], "mentorship_upgrade")
+        self.assertEqual(states["mentorship"]["action_label"], "Manage Subscription")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
+        self.assertIn("after your current term ends", states["mentorship"]["note"])
 
     def test_pending_cancellation_shows_access_ending_without_join_prompts(self):
         user = self._user(
@@ -150,7 +153,7 @@ class PricingAccountPlanStateTest(TestCase):
         self.assertIn("Base subscription", states["main"]["note"])
         self.assertEqual(states["premium"]["badge"], "Temporary access")
         self.assertEqual(states["premium"]["action_kind"], "portal")
-        self.assertEqual(states["mentorship"]["action_kind"], "mentorship_upgrade")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
         self.assertTrue(response.context["is_paid_member"])
         self.assertContains(response, "Temporary access")
 

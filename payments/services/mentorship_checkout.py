@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from integrations.config import get_config
-from payments.models import CheckoutAccountBinding, Tier
+from payments.models import CheckoutAccountBinding
 from payments.services.mentorship_cap import (
     MENTORSHIP_CHECKOUT_HOLD_MINUTES,
     get_mentorship_cap_status,
@@ -17,7 +17,6 @@ from payments.services.mentorship_cap import (
     revoke_user_mentorship_holds,
 )
 from payments.services.stripe_client import (
-    _first_subscription_item,
     _get_stripe_client,
     stripe_get,
 )
@@ -29,22 +28,6 @@ logger = logging.getLogger(__name__)
 class MentorshipCheckoutResult:
     checkout_url: str = ""
     session_id: str = ""
-    error_code: str = ""
-
-
-@dataclass(frozen=True)
-class MentorshipUpgradePreview:
-    amount_due_cents: int
-    total_cents: int
-    tax_cents: int
-    currency: str
-    price_id: str
-    subscription_item_id: str
-
-
-@dataclass(frozen=True)
-class MentorshipUpgradeResult:
-    upgraded: bool = False
     error_code: str = ""
 
 
@@ -81,6 +64,8 @@ def _build_checkout_params(
         "mode": "subscription",
         "line_items": [{"price": price_id, "quantity": 1}],
         "automatic_tax": {"enabled": True},
+        "billing_address_collection": "required",
+        "adaptive_pricing": {"enabled": False},
         "allow_promotion_codes": False,
         "client_reference_id": reference,
         "expires_at": int(expires_at.timestamp()),
@@ -91,6 +76,7 @@ def _build_checkout_params(
     }
     if membership.stripe_customer_id:
         params["customer"] = membership.stripe_customer_id
+        params["customer_update"] = {"address": "auto"}
     else:
         params["customer_email"] = user.email
     return params
@@ -174,120 +160,6 @@ def _reserve_and_create_session(
             checkout_url=session_url,
             session_id=session_id,
         )
-
-
-def _extract_subscription_target(subscription):
-    item = _first_subscription_item(subscription)
-    item_id = stripe_get(item, "id", "") if item is not None else ""
-    customer = stripe_get(subscription, "customer", "")
-    if isinstance(customer, dict):
-        customer = customer.get("id", "")
-    return item_id, customer
-
-
-def _sum_invoice_tax_cents(invoice):
-    total_taxes = stripe_get(invoice, "total_taxes")
-    if isinstance(total_taxes, list):
-        total = 0
-        for entry in total_taxes:
-            amount = stripe_get(entry, "amount", 0)
-            if isinstance(amount, int):
-                total += amount
-        return total
-    tax_value = stripe_get(invoice, "tax", 0)
-    if isinstance(tax_value, int):
-        return tax_value
-    return 0
-
-
-def preview_mentorship_upgrade(*, user, membership, billing_period):
-    """Fetch a non-charging Stripe invoice preview for a gated upgrade."""
-    if not get_config("STRIPE_SECRET_KEY", ""):
-        return None, "tier_unavailable"
-    tier = Tier.objects.filter(slug="mentorship").first()
-    if tier is None:
-        return None, "tier_unavailable"
-    price_id = resolve_mentorship_price_id(tier, billing_period)
-    if not price_id:
-        return None, "tier_unavailable"
-    if get_mentorship_cap_status(exclude_user_id=user.pk)["is_full"]:
-        return None, "mentorship_full"
-    try:
-        client = _get_stripe_client()
-        sub = client.subscriptions.retrieve(membership.subscription_id)
-        item_id, customer_id = _extract_subscription_target(sub)
-        if not item_id or not customer_id:
-            return None, "temporarily_unavailable"
-        invoice = client.invoices.create_preview(
-            params={
-                "customer": customer_id,
-                "subscription": membership.subscription_id,
-                "subscription_details": {
-                    "items": [{"id": item_id, "price": price_id}],
-                    "proration_behavior": "create_prorations",
-                },
-            }
-        )
-    except stripe.StripeError:
-        logger.exception(
-            "Stripe upgrade preview failed for mentorship user=%s",
-            user.pk,
-        )
-        return None, "temporarily_unavailable"
-    return (
-        MentorshipUpgradePreview(
-            amount_due_cents=int(stripe_get(invoice, "amount_due", 0) or 0),
-            total_cents=int(stripe_get(invoice, "total", 0) or 0),
-            tax_cents=_sum_invoice_tax_cents(invoice),
-            currency=str(stripe_get(invoice, "currency", "eur") or "eur").upper(),
-            price_id=price_id,
-            subscription_item_id=item_id,
-        ),
-        "",
-    )
-
-
-def execute_mentorship_upgrade(*, user, membership, billing_period, now=None):
-    """Upgrade an existing paid subscription under the shared mentorship cap."""
-    if not get_config("STRIPE_SECRET_KEY", ""):
-        return MentorshipUpgradeResult(error_code="tier_unavailable")
-    if now is None:
-        now = timezone.now()
-    with transaction.atomic():
-        tier = lock_mentorship_tier()
-        price_id = resolve_mentorship_price_id(tier, billing_period)
-        if not price_id:
-            return MentorshipUpgradeResult(error_code="tier_unavailable")
-        if get_mentorship_cap_status(now=now, exclude_user_id=user.pk)["is_full"]:
-            return MentorshipUpgradeResult(error_code="mentorship_full")
-        try:
-            client = _get_stripe_client()
-            sub = client.subscriptions.retrieve(membership.subscription_id)
-            item_id, _customer_id = _extract_subscription_target(sub)
-            if not item_id:
-                return MentorshipUpgradeResult(error_code="temporarily_unavailable")
-            client.subscriptions.update(
-                membership.subscription_id,
-                params={
-                    "items": [{"id": item_id, "price": price_id}],
-                    "proration_behavior": "create_prorations",
-                    "metadata": {
-                        "tier_slug": "mentorship",
-                        "billing_period": billing_period,
-                        "user_id": str(user.pk),
-                    },
-                },
-            )
-        except stripe.StripeError:
-            logger.exception(
-                "Stripe subscription upgrade failed for mentorship user=%s",
-                user.pk,
-            )
-            return MentorshipUpgradeResult(error_code="temporarily_unavailable")
-        membership.tier = tier
-        membership.save(update_fields=["tier"])
-        revoke_user_mentorship_holds(user, now=now)
-        return MentorshipUpgradeResult(upgraded=True)
 
 
 def handle_checkout_expired(session_data):

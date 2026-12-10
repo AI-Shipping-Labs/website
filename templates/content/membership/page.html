@@ -179,14 +179,6 @@
                data-action="manage-subscription">
               {{ item.state.action_label }}
             </a>
-            {% elif item.state.action_kind == 'mentorship_upgrade' %}
-            <a href="{{ item.payment_link_annual }}"
-               class="tier-cta-link {% button_classes 'secondary' size='lg' extra='w-full' %}"
-               data-link-monthly="{{ item.payment_link_monthly }}"
-               data-link-annual="{{ item.payment_link_annual }}"
-               data-testid="pricing-mentorship-upgrade-cta">
-              {{ item.state.action_label }}
-            </a>
             {% else %}
             {% if item.checkout_is_bound %}
             <form method="post" action="{% if item.is_monthly_only %}{{ item.payment_link_monthly }}{% else %}{{ item.payment_link_annual }}{% endif %}"

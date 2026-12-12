@@ -20,6 +20,7 @@ from content.views.sitemap import sitemap
 from email_app.urls import api_urlpatterns as email_api_urlpatterns
 from notifications.urls import api_urlpatterns as notification_api_urlpatterns
 from notifications.urls import page_urlpatterns as notification_page_urlpatterns
+from website.bing_site_auth import bing_site_auth_xml
 from website.indexnow import indexnow_key_txt
 from website.robots import robots_txt
 
@@ -83,6 +84,7 @@ urlpatterns = [
     path('', include(notification_page_urlpatterns)),
     path('register', signup_redirect_view, name='register_shortcut'),
     path('robots.txt', robots_txt, name='robots_txt'),
+    path('BingSiteAuth.xml', bing_site_auth_xml, name='bing_site_auth_xml'),
     path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
     re_path(
         r'^(?P<key>[A-Za-z0-9-]{8,128})\.txt$',

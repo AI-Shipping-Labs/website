@@ -41,6 +41,7 @@
       <tr>
         <th class="{% studio_list_class 'th' %}">Title</th>
         <th class="{% studio_list_class 'th' %}">Cohort</th>
+        <th class="{% studio_list_class 'th' %}">Audience</th>
         <th class="{% studio_list_class 'th' %}">Status</th>
         <th class="{% studio_list_class 'th' %}">Author</th>
         <th class="{% studio_list_class 'th' %}">Published</th>
@@ -53,6 +54,7 @@
       <tr class="{% studio_list_class 'row' %}" data-testid="announcement-row">
         <td class="px-6 py-4 text-sm font-medium text-foreground" data-testid="announcement-title">{{ announcement.title }}</td>
         <td class="px-6 py-4 text-sm text-muted-foreground" data-testid="announcement-cohort">{{ announcement.cohort.name|default:'No cohort' }}</td>
+        <td class="px-6 py-4 text-sm text-muted-foreground" data-testid="announcement-audience">{% if announcement.course_project %}project {{ announcement.course_project.slug }}{% elif announcement.homework %}homework {{ announcement.homework.slug }}{% else %}whole cohort{% endif %}</td>
         <td class="px-6 py-4" data-testid="announcement-status">
           {% if announcement.status == 'published' %}
           {% studio_status_badge 'published' 'Published' %}
@@ -88,6 +90,7 @@
       <tr>
         <th class="{% studio_list_class 'th' %}">Title</th>
         <th class="{% studio_list_class 'th' %}">Cohort</th>
+        <th class="{% studio_list_class 'th' %}">Audience</th>
         <th class="{% studio_list_class 'th' %}">Status</th>
         <th class="{% studio_list_class 'th' %}">Author</th>
         <th class="{% studio_list_class 'th' %}">Published</th>
@@ -97,7 +100,7 @@
     </thead>
     <tbody class="{% studio_list_class 'tbody' %}">
       {% url 'studio_course_announcement_list' course_id=course.pk as list_clear_url %}
-      {% studio_empty_state 'filter' entity_label='announcement' entity_label_plural='announcements' clear_url=list_clear_url colspan=7 %}
+      {% studio_empty_state 'filter' entity_label='announcement' entity_label_plural='announcements' clear_url=list_clear_url colspan=8 %}
     </tbody>
   </table>
 </div>

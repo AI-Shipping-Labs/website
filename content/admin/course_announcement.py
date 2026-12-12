@@ -14,6 +14,8 @@ class CourseAnnouncementAdmin(admin.ModelAdmin):
         'title',
         'course',
         'cohort',
+        'course_project',
+        'homework',
         'status',
         'author',
         'published_at',
@@ -22,10 +24,12 @@ class CourseAnnouncementAdmin(admin.ModelAdmin):
     ]
     list_filter = ['status', 'course', 'cohort']
     search_fields = ['title', 'body', 'course__title', 'author__email']
-    raw_id_fields = ['course', 'cohort', 'author']
+    raw_id_fields = ['course', 'cohort', 'course_project', 'homework', 'author']
     readonly_fields = [
         'course',
         'cohort',
+        'course_project',
+        'homework',
         'title',
         'body',
         'author',

@@ -33,6 +33,13 @@ from api.utils import (
 from content.models import Course
 from content.models.cohort import Cohort
 from content.models.course_announcement import CourseAnnouncement
+from content.services.course_announcement_audiences import (
+    resolve_course_project,
+    resolve_homework,
+)
+from content.services.course_announcements import (
+    _UNSET as _SERVICE_UNSET,
+)
 from content.services.course_announcements import (
     recipient_enrollments,
     recipient_preview,
@@ -40,7 +47,10 @@ from content.services.course_announcements import (
 )
 from content.services.course_cohorts import get_course_cohort_by_key
 
-_WRITABLE_FIELDS = ('title', 'body', 'status', 'cohort', 'cohort_id')
+_WRITABLE_FIELDS = (
+    'title', 'body', 'status', 'cohort', 'cohort_id',
+    'project', 'project_id', 'homework', 'homework_id',
+)
 # Request-only guard, never stored: see ``_recipient_count_mismatch``.
 _CONTROL_FIELDS = ('expected_recipient_count',)
 _ALLOWED_FIELDS = _WRITABLE_FIELDS + _CONTROL_FIELDS
@@ -53,6 +63,11 @@ _ANNOUNCEMENT_EXAMPLE = {
     'id': 12,
     'course': 'ai-dev-tools',
     'cohort': {'id': 7, 'external_key': '4', 'name': 'Cohort 4'},
+    'audience': {
+        'kind': 'project_submitters',
+        'project': {'id': 3, 'slug': 'attempt-1'},
+        'homework': None,
+    },
     'title': 'Week 2 office hours moved',
     'body': '**Tomorrow** we meet at 18:00 CET.',
     'author_email': 'admin@test.com',
@@ -85,13 +100,11 @@ def _parse_expected_recipient_count(data):
     return None
 
 
-def _recipient_count_mismatch(data, *, previous_status, status, cohort):
-    """409 when a first publish would email a different count than previewed.
-
-    Only checked when the request publishes a draft and the caller sent
-    ``expected_recipient_count``; the count is the same query the email
-    worker fans out to.
-    """
+def _recipient_count_mismatch(
+    data, *, previous_status, status, cohort,
+    course_project=None, homework=None,
+):
+    """409 when a first publish would email a different count than previewed."""
     if 'expected_recipient_count' not in data:
         return None
     if status != CourseAnnouncement.STATUS_PUBLISHED:
@@ -99,12 +112,14 @@ def _recipient_count_mismatch(data, *, previous_status, status, cohort):
     if previous_status == CourseAnnouncement.STATUS_PUBLISHED:
         return None
     expected = data['expected_recipient_count']
-    actual = recipient_enrollments(cohort).count()
+    actual = recipient_enrollments(
+        cohort, course_project=course_project, homework=homework,
+    ).count()
     if actual == expected:
         return None
     return error_response(
-        f'Recipient count changed: expected {expected}, the cohort now has '
-        f'{actual} recipients. Preview again before publishing.',
+        f'Recipient count changed: expected {expected}, the audience now '
+        f'has {actual} recipients. Preview again before publishing.',
         'recipient_count_mismatch',
         status=409,
         details={'expected': expected, 'actual': actual},
@@ -185,6 +200,102 @@ def _parse_cohort(course, data, *, required):
     if cohort is None:
         return None, _unknown_cohort_response('cohort_id', raw, course)
     return cohort, None
+
+
+def _parse_project_ref(course, data):
+    has_slug = 'project' in data
+    has_id = 'project_id' in data
+    if has_slug and has_id:
+        return None, validation_response(
+            {'field': 'project', 'expected': 'project or project_id'},
+            message='Send either project or project_id, not both',
+        )
+    if not has_slug and not has_id:
+        return None, None
+    if has_slug:
+        raw = data['project']
+        if not isinstance(raw, str) or not raw.strip():
+            return None, validation_response(
+                {'field': 'project', 'expected': 'project slug'},
+                message='project must be a project slug',
+            )
+        project = resolve_course_project(course, slug=raw)
+    else:
+        raw = data['project_id']
+        if isinstance(raw, bool) or not isinstance(raw, int):
+            return None, validation_response(
+                {'field': 'project_id', 'expected': 'integer'},
+                message='project_id must be an integer',
+            )
+        project = resolve_course_project(course, project_id=raw)
+    if project is None:
+        return None, validation_response(
+            {'field': 'project', 'value': raw},
+            message=f'Unknown project {raw!r} for course {course.slug!r}',
+        )
+    return project, None
+
+
+def _parse_homework_ref(course, data):
+    has_slug = 'homework' in data
+    has_id = 'homework_id' in data
+    if has_slug and has_id:
+        return None, validation_response(
+            {'field': 'homework', 'expected': 'homework or homework_id'},
+            message='Send either homework or homework_id, not both',
+        )
+    if not has_slug and not has_id:
+        return None, None
+    if has_slug:
+        raw = data['homework']
+        if not isinstance(raw, str) or not raw.strip():
+            return None, validation_response(
+                {'field': 'homework', 'expected': 'homework slug'},
+                message='homework must be a homework slug',
+            )
+        homework = resolve_homework(course, slug=raw)
+    else:
+        raw = data['homework_id']
+        if isinstance(raw, bool) or not isinstance(raw, int):
+            return None, validation_response(
+                {'field': 'homework_id', 'expected': 'integer'},
+                message='homework_id must be an integer',
+            )
+        homework = resolve_homework(course, homework_id=raw)
+    if homework is None:
+        return None, validation_response(
+            {'field': 'homework', 'value': raw},
+            message=f'Unknown homework {raw!r} for course {course.slug!r}',
+        )
+    return homework, None
+
+
+def _parse_audience(course, data, *, cohort=None):
+    project, error = _parse_project_ref(course, data)
+    if error is not None:
+        return None, None, error
+    homework, error = _parse_homework_ref(course, data)
+    if error is not None:
+        return None, None, error
+    if project is not None and homework is not None:
+        return None, None, validation_response(
+            {'field': 'project', 'expected': 'project or homework'},
+            message='Send either project or homework, not both',
+        )
+    if homework is not None and cohort is not None:
+        if homework.cohort_id != cohort.pk:
+            return None, None, validation_response(
+                {'field': 'homework', 'expected': 'homework of the cohort'},
+                message='Homework must belong to the announcement cohort',
+            )
+    if project is not None and cohort is not None:
+        scoped = project.cohort_id
+        if scoped is not None and scoped != cohort.pk:
+            return None, None, validation_response(
+                {'field': 'project', 'expected': 'project of the cohort'},
+                message='Project must belong to the announcement cohort',
+            )
+    return project, homework, None
 
 
 def _parse_title(raw, *, required=True):
@@ -277,9 +388,12 @@ def _parse_body(raw, *, required=True):
                 "Body: ``title``, ``body``, the target cohort as ``cohort`` "
                 "(its external key, the ``?cohort=`` value) or ``cohort_id``, "
                 "and optional ``status`` (``draft`` default). Only members "
-                "of that cohort see the announcement. ``status=published`` "
-                "uses the same first-publish email path as Studio: it emails "
-                "only the cohort's active enrollments."
+                "of that cohort see the announcement. Optional ``project`` "
+                "(slug) or ``project_id`` narrows the audience to that "
+                "project attempt's submitters; ``homework`` (slug) or "
+                "``homework_id`` narrows to that homework's submitters. "
+                "``status=published`` uses the same first-publish email path "
+                "as Studio: it emails only the audience's active enrollments."
             ),
             "request_body": {
                 "properties": {
@@ -295,6 +409,27 @@ def _parse_body(raw, *, required=True):
                     "cohort_id": {
                         "type": "integer",
                         "description": "Cohort id, instead of cohort.",
+                    },
+                    "project": {
+                        "type": "string",
+                        "description": (
+                            "Project attempt slug; email only its "
+                            "submitters."
+                        ),
+                    },
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project attempt id.",
+                    },
+                    "homework": {
+                        "type": "string",
+                        "description": (
+                            "Homework slug; email only its submitters."
+                        ),
+                    },
+                    "homework_id": {
+                        "type": "integer",
+                        "description": "Homework id.",
                     },
                     "status": {
                         "type": "string",
@@ -361,7 +496,9 @@ def course_announcements_collection(request, slug):
         rows = (
             CourseAnnouncement.objects
             .filter(course=course)
-            .select_related('course', 'author', 'cohort')
+            .select_related(
+                'course', 'author', 'cohort', 'course_project', 'homework',
+            )
             .order_by('-published_at', '-created_at')
         )
         status = request.GET.get('status')
@@ -410,11 +547,18 @@ def course_announcements_collection(request, slug):
     cohort, cohort_error = _parse_cohort(course, data, required=True)
     if cohort_error is not None:
         return cohort_error
+    project, homework, audience_error = _parse_audience(
+        course, data, cohort=cohort,
+    )
+    if audience_error is not None:
+        return audience_error
     mismatch = _recipient_count_mismatch(
         data,
         previous_status=CourseAnnouncement.STATUS_DRAFT,
         status=status,
         cohort=cohort,
+        course_project=project,
+        homework=homework,
     )
     if mismatch is not None:
         return mismatch
@@ -426,11 +570,60 @@ def course_announcements_collection(request, slug):
         status=status,
         author=request.user,
         cohort=cohort,
+        course_project=project,
+        homework=homework,
     )
     return JsonResponse(
         serialize_course_announcement(announcement),
         status=201,
     )
+
+
+_UNSET_AUDIENCE = object()
+
+
+def _parse_patch_audience(course, data, announcement):
+    """Resolve PATCH audience fields; null clears, missing keeps."""
+    project_keys = [key for key in ('project', 'project_id') if key in data]
+    homework_keys = [key for key in ('homework', 'homework_id') if key in data]
+    if len(project_keys) > 1 or len(homework_keys) > 1:
+        return None, None, validation_response(
+            {'field': 'project', 'expected': 'one project key'},
+            message='Send either project or project_id, not both',
+        )
+    if project_keys and data[project_keys[0]] is None:
+        project = None
+    elif project_keys:
+        subset = {project_keys[0]: data[project_keys[0]]}
+        project, error = _parse_project_ref(course, subset)
+        if error is not None:
+            return None, None, error
+    else:
+        project = _UNSET_AUDIENCE
+    if homework_keys and data[homework_keys[0]] is None:
+        homework = None
+    elif homework_keys:
+        subset = {homework_keys[0]: data[homework_keys[0]]}
+        homework, error = _parse_homework_ref(course, subset)
+        if error is not None:
+            return None, None, error
+    else:
+        homework = _UNSET_AUDIENCE
+    return project, homework, None
+
+
+def _audience_changed(announcement, project, homework):
+    if project is not _UNSET_AUDIENCE:
+        if (project is None) != (announcement.course_project_id is None):
+            return True
+        if project is not None and project.pk != announcement.course_project_id:
+            return True
+    if homework is not _UNSET_AUDIENCE:
+        if (homework is None) != (announcement.homework_id is None):
+            return True
+        if homework is not None and homework.pk != announcement.homework_id:
+            return True
+    return False
 
 
 @token_required
@@ -455,9 +648,13 @@ def course_announcements_collection(request, slug):
             "description": (
                 "Partial update of ``title``, ``body``, ``status``, and the "
                 "target cohort (``cohort`` external key or ``cohort_id``). "
-                "The cohort can change only while the announcement is a "
-                "draft, and publishing needs one. The first ``draft`` to "
-                "``published`` transition emails the cohort's active "
+                "Optional ``project``/``project_id`` or "
+                "``homework``/``homework_id`` narrows the audience to that "
+                "project attempt's or homework's submitters; send "
+                "``project``/``homework`` as null to clear back to the whole "
+                "cohort. The cohort can change only while the announcement "
+                "is a draft, and publishing needs one. The first ``draft`` "
+                "to ``published`` transition emails the audience's active "
                 "enrollments only; later publishes do not."
             ),
             "request_body": {
@@ -471,6 +668,26 @@ def course_announcements_collection(request, slug):
                     "cohort_id": {
                         "type": "integer",
                         "description": "Cohort id, instead of cohort.",
+                    },
+                    "project": {
+                        "type": "string",
+                        "description": (
+                            "Project attempt slug, or null to clear."
+                        ),
+                    },
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project attempt id.",
+                    },
+                    "homework": {
+                        "type": "string",
+                        "description": (
+                            "Homework slug, or null to clear."
+                        ),
+                    },
+                    "homework_id": {
+                        "type": "integer",
+                        "description": "Homework id.",
                     },
                     "status": {
                         "type": "string",
@@ -530,7 +747,9 @@ def course_announcement_detail(request, slug, announcement_id):
         return _unknown_course_response()
     announcement = (
         CourseAnnouncement.objects
-        .select_related('course', 'author', 'cohort')
+        .select_related(
+            'course', 'author', 'cohort', 'course_project', 'homework',
+        )
         .filter(pk=announcement_id, course=course)
         .first()
     )
@@ -576,6 +795,11 @@ def course_announcement_detail(request, slug, announcement_id):
     cohort, cohort_error = _parse_cohort(course, data, required=False)
     if cohort_error is not None:
         return cohort_error
+    project, homework, audience_error = _parse_patch_audience(
+        course, data, announcement,
+    )
+    if audience_error is not None:
+        return audience_error
     if (
         cohort is not None
         and cohort.pk != announcement.cohort_id
@@ -584,6 +808,24 @@ def course_announcement_detail(request, slug, announcement_id):
         return validation_response(
             {'field': 'cohort', 'expected': 'draft announcement'},
             message='Unpublish the announcement before changing its cohort',
+        )
+    if _audience_changed(announcement, project, homework):
+        if announcement.status == CourseAnnouncement.STATUS_PUBLISHED:
+            return validation_response(
+                {'field': 'project', 'expected': 'draft announcement'},
+                message='Unpublish the announcement before changing audience',
+            )
+    effective_cohort = cohort or announcement.cohort
+    effective_project = announcement.course_project
+    if project is not _UNSET_AUDIENCE:
+        effective_project = project
+    effective_homework = announcement.homework
+    if homework is not _UNSET_AUDIENCE:
+        effective_homework = homework
+    if effective_project is not None and effective_homework is not None:
+        return validation_response(
+            {'field': 'project', 'expected': 'project or homework'},
+            message='Send either project or homework, not both',
         )
     if (
         status == CourseAnnouncement.STATUS_PUBLISHED
@@ -598,7 +840,9 @@ def course_announcement_detail(request, slug, announcement_id):
         data,
         previous_status=announcement.status,
         status=status,
-        cohort=cohort if cohort is not None else announcement.cohort,
+        cohort=effective_cohort,
+        course_project=effective_project,
+        homework=effective_homework,
     )
     if mismatch is not None:
         return mismatch
@@ -609,6 +853,12 @@ def course_announcement_detail(request, slug, announcement_id):
         status=status,
         author=request.user,
         cohort=cohort,
+        course_project=(
+            _SERVICE_UNSET if project is _UNSET_AUDIENCE else project
+        ),
+        homework=(
+            _SERVICE_UNSET if homework is _UNSET_AUDIENCE else homework
+        ),
     )
     return JsonResponse(serialize_course_announcement(announcement), status=200)
 
@@ -642,18 +892,98 @@ def _parse_preview_cohort(request, course):
     return None, None
 
 
+def _parse_preview_audience(request, course, announcement):
+    """Preview ``?project=`` / ``?homework=`` overrides (slugs or ids)."""
+    project_keys = [key for key in ('project', 'project_id') if key in request.GET]
+    homework_keys = [key for key in ('homework', 'homework_id') if key in request.GET]
+    if len(project_keys) > 1 or len(homework_keys) > 1:
+        return None, None, validation_response(
+            {'field': 'project', 'expected': 'one project key'},
+            message='Send either project or project_id, not both',
+        )
+    project = announcement.course_project
+    homework = announcement.homework
+    if 'project' in request.GET:
+        project = resolve_course_project(course, slug=request.GET['project'])
+        if project is None:
+            return None, None, validation_response(
+                {'field': 'project', 'value': request.GET['project']},
+                message='Unknown project for course',
+            )
+    if 'project_id' in request.GET:
+        try:
+            project_id = int(request.GET['project_id'])
+        except ValueError:
+            return None, None, validation_response(
+                {'field': 'project_id', 'expected': 'integer'},
+                message='project_id must be an integer',
+            )
+        project = resolve_course_project(course, project_id=project_id)
+        if project is None:
+            return None, None, validation_response(
+                {'field': 'project_id', 'value': request.GET['project_id']},
+                message='Unknown project for course',
+            )
+    if 'homework' in request.GET:
+        homework = resolve_homework(course, slug=request.GET['homework'])
+        if homework is None:
+            return None, None, validation_response(
+                {'field': 'homework', 'value': request.GET['homework']},
+                message='Unknown homework for course',
+            )
+    if 'homework_id' in request.GET:
+        try:
+            homework_id = int(request.GET['homework_id'])
+        except ValueError:
+            return None, None, validation_response(
+                {'field': 'homework_id', 'expected': 'integer'},
+                message='homework_id must be an integer',
+            )
+        homework = resolve_homework(course, homework_id=homework_id)
+        if homework is None:
+            return None, None, validation_response(
+                {'field': 'homework_id', 'value': request.GET['homework_id']},
+                message='Unknown homework for course',
+            )
+    if project is not None and homework is not None:
+        if 'project' in request.GET or 'project_id' in request.GET:
+            if 'homework' in request.GET or 'homework_id' in request.GET:
+                return None, None, validation_response(
+                    {'field': 'project', 'expected': 'project or homework'},
+                    message='Send either project or homework, not both',
+                )
+        stored_both = (
+            announcement.course_project_id is not None
+            and announcement.homework_id is not None
+        )
+        if stored_both:
+            return None, None, validation_response(
+                {'field': 'project', 'expected': 'project or homework'},
+                message='Send either project or homework, not both',
+            )
+    return project, homework, None
+
+
 _PREVIEW_EXAMPLE = {
     'announcement_id': 12,
     'course': 'ai-buildcamp',
     'status': 'draft',
     'cohort': {'id': 1, 'external_key': '4', 'name': 'Cohort 4'},
     'stored_cohort_id': 1,
-    'recipient_count': 54,
+    'recipient_count': 9,
+    'recipient_emails': ['reviewer-1@test.com'],
+    'recipient_emails_truncated': False,
     'course_active_enrollment_count': 167,
     'course_cohort_count': 5,
     'email_queued_at': None,
     'will_email': True,
     'blocked_reason': None,
+    'audience': {
+        'kind': 'project_submitters',
+        'project': {'id': 3, 'slug': 'attempt-1'},
+        'homework': None,
+    },
+    'recipient_list_key': 'ai-buildcamp:@e:@project:attempt-1',
 }
 
 
@@ -667,14 +997,20 @@ _PREVIEW_EXAMPLE = {
         "GET": {
             "summary": "Recipient preview for a course announcement (staff-only)",
             "description": (
-                "Read-only: returns the exact number of learners the first "
-                "publish would email (active enrollments of active users in "
-                "the announcement's cohort) and the cohort's name. Sends "
-                "nothing and changes nothing. ``cohort=<external key>`` or "
-                "``cohort_id`` previews another cohort of the course (the one "
-                "a publish request would set). ``will_email`` is false with "
-                "``blocked_reason`` ``no_cohort``, ``already_published`` or "
-                "``already_emailed`` when publishing would email nobody. "
+                "Read-only: returns the exact number and email addresses "
+                "the first publish would email (active enrollments of "
+                "active users in the announcement's cohort, narrowed to "
+                "project or homework submitters when set) and the cohort's "
+                "name. Sends nothing and changes nothing. "
+                "``cohort=<external key>`` or ``cohort_id`` previews another "
+                "cohort; ``project``/``project_id`` or "
+                "``homework``/``homework_id`` previews a submitter audience. "
+                "``will_email`` is false with ``blocked_reason`` "
+                "``no_cohort``, ``already_published`` or ``already_emailed`` "
+                "when publishing would email nobody. "
+                "``recipient_list_key`` is the CMP-style audience key "
+                "(``{slug}:@e:@project:{slug}`` / "
+                "``{slug}:@e:@homework:{slug}``). "
                 "``course_active_enrollment_count`` is the whole-course "
                 "number for comparison; it is never an email audience."
             ),
@@ -689,6 +1025,26 @@ _PREVIEW_EXAMPLE = {
                     "required": False,
                     "description": "Preview this cohort id instead.",
                 },
+                "project": {
+                    "type": "string",
+                    "required": False,
+                    "description": "Preview this project slug's submitters.",
+                },
+                "project_id": {
+                    "type": "integer",
+                    "required": False,
+                    "description": "Preview this project id's submitters.",
+                },
+                "homework": {
+                    "type": "string",
+                    "required": False,
+                    "description": "Preview this homework slug's submitters.",
+                },
+                "homework_id": {
+                    "type": "integer",
+                    "required": False,
+                    "description": "Preview this homework id's submitters.",
+                },
             },
             "responses": {
                 200: {
@@ -696,7 +1052,7 @@ _PREVIEW_EXAMPLE = {
                     "example": _PREVIEW_EXAMPLE,
                 },
                 404: {"description": "Course or announcement not found."},
-                422: {"description": "Unknown cohort."},
+                422: {"description": "Unknown cohort, project, or homework."},
             },
         },
     },
@@ -708,7 +1064,7 @@ def course_announcement_recipients(request, slug, announcement_id):
         return _unknown_course_response()
     announcement = (
         CourseAnnouncement.objects
-        .select_related('course', 'cohort')
+        .select_related('course', 'cohort', 'course_project', 'homework')
         .filter(pk=announcement_id, course=course)
         .first()
     )
@@ -717,6 +1073,14 @@ def course_announcement_recipients(request, slug, announcement_id):
     cohort, cohort_error = _parse_preview_cohort(request, course)
     if cohort_error is not None:
         return cohort_error
-    preview = recipient_preview(announcement, cohort=cohort)
+    project, homework, audience_error = _parse_preview_audience(
+        request, course, announcement,
+    )
+    if audience_error is not None:
+        return audience_error
+    preview = recipient_preview(
+        announcement, cohort=cohort,
+        course_project=project, homework=homework,
+    )
     preview['email_queued_at'] = isoformat_or_none(preview['email_queued_at'])
     return JsonResponse(preview, status=200)

@@ -31,6 +31,26 @@
       </select>
       <p class="mt-1 text-xs text-muted-foreground">Only members of this cohort see the announcement, and publishing emails only them.{% if cohort_locked %} Unpublish to change the cohort.{% endif %}</p>
     </div>
+    <div>
+      <label class="block text-sm font-medium text-foreground mb-1" for="announcement-project">Project submitters (optional)</label>
+      <select id="announcement-project" name="course_project_id" {% if audience_locked %}disabled{% endif %} data-testid="announcement-project-select" class="studio-select w-full bg-secondary border border-border rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent{% if audience_locked %} opacity-60{% endif %}">
+        <option value="" {% if not values.course_project_id %}selected{% endif %}>Whole cohort</option>
+        {% for project in course_projects %}
+        <option value="{{ project.pk }}" {% if values.course_project_id == project.pk|stringformat:'s' %}selected{% endif %}>{{ project.slug }}</option>
+        {% endfor %}
+      </select>
+      <p class="mt-1 text-xs text-muted-foreground">Email only people who submitted this project attempt.{% if audience_locked %} Unpublish to change the audience.{% endif %}</p>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-foreground mb-1" for="announcement-homework">Homework submitters (optional)</label>
+      <select id="announcement-homework" name="homework_id" {% if audience_locked %}disabled{% endif %} data-testid="announcement-homework-select" class="studio-select w-full bg-secondary border border-border rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent{% if audience_locked %} opacity-60{% endif %}">
+        <option value="" {% if not values.homework_id %}selected{% endif %}>Whole cohort</option>
+        {% for homework in homeworks %}
+        <option value="{{ homework.pk }}" {% if values.homework_id == homework.pk|stringformat:'s' %}selected{% endif %}>{{ homework.slug }} ({{ homework.cohort.name }})</option>
+        {% endfor %}
+      </select>
+      <p class="mt-1 text-xs text-muted-foreground">Email only people who submitted this homework. Choose a project or a homework, not both.</p>
+    </div>
     {% include "studio/includes/forms/title.html" with value=values.title %}
     {% include "studio/includes/forms/textarea.html" with label="Body (Markdown)" name="body" rows=12 value=values.body monospace=True %}
   </div>

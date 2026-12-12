@@ -19,6 +19,11 @@ from accounts.utils.user_checks import is_authenticated_user
 from content.models.cohort import Cohort, CohortEnrollment
 from content.models.course_announcement import CourseAnnouncement
 from content.models.enrollment import Enrollment
+from content.services.course_announcement_audiences import (
+    recipient_list_key_for,
+    submitter_emails,
+    submitter_enrollments,
+)
 from content.services.enrollment import is_enrolled
 from content.utils.markdown import render_markdown
 
@@ -37,6 +42,12 @@ PUBLISH_CONFIRM_UNKNOWN = (
 )
 
 
+PUBLISH_CONFIRM_SUBMITTERS = (
+    'Publish this announcement and email {n} submitters of {audience} '
+    'in {cohort}? This emails the submitters once and cannot be undone.'
+)
+
+
 def show_announcements_tab(user, course) -> bool:
     """True when the Announcements tab should render for ``user``."""
     if not is_authenticated_user(user):
@@ -49,16 +60,13 @@ def can_view_announcements(user, course) -> bool:
     return show_announcements_tab(user, course)
 
 
-def recipient_enrollments(cohort):
+def recipient_enrollments(cohort, *, course_project=None, homework=None):
     """Active course enrollments of active users who belong to ``cohort``."""
     if cohort is None:
         return Enrollment.objects.none()
-    return Enrollment.objects.filter(
-        course_id=cohort.course_id,
-        unenrolled_at__isnull=True,
-        user__is_active=True,
-        user__cohort_enrollments__cohort=cohort,
-    ).distinct()
+    return submitter_enrollments(
+        cohort, project=course_project, homework=homework,
+    )
 
 
 def course_active_enrollment_count(course_id) -> int:
@@ -85,16 +93,25 @@ def announcement_blocked_reason(announcement, cohort):
     return None
 
 
-def recipient_preview(announcement, *, cohort=None):
-    """Read-only recipient summary for publishing ``announcement``.
-
-    ``cohort`` previews a different cohort than the stored one (the cohort
-    a publish call would set); ``None`` uses the announcement's own cohort.
-    Never writes and never queues email.
-    """
+def recipient_preview(
+    announcement, *, cohort=None, course_project=None, homework=None,
+):
+    """Read-only recipient summary for publishing ``announcement``."""
     target = cohort if cohort is not None else announcement.cohort
+    project = course_project or announcement.course_project
+    work = homework or announcement.homework
     blocked = announcement_blocked_reason(announcement, target)
-    recipients = recipient_enrollments(target).count() if target else 0
+    if target is None:
+        count = 0
+        emails: list[str] = []
+        truncated = False
+    else:
+        count = recipient_enrollments(
+            target, course_project=project, homework=work,
+        ).count()
+        emails, truncated = submitter_emails(
+            target, project=project, homework=work,
+        )
     return {
         'announcement_id': announcement.pk,
         'course': announcement.course.slug,
@@ -105,7 +122,9 @@ def recipient_preview(announcement, *, cohort=None):
             'name': target.name,
         },
         'stored_cohort_id': announcement.cohort_id,
-        'recipient_count': recipients,
+        'recipient_count': count,
+        'recipient_emails': emails,
+        'recipient_emails_truncated': truncated,
         'course_active_enrollment_count': course_active_enrollment_count(
             announcement.course_id,
         ),
@@ -115,24 +134,67 @@ def recipient_preview(announcement, *, cohort=None):
         'email_queued_at': announcement.email_queued_at,
         'will_email': blocked is None,
         'blocked_reason': blocked,
+        'audience': _audience_payload(announcement, project, work),
+        'recipient_list_key': recipient_list_key_for(
+            announcement.course.slug, project=project, homework=work,
+        ),
     }
 
 
-def publish_confirm_message(cohort=None) -> str:
+def _audience_payload(announcement, project, homework):
+    if project is not None:
+        return {
+            'kind': 'project_submitters',
+            'project': {'id': project.pk, 'slug': project.slug},
+            'homework': None,
+            'stored_course_project_id': announcement.course_project_id,
+            'stored_homework_id': announcement.homework_id,
+        }
+    if homework is not None:
+        return {
+            'kind': 'homework_submitters',
+            'project': None,
+            'homework': {'id': homework.pk, 'slug': homework.slug},
+            'stored_course_project_id': announcement.course_project_id,
+            'stored_homework_id': announcement.homework_id,
+        }
+    return {
+        'kind': 'cohort',
+        'project': None,
+        'homework': None,
+        'stored_course_project_id': announcement.course_project_id,
+        'stored_homework_id': announcement.homework_id,
+    }
+
+
+def publish_confirm_message(
+    cohort=None, *, course_project=None, homework=None,
+) -> str:
     if cohort is None:
         return PUBLISH_CONFIRM_UNKNOWN
-    return PUBLISH_CONFIRM.format(
-        n=recipient_enrollments(cohort).count(), cohort=cohort.name,
-    )
+    count = recipient_enrollments(
+        cohort, course_project=course_project, homework=homework,
+    ).count()
+    if course_project is not None:
+        return PUBLISH_CONFIRM_SUBMITTERS.format(
+            n=count,
+            audience=f'project {course_project.slug}',
+            cohort=cohort.name,
+        )
+    if homework is not None:
+        return PUBLISH_CONFIRM_SUBMITTERS.format(
+            n=count,
+            audience=f'homework {homework.slug}',
+            cohort=cohort.name,
+        )
+    return PUBLISH_CONFIRM.format(n=count, cohort=cohort.name)
 
 
 def published_queryset(course, *, user=None, cohort=None):
-    """Published announcements of ``course`` visible to ``user``.
+    """Published announcements of ``course`` visible to ``user``."""
+    from content.models.homework import Submission
+    from content.models.peer_review import ProjectSubmission
 
-    Learners see only announcements of the cohorts they belong to. Staff
-    see every cohort's announcements, or only ``cohort``'s when they
-    preview one. ``user=None`` skips the audience filter.
-    """
     rows = CourseAnnouncement.objects.filter(
         course=course, status=CourseAnnouncement.STATUS_PUBLISHED,
     )
@@ -144,10 +206,32 @@ def published_queryset(course, *, user=None, cohort=None):
             rows = rows.filter(cohort_id__in=CohortEnrollment.objects.filter(
                 user=user, cohort__course=course,
             ).values('cohort_id'))
+            rows = rows.filter(
+                _learner_audience_query(user, ProjectSubmission, Submission),
+            )
     return (
         rows
-        .select_related('author', 'cohort')
+        .select_related('author', 'cohort', 'course_project', 'homework')
         .order_by('-published_at', '-created_at')
+    )
+
+
+def _learner_audience_query(user, ProjectSubmission, Submission):
+    """Learners see whole-cohort rows plus rows they submitted for."""
+    from django.db.models import Exists, OuterRef, Q
+
+    submitted_project = ProjectSubmission.objects.filter(
+        course_project=OuterRef('course_project'), user=user,
+    )
+    submitted_homework = Submission.objects.filter(
+        homework=OuterRef('homework'), student=user,
+    )
+    return (
+        Q(course_project__isnull=True, homework__isnull=True)
+        | Q(course_project__isnull=False, homework__isnull=True)
+        & Exists(submitted_project)
+        | Q(homework__isnull=False, course_project__isnull=True)
+        & Exists(submitted_homework)
     )
 
 
@@ -170,13 +254,14 @@ def attach_rendered_bodies(announcements):
     return announcements
 
 
+_UNSET = object()
+
+
 def save_announcement(
     announcement, *, title, body, status, author=None, cohort=None,
+    course_project=_UNSET, homework=_UNSET,
 ):
-    """Persist title/body/status/cohort and queue email on the first publish.
-
-    ``cohort=None`` keeps the announcement's current cohort.
-    """
+    """Persist title/body/status/cohort and queue email on the first publish."""
     previous_status = (
         announcement.status
         if announcement.pk
@@ -187,6 +272,10 @@ def save_announcement(
     announcement.status = status
     if cohort is not None:
         announcement.cohort = cohort
+    if course_project is not _UNSET:
+        announcement.course_project = course_project
+    if homework is not _UNSET:
+        announcement.homework = homework
     if author is not None and announcement.author_id is None:
         announcement.author = author
     if (
@@ -250,7 +339,7 @@ def send_course_announcement_email(announcement_id):
         announcement = (
             CourseAnnouncement.objects
             .select_for_update(of=('self',))
-            .select_related('course', 'cohort')
+            .select_related('course', 'cohort', 'course_project', 'homework')
             .filter(pk=announcement_id)
             .first()
         )
@@ -284,7 +373,11 @@ def send_course_announcement_email(announcement_id):
     sent = 0
     failed = 0
     enrollments = (
-        recipient_enrollments(announcement.cohort)
+        recipient_enrollments(
+            announcement.cohort,
+            course_project=announcement.course_project,
+            homework=announcement.homework,
+        )
         .select_related('user')
         .order_by('pk')
     )

@@ -5260,6 +5260,14 @@
                 "example": {
                   "announcements": [
                     {
+                      "audience": {
+                        "homework": null,
+                        "kind": "project_submitters",
+                        "project": {
+                          "id": 3,
+                          "slug": "attempt-1"
+                        }
+                      },
                       "author_email": "admin@test.com",
                       "body": "**Tomorrow** we meet at 18:00 CET.",
                       "cohort": {
@@ -5300,7 +5308,7 @@
         ]
       },
       "post": {
-        "description": "Body: ``title``, ``body``, the target cohort as ``cohort`` (its external key, the ``?cohort=`` value) or ``cohort_id``, and optional ``status`` (``draft`` default). Only members of that cohort see the announcement. ``status=published`` uses the same first-publish email path as Studio: it emails only the cohort's active enrollments.",
+        "description": "Body: ``title``, ``body``, the target cohort as ``cohort`` (its external key, the ``?cohort=`` value) or ``cohort_id``, and optional ``status`` (``draft`` default). Only members of that cohort see the announcement. Optional ``project`` (slug) or ``project_id`` narrows the audience to that project attempt's submitters; ``homework`` (slug) or ``homework_id`` narrows to that homework's submitters. ``status=published`` uses the same first-publish email path as Studio: it emails only the audience's active enrollments.",
         "parameters": [
           {
             "in": "path",
@@ -5337,6 +5345,22 @@
                     "description": "Optional publish guard, never stored: the recipient_count from the recipients preview. A first publish whose real count differs is refused with 409 recipient_count_mismatch.",
                     "type": "integer"
                   },
+                  "homework": {
+                    "description": "Homework slug; email only its submitters.",
+                    "type": "string"
+                  },
+                  "homework_id": {
+                    "description": "Homework id.",
+                    "type": "integer"
+                  },
+                  "project": {
+                    "description": "Project attempt slug; email only its submitters.",
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "description": "Project attempt id.",
+                    "type": "integer"
+                  },
                   "status": {
                     "enum": [
                       "draft",
@@ -5359,6 +5383,14 @@
             "content": {
               "application/json": {
                 "example": {
+                  "audience": {
+                    "homework": null,
+                    "kind": "project_submitters",
+                    "project": {
+                      "id": 3,
+                      "slug": "attempt-1"
+                    }
+                  },
                   "author_email": "admin@test.com",
                   "body": "**Tomorrow** we meet at 18:00 CET.",
                   "cohort": {
@@ -5458,6 +5490,14 @@
             "content": {
               "application/json": {
                 "example": {
+                  "audience": {
+                    "homework": null,
+                    "kind": "project_submitters",
+                    "project": {
+                      "id": 3,
+                      "slug": "attempt-1"
+                    }
+                  },
                   "author_email": "admin@test.com",
                   "body": "**Tomorrow** we meet at 18:00 CET.",
                   "cohort": {
@@ -5488,7 +5528,7 @@
         ]
       },
       "patch": {
-        "description": "Partial update of ``title``, ``body``, ``status``, and the target cohort (``cohort`` external key or ``cohort_id``). The cohort can change only while the announcement is a draft, and publishing needs one. The first ``draft`` to ``published`` transition emails the cohort's active enrollments only; later publishes do not.",
+        "description": "Partial update of ``title``, ``body``, ``status``, and the target cohort (``cohort`` external key or ``cohort_id``). Optional ``project``/``project_id`` or ``homework``/``homework_id`` narrows the audience to that project attempt's or homework's submitters; send ``project``/``homework`` as null to clear back to the whole cohort. The cohort can change only while the announcement is a draft, and publishing needs one. The first ``draft`` to ``published`` transition emails the audience's active enrollments only; later publishes do not.",
         "parameters": [
           {
             "in": "path",
@@ -5531,6 +5571,22 @@
                     "description": "Optional publish guard, never stored: the recipient_count from the recipients preview. A first publish whose real count differs is refused with 409 recipient_count_mismatch.",
                     "type": "integer"
                   },
+                  "homework": {
+                    "description": "Homework slug, or null to clear.",
+                    "type": "string"
+                  },
+                  "homework_id": {
+                    "description": "Homework id.",
+                    "type": "integer"
+                  },
+                  "project": {
+                    "description": "Project attempt slug, or null to clear.",
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "description": "Project attempt id.",
+                    "type": "integer"
+                  },
                   "status": {
                     "enum": [
                       "draft",
@@ -5553,6 +5609,14 @@
             "content": {
               "application/json": {
                 "example": {
+                  "audience": {
+                    "homework": null,
+                    "kind": "project_submitters",
+                    "project": {
+                      "id": 3,
+                      "slug": "attempt-1"
+                    }
+                  },
                   "author_email": "admin@test.com",
                   "body": "**Tomorrow** we meet at 18:00 CET.",
                   "cohort": {
@@ -5591,7 +5655,7 @@
     },
     "/api/courses/{slug}/announcements/{announcement_id}/recipients": {
       "get": {
-        "description": "Read-only: returns the exact number of learners the first publish would email (active enrollments of active users in the announcement's cohort) and the cohort's name. Sends nothing and changes nothing. ``cohort=<external key>`` or ``cohort_id`` previews another cohort of the course (the one a publish request would set). ``will_email`` is false with ``blocked_reason`` ``no_cohort``, ``already_published`` or ``already_emailed`` when publishing would email nobody. ``course_active_enrollment_count`` is the whole-course number for comparison; it is never an email audience.",
+        "description": "Read-only: returns the exact number and email addresses the first publish would email (active enrollments of active users in the announcement's cohort, narrowed to project or homework submitters when set) and the cohort's name. Sends nothing and changes nothing. ``cohort=<external key>`` or ``cohort_id`` previews another cohort; ``project``/``project_id`` or ``homework``/``homework_id`` previews a submitter audience. ``will_email`` is false with ``blocked_reason`` ``no_cohort``, ``already_published`` or ``already_emailed`` when publishing would email nobody. ``recipient_list_key`` is the CMP-style audience key (``{slug}:@e:@project:{slug}`` / ``{slug}:@e:@homework:{slug}``). ``course_active_enrollment_count`` is the whole-course number for comparison; it is never an email audience.",
         "parameters": [
           {
             "in": "path",
@@ -5626,6 +5690,42 @@
               "description": "Preview this cohort id instead.",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "description": "Preview this project slug's submitters.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "description": "Preview this project id's submitters.",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "homework",
+            "required": false,
+            "schema": {
+              "description": "Preview this homework slug's submitters.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "homework_id",
+            "required": false,
+            "schema": {
+              "description": "Preview this homework id's submitters.",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -5634,6 +5734,14 @@
               "application/json": {
                 "example": {
                   "announcement_id": 12,
+                  "audience": {
+                    "homework": null,
+                    "kind": "project_submitters",
+                    "project": {
+                      "id": 3,
+                      "slug": "attempt-1"
+                    }
+                  },
                   "blocked_reason": null,
                   "cohort": {
                     "external_key": "4",
@@ -5644,7 +5752,12 @@
                   "course_active_enrollment_count": 167,
                   "course_cohort_count": 5,
                   "email_queued_at": null,
-                  "recipient_count": 54,
+                  "recipient_count": 9,
+                  "recipient_emails": [
+                    "reviewer-1@test.com"
+                  ],
+                  "recipient_emails_truncated": false,
+                  "recipient_list_key": "ai-buildcamp:@e:@project:attempt-1",
                   "status": "draft",
                   "stored_cohort_id": 1,
                   "will_email": true
@@ -5657,7 +5770,7 @@
             "description": "Course or announcement not found."
           },
           "422": {
-            "description": "Unknown cohort."
+            "description": "Unknown cohort, project, or homework."
           }
         },
         "summary": "Recipient preview for a course announcement (staff-only)",

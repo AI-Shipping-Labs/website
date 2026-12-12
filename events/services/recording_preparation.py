@@ -164,6 +164,12 @@ def _store_receipt(preparation_id, receipt):
     preparation.save()
     if first_start:
         queue_processing_started_notice(preparation)
+    if status == 'finished':
+        # Intake 2bbe5d11 (parent AC 13): an unpublished review draft linked
+        # to the event; idempotent per (event, delivery id), never published.
+        from events.services.workshop_review_draft import ensure_review_draft_after_preparation
+
+        ensure_review_draft_after_preparation(preparation)
 
 
 def preparation_candidates():

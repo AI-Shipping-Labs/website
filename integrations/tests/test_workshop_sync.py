@@ -3299,3 +3299,30 @@ class WorkshopSyncDoesNotResurrectMergedDuplicateTest(_WorkshopSyncFixtureBase):
             published=True,
         ).values_list('pk', flat=True))
         self.assertEqual(published, [canonical.pk])
+
+
+class WorkshopSyncReleasesReviewDraftLinkTest(_WorkshopSyncFixtureBase):
+    """Intake 2bbe5d11: a recording-preparation review draft never blocks the release sync."""
+
+    def test_reviewed_yaml_takes_the_event_link_from_the_review_draft(self):
+        event = Event.objects.create(
+            slug='memory-event', title='Memory',
+            start_datetime=datetime(2026, 4, 21, 13, 0, tzinfo=dt_timezone.utc), status='completed',
+        )
+        draft = Workshop.objects.create(
+            slug='memory-review', title='Memory draft', date=datetime(2026, 4, 21).date(),
+            status='draft', event=event, content_id=uuid.uuid4(),
+            source_repo='AI-Shipping-Labs/workshops-content', source_path=f'review-draft/event-{event.pk}',
+            landing_required_level=20, pages_required_level=20, recording_required_level=20,
+        )
+        folder = '2026/2026-04-21-demo'
+        self._write_workshop_yaml(folder=folder, slug='demo', extra_yaml=f'event_id: {event.pk}\n')
+        self._write_page(folder, '01-overview.md', title='Overview')
+
+        sync_repo(self.source, self.repo)
+
+        workshop = Workshop.objects.get(slug='demo')
+        self.assertEqual(workshop.event_id, event.pk)
+        draft.refresh_from_db()
+        self.assertIsNone(draft.event_id)
+        self.assertEqual(draft.status, 'draft')

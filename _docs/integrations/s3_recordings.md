@@ -262,6 +262,35 @@ video chapters and a workshop summary using `workshop-followup-materials` and
 the `AI-Shipping-Labs/workshops-raw` format, and returns review artifacts.
 A source response of `409` means capture is still running and must be retried.
 
+### Verified code and the linked review draft
+
+Intake 2bbe5d11 (parent 1f596393 AC 13) adds two hand-offs after the draft
+chapters and summary exist. Neither publishes, merges to `main` or emails
+attendees or operators; publication stays the separate checklist-gated step.
+
+- Code. The Hub job runs `scripts/workshop_code_handoff.py` with the verified
+  code folder. The target is the DataOps `prepare-workshop-repo` step:
+  `AI-Shipping-Labs/workshops`, folder `YYYY/YYYY-MM-DD-slug` and a root
+  `README.md` index entry. The script commits to the review branch
+  `workshop-review/<folder>` only after every check passes: the README template
+  rules (no placeholders, links the AISL event or workshop page, no secrets or
+  oversize files, folder not already on `main`) and every `run:` step of the
+  repository's own CI workflows. A failed check pushes nothing, exits 2 and
+  reports `code_handoff.status=blocked`, which raises the staff alert (Slack,
+  dev mailbox fallback) once per delivery and detail. A replay with unchanged
+  code pushes nothing.
+- Review draft. `POST /api/events/<slug>/workshop-draft` (staff token) creates
+  one unpublished Workshop linked to the event, at Main (20) for landing, pages
+  and recording (parent AC 23). Body: `delivery_id` (must equal the event's
+  preparation delivery), optional `slug`, `title`, `description`,
+  `code_repo_url` (review branch folder) and `code_handoff`. The draft
+  `content_id` is derived from (event, delivery id), so a replay returns the
+  same row. An event that already has a linked workshop gets it back unchanged.
+  The website also creates the draft itself when the Hub receipt turns
+  `finished`, so the draft exists even if the job skipped the call. Copy the
+  returned `content_id` into the reviewed `workshop.yaml` so the content sync
+  adopts this row on release instead of creating a second workshop.
+
 Automatic transcript processing always uses this draft job. The legacy recap
 publishing path is reserved for explicit operator `redraft=True` requests.
 No attendee email or content publication is part of preparation.

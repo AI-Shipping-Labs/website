@@ -97,6 +97,8 @@ _HANDOFF_STATUSES = {'pushed', 'blocked', 'no_code'}
                     'properties': {
                         'status': {'type': 'string', 'enum': sorted(_HANDOFF_STATUSES)},
                         'detail': {'type': 'string'},
+                        'commit': {'type': 'string', 'pattern': '^[0-9a-f]{40}$',
+                                   'description': 'Full Git SHA of the pushed review-branch code.'},
                     },
                 },
             },
@@ -114,7 +116,7 @@ def workshop_review_draft(request, slug):
         ReviewDraftError,
         alert_code_handoff_blocked,
         describe,
-        ensure_review_draft,
+        record_review_draft_handoff,
     )
 
     data, error = parse_json_body(request)
@@ -128,7 +130,9 @@ def workshop_review_draft(request, slug):
         return error_response('code_handoff.status must be pushed, blocked or no_code', 'invalid_code_handoff', status=422)
     fields = {key: data[key] for key in ('slug', 'title', 'description', 'code_repo_url') if key in data}
     try:
-        workshop, created, content_id = ensure_review_draft(event, data.get('delivery_id'), fields)
+        workshop, created, content_id = record_review_draft_handoff(
+            event, data.get('delivery_id'), fields, handoff,
+        )
     except ReviewDraftError as exc:
         return error_response(str(exc), exc.code, status=exc.status)
     body = describe(workshop, created=created, content_id=content_id)

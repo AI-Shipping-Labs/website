@@ -15,6 +15,7 @@ from django.utils import timezone
 from accounts.models import Token
 from content.models import Workshop
 from events.models import RecordingPreparation
+from events.services.dataops_completion import WORKSHOP_DRAFT_CREATED
 from events.services.recording_preparation import refresh_preparation
 from events.services.workshop_review_draft import (
     ReviewDraftError,
@@ -122,7 +123,8 @@ class ReviewDraftApiTests(TestCase):
             content_type='application/json', HTTP_AUTHORIZATION=f'Token {self.token.key}',
         )
 
-    def test_create_then_replay(self):
+    @patch('events.services.workshop_review_draft.enqueue_completion')
+    def test_create_then_replay(self, enqueue):
         event = prepared_event()
         body = {
             'delivery_id': 'delivery-one', 'slug': 'memory-review', 'title': 'Memory',
@@ -138,6 +140,24 @@ class ReviewDraftApiTests(TestCase):
         self.assertEqual(replay.status_code, 200)
         self.assertEqual(replay.json()['workshop_id'], first.json()['workshop_id'])
         self.assertEqual(Workshop.objects.count(), 1)
+        enqueue.assert_not_called()
+
+    @patch('events.services.workshop_review_draft.enqueue_completion')
+    def test_pushed_commit_enqueues_evidence_for_the_linked_draft(self, enqueue):
+        event = prepared_event()
+        commit = 'a' * 40
+        url = 'https://github.com/AI-Shipping-Labs/workshops/tree/workshop-review/x/2026/x'
+        response = self.post(event, {
+            'delivery_id': 'delivery-one', 'code_repo_url': url,
+            'code_handoff': {'status': 'pushed', 'commit': commit},
+        })
+        self.assertEqual(response.status_code, 201, response.content)
+        draft = Workshop.objects.get(event=event, status='draft')
+        enqueue.assert_called_once_with(
+            event, WORKSHOP_DRAFT_CREATED, 'delivery-one',
+            {'workshop_id': draft.pk, 'content_id': str(draft.content_id), 'code_repo_url': url, 'code_commit': commit},
+            commit_sha=commit,
+        )
 
     def test_rejects_foreign_code_repo(self):
         event = prepared_event()
@@ -206,13 +226,14 @@ class CodeHandoffScriptTests(SimpleTestCase):
     def git(self, repo, *args):
         return subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
 
-    def run_handoff(self):
+    def run_handoff(self, *extra, api_cmd=''):
         report = self.tmp / 'report.json'
         code = handoff.main([
             '--event-slug', 'memory-workshop', '--delivery-id', 'delivery-one',
             '--code-dir', str(self.code), '--folder', '2026-12-14-memory', '--index-entry', str(self.entry),
-            '--repo-url', str(self.remote), '--api-cmd', '', '--work-dir', str(self.tmp),
+            '--repo-url', str(self.remote), '--api-cmd', api_cmd, '--work-dir', str(self.tmp),
             '--report-file', str(report),
+            *extra,
         ])
         return code, json.loads(report.read_text())
 
@@ -236,6 +257,13 @@ class CodeHandoffScriptTests(SimpleTestCase):
         self.assertIn('check_python_imports', report['detail'])
         refs = self.git(self.remote, 'for-each-ref', '--format=%(refname)')
         self.assertEqual(refs, 'refs/heads/main')
+
+    @patch.object(handoff, 'report_to_website')
+    def test_no_push_cannot_report_successful_handoff_to_website(self, report_to_website):
+        code, report = self.run_handoff('--no-push', api_cmd='fixture')
+        self.assertEqual((code, report['status']), (0, 'verified'))
+        self.assertEqual(self.git(self.remote, 'for-each-ref', '--format=%(refname)'), 'refs/heads/main')
+        report_to_website.assert_not_called()
 
     def test_template_placeholder_blocks_the_push(self):
         (self.code / 'README.md').write_text('# T\n\n[Follow](<Verified event or tutorial URL>)\n')

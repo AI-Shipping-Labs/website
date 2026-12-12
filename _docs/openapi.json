@@ -11841,6 +11841,11 @@
                   "code_handoff": {
                     "description": "Result of scripts/workshop_code_handoff.py; status blocked alerts staff.",
                     "properties": {
+                      "commit": {
+                        "description": "Full Git SHA of the pushed review-branch code.",
+                        "pattern": "^[0-9a-f]{40}$",
+                        "type": "string"
+                      },
                       "detail": {
                         "type": "string"
                       },

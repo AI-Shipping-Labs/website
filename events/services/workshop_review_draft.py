@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from content.access import LEVEL_MAIN
 from content.models import Workshop
+from events.services.dataops_completion import WORKSHOP_DRAFT_CREATED, enqueue_completion
 from integrations.config import site_base_url
 
 logger = logging.getLogger(__name__)
@@ -162,6 +163,34 @@ def ensure_review_draft(event, delivery_id, fields=None):
             raise ReviewDraftError('conflict', 'concurrent draft creation; retry', status=409) from exc
     logger.info('Created workshop review draft %s for event %s (delivery %s)', workshop.pk, event.pk, delivery_id)
     return workshop, True, content_id
+
+
+def _pushed_commit(fields, handoff):
+    if not handoff or handoff['status'] != 'pushed' or 'commit' not in handoff:
+        return None
+    commit = handoff['commit']
+    if not isinstance(commit, str) or not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ReviewDraftError('invalid_code_commit', 'code_handoff.commit must be a full Git SHA')
+    repo_url = fields.get('code_repo_url')
+    if not isinstance(repo_url, str) or not repo_url.strip():
+        raise ReviewDraftError('missing_code_repo_url', 'Pushed code requires a review branch folder URL')
+    return commit
+
+
+@transaction.atomic
+def record_review_draft_handoff(event, delivery_id, fields, handoff):
+    """Keep the linked draft and its queued evidence in one transaction."""
+    commit = _pushed_commit(fields, handoff)
+    workshop, created, content_id = ensure_review_draft(event, delivery_id, fields)
+    if commit and workshop.status == 'draft' and workshop.content_id == content_id and workshop.event_id == event.pk:
+        manifest = {
+            'workshop_id': workshop.pk,
+            'content_id': str(content_id),
+            'code_repo_url': workshop.code_repo_url,
+            'code_commit': commit,
+        }
+        enqueue_completion(event, WORKSHOP_DRAFT_CREATED, delivery_id, manifest, commit_sha=commit)
+    return workshop, created, content_id
 
 
 def _enrich(workshop, values):

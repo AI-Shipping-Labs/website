@@ -195,10 +195,16 @@ def handoff(args):
             report['pushed'] = not args.no_push
         report['code_repo_url'] = f'{PUBLIC_TREE}{branch}/{year}/{folder}'
         report['branch_existed'] = branch_exists
-        return report
+        return _verified_report(report, args.no_push)
     finally:
         if not args.keep_work:
             shutil.rmtree(work, ignore_errors=True)
+
+
+def _verified_report(report, no_push):
+    if no_push:
+        report['status'] = 'verified'
+    return report
 
 
 def report_to_website(args, report):
@@ -208,6 +214,7 @@ def report_to_website(args, report):
         body.update({k: draft[k] for k in ('slug', 'title', 'description') if k in draft})
     if report['status'] == 'pushed':
         body['code_repo_url'] = report['code_repo_url']
+        body['code_handoff']['commit'] = report['commit']
     command = [*shlex.split(args.api_cmd), 'raw', 'POST', f'/api/events/{args.event_slug}/workshop-draft',
                '--data', json.dumps(body), '--format', 'json']
     result = subprocess.run(command, capture_output=True, text=True)
@@ -236,7 +243,7 @@ def main(argv=None):
     report = {'status': 'error'}
     try:
         report = handoff(args)
-        if args.api_cmd:
+        if args.api_cmd and not args.no_push:
             report['website'] = report_to_website(args, report)
     except Exception as exc:  # noqa: BLE001 - reported as a hard error
         report['handoff_status'] = report.get('status')
@@ -246,7 +253,7 @@ def main(argv=None):
     if args.report_file:
         Path(args.report_file).write_text(output + '\n', encoding='utf-8')
     print(output)
-    return {'pushed': 0, 'blocked': 2}.get(report['status'], 1)
+    return {'pushed': 0, 'verified': 0, 'blocked': 2}.get(report['status'], 1)
 
 
 if __name__ == '__main__':

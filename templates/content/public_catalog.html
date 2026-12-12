@@ -4,6 +4,12 @@
 {% block title %}Courses and events guide | AI Shipping Labs{% endblock %}
 {% block page_head_metadata %}{% page_seo_tags "Courses and events guide | AI Shipping Labs" "Explore AI Shipping Labs courses and live events, check membership and enrollment requirements, and get the public JSON catalogs." "/for-agents" %}{% endblock %}
 
+{% block extra_head %}
+  <style>
+    .catalog-guide-copy a { color: hsl(var(--foreground)); }
+  </style>
+{% endblock %}
+
 {% block body %}
 {% include "includes/header.html" %}
 <main class="min-h-screen pt-24 pb-16">
@@ -13,7 +19,7 @@
       <p class="mt-4 text-lg text-muted-foreground">Build practical AI projects with guided courses, live sessions and a community of other builders.</p>
       <a class="mt-6 inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground" href="#catalog-courses">Choose a course</a>
     </header>
-    <div class="prose dark:prose-invert max-w-none">
+    <div class="prose dark:prose-invert max-w-none catalog-guide-copy">
       <section>
         <h2>Find the right course</h2>
         <p>AI Shipping Labs is for people who want to learn by building with AI. Courses combine video lessons, hands-on exercises and homework. Check the course outline before starting to see what you'll build and what experience you'll need.</p>

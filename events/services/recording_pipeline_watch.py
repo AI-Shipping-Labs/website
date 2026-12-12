@@ -15,6 +15,9 @@ from datetime import UTC, datetime, timedelta
 from django.db.models import F, Q
 from django.utils import timezone
 
+# Preserve the dotted worker path used by queued django-q tasks.
+from events.services.recording_ready_confirmation import refresh_host_notice as refresh_host_notice
+
 logger = logging.getLogger(__name__)
 
 RECORDING_POLL_INTERVAL = timedelta(minutes=1)
@@ -36,7 +39,6 @@ RECORDING_STALL_ALERT_LIMIT = 20
 
 RECORDING_POLL_SOURCE = 'Zoom recording poll'
 RECORDING_STALL_DEV_RECIPIENT = 'dev@dtcdev.click'
-RECORDING_READY_EMAIL_TYPE = 'event_recording_ready'
 
 
 def run_recording_pipeline_watch(now=None):
@@ -229,56 +231,11 @@ def stall_alert_text(event, now):
     return subject, body
 
 
-
-def _host_campaign_completion(event):
-    from email_app.services.relay_campaigns import RelayCampaignError, get_native_campaign_stats
-    from events.services.recording_ready_notification import resolve_recording_ready_recipients
-
-    delivery_id = f'event-recording-ready-{event.pk}'
-    try:
-        stats = get_native_campaign_stats(delivery_id, allow_not_found=True)
-    except RelayCampaignError:
-        return None
-    if not stats:
-        return None
-    expected = len(resolve_recording_ready_recipients(event))
-    sent_count = stats.get('sent_count', 0)
-    if expected > 0 and sent_count >= expected and stats.get('pending_count', 0) == 0:
-        return delivery_id, {'recording_s3_url': event.recording_s3_url, 'host_email_sent_count': sent_count}
-    return None
-
-
 def _deliver_stall_alert(event, now):
     from events.services.recording_pipeline_alerts import deliver_pipeline_alert
 
     subject, body = stall_alert_text(event, now)
     return deliver_pipeline_alert(event, subject, body)
-
-
-def refresh_host_notice(event_id):
-    from django.db import transaction
-
-    from email_app.models import EmailLog
-    from events.models import Event
-    from events.services.dataops_completion import RECORDING_READY, enqueue_completion
-    from events.services.recording_ready_notification import notify_recording_ready
-
-    event = Event.objects.get(pk=event_id)
-    if not event.recording_s3_url or event.recording_ready_completed_at:
-        return
-    if not EmailLog.objects.filter(event=event, email_type=RECORDING_READY_EMAIL_TYPE).exists():
-        notify_recording_ready(event)
-    completion = _host_campaign_completion(event)
-    if completion is None:
-        return
-    delivery_id, manifest = completion
-    now = timezone.now()
-    with transaction.atomic():
-        changed = Event.objects.filter(
-            pk=event_id, recording_ready_completed_at__isnull=True, recording_s3_url=event.recording_s3_url,
-        ).update(recording_ready_completed_at=now, updated_at=now)
-        if changed:
-            enqueue_completion(event, RECORDING_READY, delivery_id, manifest)
 
 
 def _discover_transcript(event):

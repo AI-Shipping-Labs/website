@@ -2,8 +2,10 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from email_app.models import EmailLog
+from events.models import RecordingPreparation
 from events.services.dataops_completion import (
     ANNOUNCEMENT_SENT,
     PREPARATION_FINISHED,
@@ -15,6 +17,7 @@ from events.services.dataops_completion import (
 )
 from events.services.dataops_completion_client import RetryableCompletionError
 from events.services.recording_pipeline_watch import refresh_host_notice
+from events.services.recording_preparation import PreparationError, _store_receipt
 from events.tests.test_recording_pipeline_watch import make_event
 
 
@@ -197,3 +200,28 @@ class RecordingCallbackTriggerTests(TestCase):
             {'recording_s3_url': self.event.recording_s3_url, 'host_email_sent_count': 1},
         )
         send.assert_not_called()
+
+    @patch('events.services.recording_preparation.queue_processing_started_notice')
+    @patch('events.services.recording_preparation.enqueue_completion')
+    def test_only_a_validated_finished_receipt_enqueues_preparation_evidence(self, enqueue, processing_started):
+        now = timezone.now()
+        preparation = RecordingPreparation.objects.create(
+            event=self.event, ready_at=now, delivery_id='hub-delivery', status='queued',
+        )
+        receipt = {
+            'delivery_id': preparation.delivery_id,
+            'started_at': now.isoformat(),
+            'status': 'running',
+        }
+        _store_receipt(preparation.pk, receipt)
+        enqueue.assert_not_called()
+        receipt.update(status='finished', finished_at=now.isoformat(), artifacts=[])
+        with self.assertRaisesMessage(PreparationError, 'hub_incomplete_finish_proof'):
+            _store_receipt(preparation.pk, receipt)
+        enqueue.assert_not_called()
+        receipt['artifacts'] = [{'kind': 'chapters', 'path': 'draft-chapters.json'}]
+        _store_receipt(preparation.pk, receipt)
+        _store_receipt(preparation.pk, receipt)
+        enqueue.assert_called_once_with(
+            self.event, PREPARATION_FINISHED, preparation.delivery_id, receipt['artifacts'],
+        )

@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from events.models import Event, RecordingPreparation
+from events.services.dataops_completion import PREPARATION_FINISHED, enqueue_completion
 from events.services.recording_processing_started import queue_processing_started_notice
 from integrations.config import get_config, site_base_url
 
@@ -162,14 +163,20 @@ def _store_receipt(preparation_id, receipt):
     if status == 'failed':
         preparation.error_code = 'hub_job_failed'
     preparation.save()
+    _queue_receipt_followups(preparation, first_start)
+
+
+def _queue_receipt_followups(preparation, first_start):
     if first_start:
         queue_processing_started_notice(preparation)
-    if status == 'finished':
-        # Intake 2bbe5d11 (parent AC 13): an unpublished review draft linked
-        # to the event; idempotent per (event, delivery id), never published.
-        from events.services.workshop_review_draft import ensure_review_draft_after_preparation
+    if preparation.status != 'finished':
+        return
+    from events.services.workshop_review_draft import ensure_review_draft_after_preparation
 
-        ensure_review_draft_after_preparation(preparation)
+    enqueue_completion(
+        preparation.event, PREPARATION_FINISHED, preparation.delivery_id, preparation.artifacts,
+    )
+    ensure_review_draft_after_preparation(preparation)
 
 
 def preparation_candidates():

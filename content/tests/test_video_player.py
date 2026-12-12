@@ -504,6 +504,39 @@ class VideoPlayerTemplateTagTest(TestCase):
         self.assertIn('seekTo', html)
         self.assertIn('data-time-seconds="60"', html)
 
+    def test_play_reporting_absent_without_play_url(self):
+        html = self._render(
+            '{% load video_tags %}{% video_player video_url="https://youtube.com/watch?v=abc" %}'
+        )
+        self.assertNotIn('data-video-play-url', html)
+        self.assertNotIn('videoPlayReported', html)
+
+    def test_play_reporting_present_with_play_url(self):
+        context = {
+            'url': 'https://youtube.com/watch?v=abc',
+            'play_url': '/api/courses/buildcamp/units/7/video-play',
+        }
+        html = self._render(
+            '{% load video_tags %}'
+            '{% video_player video_url=url video_play_url=play_url %}',
+            context,
+        )
+        self.assertIn(
+            'data-video-play-url="/api/courses/buildcamp/units/7/video-play"',
+            html,
+        )
+        self.assertIn('videoPlayReported', html)
+
+    def test_play_reporting_context_carries_play_url(self):
+        ctx = prepare_video_context(
+            'https://cdn.example.com/video.mp4',
+            video_play_url='/api/courses/buildcamp/units/7/video-play',
+        )
+        self.assertEqual(
+            ctx['video_play_url'],
+            '/api/courses/buildcamp/units/7/video-play',
+        )
+
 
 # --- Admin Widget Tests ---
 

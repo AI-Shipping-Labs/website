@@ -1,5 +1,5 @@
 {% if source_type %}
-<div class="video-player mb-8" data-source="{{ source_type }}" {% if video_id %}data-video-id="{{ video_id }}"{% endif %}>
+<div class="video-player mb-8" data-source="{{ source_type }}" {% if video_id %}data-video-id="{{ video_id }}"{% endif %}{% if video_play_url %} data-video-play-url="{{ video_play_url }}"{% endif %}>
   <!-- Video Embed -->
   {% if source_type == "youtube" %}
   <div class="aspect-video rounded-lg overflow-hidden border border-border">
@@ -251,6 +251,68 @@ if (!window._videoChapterNavigationInitialized) {
   document.addEventListener('timeupdate', window.handleVideoTimeUpdate, true);
   window.setInterval(window.updateYouTubeVideoChapters, 1000);
 }
+</script>
+{% endif %}
+{% if video_play_url %}
+<script>
+  // Course learning analytics: report the first playback start per page
+  // view (a `video_play` row, distinct from `lesson_open` and manual
+  // completion). The server re-checks access and dedupes within 30
+  // minutes, so repeat plays report but do not write. Failures are silent
+  // by design: analytics must never break playback. Loom embeds have no
+  // playback API, so Loom players never report.
+  (function() {
+    function getPlayCsrfToken() {
+      var cookies = document.cookie.split(';');
+      for (var i = 0; i < cookies.length; i++) {
+        var cookie = cookies[i].trim();
+        if (cookie.startsWith('csrftoken=')) {
+          return cookie.substring('csrftoken='.length);
+        }
+      }
+      return '';
+    }
+
+    function reportPlay(root, playUrl) {
+      if (root.dataset.videoPlayReported) return;
+      root.dataset.videoPlayReported = 'true';
+      fetch(playUrl, {
+        method: 'POST',
+        headers: {'X-CSRFToken': getPlayCsrfToken()},
+        credentials: 'same-origin',
+      }).catch(function() {});
+    }
+
+    function watchRoot(root) {
+      var playUrl = root.dataset.videoPlayUrl;
+      if (!playUrl) return;
+      var source = root.dataset.source;
+      if (source === 'youtube') {
+        var videoId = root.dataset.videoId;
+        var timer = window.setInterval(function() {
+          try {
+            var player = window._ytPlayers && window._ytPlayers[videoId];
+            if (player && player.getPlayerState && player.getPlayerState() === 1) {
+              window.clearInterval(timer);
+              reportPlay(root, playUrl);
+            }
+          } catch (error) {}
+        }, 1000);
+        window.addEventListener('pagehide', function() {
+          window.clearInterval(timer);
+        });
+      } else if (source === 'self_hosted') {
+        var video = root.querySelector('video');
+        if (video) {
+          video.addEventListener('play', function() {
+            reportPlay(root, playUrl);
+          }, {once: true});
+        }
+      }
+    }
+
+    document.querySelectorAll('.video-player[data-video-play-url]').forEach(watchRoot);
+  })();
 </script>
 {% endif %}
 {% endif %}

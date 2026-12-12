@@ -78,7 +78,7 @@ class LearningHistoryApiTest(TestCase):
         self.assertEqual([row['id'] for row in data['activities']], [event.id])
         self.assertTrue(data['activities'][0]['unit']['optional_module'])
         self.assertTrue(data['activities'][0]['unit']['is_bonus'])
-        self.assertEqual(data['measurement'], 'lesson_open; not video playback or completion')
+        self.assertEqual(data['measurement'], 'lesson_open and video_play starts; not watch duration or completion')
         self.assertIn('retention_days', data)
 
     def test_cursor_is_bound_to_filters_and_cannot_be_tampered(self):
@@ -137,6 +137,28 @@ class LearningHistoryApiTest(TestCase):
         data = self._get().json()
         self.assertEqual(data['activities'][0]['id'], event.id)
         self.assertIsNone(data['activities'][0]['unit'])
+
+    def test_video_plays_exported_alongside_opens(self):
+        opened = self._event()
+        played = UserActivity.objects.create(
+            user=self.member, event_type='video_play', occurred_at=self.at,
+            object_type='unit', object_id=str(self.unit.pk),
+            target_url=f'/courses/history/{self.unit.module.slug}/{self.unit.slug}',
+            label='Played video',
+        )
+        data = self._get().json()
+        self.assertEqual(data['total_count'], 2)
+        by_id = {row['id']: row for row in data['activities']}
+        self.assertEqual(by_id[opened.id]['event_type'], 'lesson_open')
+        self.assertEqual(by_id[played.id]['event_type'], 'video_play')
+        self.assertEqual(
+            by_id[played.id]['unit']['title'], by_id[opened.id]['unit']['title'],
+        )
+        scoped = self._get(unit=self.unit.pk).json()
+        self.assertEqual(
+            {row['event_type'] for row in scoped['activities']},
+            {'lesson_open', 'video_play'},
+        )
 
     def test_auth_methods_and_invalid_filters(self):
         self.assertEqual(self.client.get('/api/courses/history/learning-activity').status_code, 401)

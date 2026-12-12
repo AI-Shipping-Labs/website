@@ -65,7 +65,7 @@ def _history_response(course, params, filters, limit):
         'course': course.slug, 'total_count': total, 'limit': limit,
         'has_more': cursor is not None, 'next_cursor': cursor,
         'activities': serialize_history(rows),
-        'measurement': 'lesson_open; not video playback or completion',
+        'measurement': 'lesson_open and video_play starts; not watch duration or completion',
         'retention_days': get_user_activity_retention_days(),
         'cohort_scope': 'current enrollment, not cohort at event time',
         'metadata_scope': 'current syllabus; deleted units have null metadata',
@@ -77,10 +77,11 @@ def _history_response(course, params, filters, limit):
 @csrf_exempt
 @require_methods('GET', structured_errors=True)
 @openapi_spec(
-    tag='Learning analytics', summary='Export stored course lesson openings',
+    tag='Learning analytics', summary='Export stored course learning activity',
     methods={'GET': {
-        'description': 'Complete cursor-paginated retained lesson_open history. '
-        'Not playback or completion. Cohort uses current enrollment; module '
+        'description': 'Complete cursor-paginated retained lesson_open and '
+        'video_play history. Playback starts only, not watch duration; '
+        'completion stays manual via course-progress. Cohort uses current enrollment; module '
         'and bonus metadata use current syllabus. since inclusive, until exclusive. '
         'Timezone offsets required. Keep filters unchanged across cursor pages.',
         'query': {

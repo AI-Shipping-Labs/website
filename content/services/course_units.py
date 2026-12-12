@@ -428,6 +428,7 @@ def build_course_unit_navigation_context(
         'completion_kind': 'course',
         'completion_button_id': 'mark-complete-btn',
         'completion_url': f'/api/courses/{course.slug}/units/{unit.pk}/complete',
+        'video_play_url': f'/api/courses/{course.slug}/units/{unit.pk}/video-play',
         'bottom_prev_testid': 'bottom-prev-btn',
         'bottom_next_testid': 'bottom-next-btn',
         'reader_mobile_label': 'Course navigation',

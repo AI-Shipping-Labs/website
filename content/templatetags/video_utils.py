@@ -281,7 +281,8 @@ def normalize_timestamps(timestamps):
     return normalized
 
 
-def prepare_video_context(video_url, timestamps=None, start_seconds=None):
+def prepare_video_context(video_url, timestamps=None, start_seconds=None,
+                          video_play_url=None):
     """
     Prepare template context for rendering a video player.
 
@@ -292,6 +293,8 @@ def prepare_video_context(video_url, timestamps=None, start_seconds=None):
         start_seconds: Optional integer seconds to seek to on initial
             load. Propagated to the YouTube ``start`` and the Loom ``?t=``
             embed URL parameters.
+        video_play_url: Optional endpoint reporting the first playback
+            start per page view (course reader learning analytics).
 
     Returns:
         Dict with all data needed to render the video player template.
@@ -306,6 +309,7 @@ def prepare_video_context(video_url, timestamps=None, start_seconds=None):
         'timestamps': [],
         'has_timestamps': False,
         'start_seconds': start_seconds,
+        'video_play_url': video_play_url,
         'youtube_referrer_policy': YOUTUBE_EMBED_REFERRER_POLICY,
     }
 

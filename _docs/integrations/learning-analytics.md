@@ -1,7 +1,10 @@
 # Stored course learning activity
 
 `GET /api/courses/{slug}/learning-activity` exposes retained server-side
-`analytics.UserActivity` lesson-opening rows to staff tokens. The existing CRM
+course engagement rows to staff tokens. Each row carries an `event_type`:
+`lesson_open` (an authenticated member opened an accessible unit) or
+`video_play` (playback actually started on the unit video). Both share the
+cohort, module, unit, email and date filters below. The existing CRM
 timeline remains unchanged. The new endpoint has bounded pages and a signed
 `next_cursor` so operators can retrieve the entire retained history.
 
@@ -32,15 +35,20 @@ the event timestamp and can differ from insertion order for backfilled events.
 `--all` follows pages sequentially, respecting the normal API client rate-limit
 handling. Output uses UTF-8, including redirected Windows output. JSON keeps
 measurement and retention metadata. CSV/table flatten the
-event's member, unit, module, current bonus flags and recorded URL.
+event's type, member, unit, module, current bonus flags and recorded URL.
 
 ## What is stored and what is measured
 
 - A `lesson_open` means an authenticated member opened an accessible unit.
   Reopening the same unit within 30 minutes is deduplicated.
-- It does not prove that a video started, how long it played, or that the member
-  completed the lesson. There is no reconstruction of unrecorded playback.
-- Explicit completion remains available separately through
+- A `video_play` means playback actually started on the unit video (YouTube
+  or self-hosted; Loom embeds have no playback API and never report). The
+  browser reports the first play per page view to
+  `POST /api/courses/{slug}/units/{unit_id}/video-play`, which re-checks
+  unit access server-side and dedupes within 30 minutes. It does not measure
+  how long the video played or whether it finished.
+- Neither event proves completion. Explicit completion remains available
+  separately through
   `asl users course-progress EMAIL --course COURSE`.
 - `USER_ACTIVITY_RETENTION_DAYS` is Studio-editable and defaults to `365`.
   The scheduled daily purge deletes older rows. The response reports the active

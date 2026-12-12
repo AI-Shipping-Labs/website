@@ -10,7 +10,7 @@ from asl_cli.commands._shared import emit, format_option_with, get_client
 
 @click.group('analytics')
 def analytics():
-    """Read stored learning analytics (lesson opens, not video viewing)."""
+    """Read stored learning analytics (lesson opens and video plays)."""
 
 
 def _fetch_pages(client, path, params, fetch_all):
@@ -34,7 +34,8 @@ def _flat_row(event):
     unit = event.get('unit') or {}
     user = event['user']
     return {
-        'id': event['id'], 'occurred_at': event['occurred_at'],
+        'id': event['id'], 'event': event.get('event_type'),
+        'occurred_at': event['occurred_at'],
         'email': user['email'], 'name': user['name'],
         'module': unit.get('module_title'), 'unit': unit.get('title'),
         'optional_module': unit.get('optional_module'),
@@ -87,7 +88,7 @@ def _csv_row(row):
 @format_option_with('csv')
 def course_activity(course, cohort, module_id, unit_id, email, since, until,
                     limit, cursor, fetch_all, fmt):
-    """Export retained lesson openings; not playback or manual completion."""
+    """Export retained lesson openings and video play starts; not watch duration or manual completion."""
     params = {'limit': limit}
     values = {'cohort': cohort, 'module': module_id, 'unit': unit_id,
               'email': email, 'since': since, 'until': until, 'cursor': cursor}

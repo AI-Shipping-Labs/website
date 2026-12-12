@@ -28,7 +28,7 @@
 
 {% if unit.video_url %}
 <div class="mb-8">
-  {% video_player video_url=unit.video_url timestamps=unit.timestamps %}
+  {% video_player video_url=unit.video_url timestamps=unit.timestamps video_play_url=video_play_url %}
 </div>
 {% endif %}
 

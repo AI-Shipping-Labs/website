@@ -1,4 +1,4 @@
-"""Read stored lesson openings without the CRM timeline's 100-row ceiling."""
+"""Read stored lesson openings and video plays without the timeline ceiling."""
 
 from django.core import signing
 from django.db.models import CharField, Max, Q
@@ -25,7 +25,12 @@ def history_queryset(course, filters):
     if filters.get('module') or filters.get('unit'):
         scope &= Q(object_id__in=unit_keys)
     rows = UserActivity.objects.filter(
-        scope, event_type=UserActivity.EVENT_LESSON_OPEN, object_type='unit',
+        scope,
+        event_type__in=(
+            UserActivity.EVENT_LESSON_OPEN,
+            UserActivity.EVENT_VIDEO_PLAY,
+        ),
+        object_type='unit',
     )
     if filters.get('cohort'):
         members = CohortEnrollment.objects.filter(cohort=filters['cohort'])

@@ -8,6 +8,7 @@ from content.views.course_project_attempts import (
     attempt_reviews,
     attempt_submit,
 )
+from content.views.course_video_play import api_course_unit_video_play
 from content.views.courses import (
     api_cohort_enroll,
     api_cohort_unenroll,
@@ -252,6 +253,7 @@ urlpatterns = [
     path('api/courses/<slug:slug>', api_course_detail, name='api_course_detail'),
     path('api/courses/<slug:slug>/units/<int:unit_id>', api_course_unit_detail, name='api_course_unit_detail'),
     path('api/courses/<slug:slug>/units/<int:unit_id>/complete', api_course_unit_complete, name='api_course_unit_complete'),
+    path('api/courses/<slug:slug>/units/<int:unit_id>/video-play', api_course_unit_video_play, name='api_course_unit_video_play'),
     # Issue #365 — workshop page completion mirrors the course unit endpoint.
     path(
         'api/workshops/<slug:slug>/pages/<slug:page_slug>/complete',

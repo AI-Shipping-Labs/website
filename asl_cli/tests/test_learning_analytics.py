@@ -11,7 +11,7 @@ from click.testing import CliRunner
 
 
 def event(number):
-    return {'id': number, 'occurred_at': '2026-11-01T12:00:00Z',
+    return {'id': number, 'event_type': 'lesson_open', 'occurred_at': '2026-11-01T12:00:00Z',
             'user': {'email': 'member@test.com', 'name': 'Name, With Comma'},
             'unit': {'title': 'Lesson', 'module_title': 'Module',
                      'optional_module': True, 'is_bonus': True},
@@ -70,6 +70,7 @@ def test_csv_quotes_names_and_includes_all_pages(monkeypatch):
     assert len(rows) == 2
     assert rows[0]['name'] == 'Name, With Comma'
     assert rows[0]['optional_module'] == 'True'
+    assert rows[0]['event'] == 'lesson_open'
 
 
 def test_repeated_cursor_fails_loudly(monkeypatch):

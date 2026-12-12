@@ -6953,7 +6953,7 @@
     },
     "/api/courses/{slug}/learning-activity": {
       "get": {
-        "description": "Complete cursor-paginated retained lesson_open history. Not playback or completion. Cohort uses current enrollment; module and bonus metadata use current syllabus. since inclusive, until exclusive. Timezone offsets required. Keep filters unchanged across cursor pages.",
+        "description": "Complete cursor-paginated retained lesson_open and video_play history. Playback starts only, not watch duration; completion stays manual via course-progress. Cohort uses current enrollment; module and bonus metadata use current syllabus. since inclusive, until exclusive. Timezone offsets required. Keep filters unchanged across cursor pages.",
         "parameters": [
           {
             "in": "path",
@@ -7042,7 +7042,7 @@
             "description": "Invalid filter or cursor"
           }
         },
-        "summary": "Export stored course lesson openings",
+        "summary": "Export stored course learning activity",
         "tags": [
           "Learning analytics"
         ]

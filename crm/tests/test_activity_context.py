@@ -71,6 +71,26 @@ class ActivityContextTest(TestCase):
             occurred_at=timezone.now() - timezone.timedelta(minutes=minutes_ago),
         )
 
+    def test_video_play_maps_to_learning_category(self):
+        row = self._add(
+            UserActivity.EVENT_VIDEO_PLAY, 'Played video',
+            object_type='unit', object_id=str(self.unit.pk),
+            target_url='/courses/context-course/module-a/lesson-a',
+        )
+        context = build_activity_context(
+            self.member, category=ACTIVITY_CATEGORY_LEARNING,
+            include_category_counts=True,
+        )
+        self.assertEqual(
+            [activity['id'] for activity in context['activities']],
+            [row.pk],
+        )
+        self.assertEqual(context['activity_category_counts']['learning'], 1)
+        self.assertEqual(
+            context['activities'][0]['target_url'],
+            '/courses/context-course/module-a/lesson-a',
+        )
+
     def test_filters_by_category_and_returns_counts(self):
         self._add(UserActivity.EVENT_SIGNUP, 'Signed up', minutes_ago=5)
         self._add(

@@ -29,6 +29,7 @@ class UserActivity(models.Model):
     EVENT_COURSE_ENROLL = 'course_enroll'
     EVENT_COURSE_UNENROLL = 'course_unenroll'
     EVENT_LESSON_OPEN = 'lesson_open'
+    EVENT_VIDEO_PLAY = 'video_play'
     EVENT_EVENT_REGISTER = 'event_register'
     EVENT_EVENT_JOIN = 'event_join'
     EVENT_PAYMENT = 'payment'
@@ -43,6 +44,10 @@ class UserActivity(models.Model):
         # cohorts, by their own action, a staff action, or lost access.
         (EVENT_COURSE_UNENROLL, 'Unenrolled'),
         (EVENT_LESSON_OPEN, 'Lesson'),
+        # A member started video playback on an accessible unit (YouTube or
+        # self-hosted; Loom has no playback API). First play per page view
+        # with a 30-minute dedupe, not watch duration.
+        (EVENT_VIDEO_PLAY, 'Video'),
         (EVENT_EVENT_REGISTER, 'Registered'),
         (EVENT_EVENT_JOIN, 'Joined'),
         (EVENT_PAYMENT, 'Payment'),

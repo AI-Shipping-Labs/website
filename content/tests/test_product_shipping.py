@@ -82,7 +82,7 @@ NOT_REQUIRED = (
 )
 FAQ_QUESTIONS = (
     'Do I need to know how to code?', 'Does my product need AI features?', 'How do I get a place?',
-    'Do I get one-to-one coaching?', 'Are the live sessions recorded?', 'What if I never form a company?',
+    'Where are the course materials?', 'Is this course part of DataTalks.Club?', 'Do I get one-to-one coaching?', 'Are the live sessions recorded?', 'What if I never form a company?',
     'Will I get customers or revenue?', 'What if I need a refund?',
 )
 APPLY_URL = 'https://forms.gle/F3ZiLzq8i2nip2VP6'

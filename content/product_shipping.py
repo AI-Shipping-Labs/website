@@ -190,6 +190,19 @@ FAQ = {
             ),
         },
         {
+            'question': 'Where are the course materials?',
+            'answer': (
+                'Checkout is on Maven. The course materials and communication are on AI Shipping Labs.'
+            ),
+        },
+        {
+            'question': 'Is this course part of DataTalks.Club?',
+            'answer': (
+                "No. This is Alexey's personal course, independent of DataTalks.Club. He founded DataTalks.Club "
+                'and co-founded AI Shipping Labs.'
+            ),
+        },
+        {
             'question': 'Do I get one-to-one coaching?',
             'answer': (
                 "Private one-to-one coaching isn't included. Reviews happen in a group, and Alexey reviews every "
@@ -224,7 +237,7 @@ FAQ = {
 INSTRUCTOR_SECTION = {
     'heading': 'Your instructor',
     'bio': (
-        "I'm Alexey Grigorev. I've run my own business for six years, launching communities, courses and "
+        "I'm Alexey Grigorev, and this is my personal course, independent of DataTalks.Club. I've run my own business for six years, launching communities, courses and "
         'products. I founded DataTalks.Club, co-founded AI Shipping Labs and created the Zoomcamp series and '
         'AI Engineering Buildcamp.'
     ),

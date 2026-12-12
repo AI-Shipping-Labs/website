@@ -26,7 +26,6 @@ EXPECTED_WEB_APP_UUID = "w3mxfr6wzjnpg3hqaw3y0obq"
 EXPECTED_WEB_APP_NAME = "aishl-production-rolling-web"
 EXPECTED_WEB_FQDN = (
     "https://aishippinglabs.com,https://www.aishippinglabs.com,"
-    "https://prod.aishippinglabs.com,"
     "http://aisl-staging.169.58.124.141.sslip.io"
 )
 IMAGE_REPOSITORY = "ghcr.io/ai-shipping-labs/website"

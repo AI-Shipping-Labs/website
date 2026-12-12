@@ -133,6 +133,35 @@ class ReleaseIdentityTest(SimpleTestCase):
 
 
 @tag("core")
+class PublicHostnameContractTest(SimpleTestCase):
+    def test_retired_prod_subdomain_is_not_a_web_domain(self):
+        # prod.aishippinglabs.com was the pre-CloudFront ALB host; it was
+        # deleted (intake 984015f0). The production web app must only answer
+        # for the apex, www and the internal staging alias.
+        self.assertEqual(
+            WEB_APPLICATION_CONTRACT["fqdn"].split(","),
+            [
+                "https://aishippinglabs.com",
+                "https://www.aishippinglabs.com",
+                "http://aisl-staging.169.58.124.141.sslip.io",
+            ],
+        )
+
+    def test_rejects_web_application_that_still_routes_prod_subdomain(self):
+        app = {
+            **WEB_APPLICATION_CONTRACT,
+            "uuid": EXPECTED_WEB_APP_UUID,
+            "name": "aishl-production-rolling-web",
+            "fqdn": WEB_APPLICATION_CONTRACT["fqdn"].replace(
+                "https://www.aishippinglabs.com,",
+                "https://www.aishippinglabs.com,https://prod.aishippinglabs.com,",
+            ),
+        }
+        with self.assertRaises(ReleaseError):
+            validate_web_application(app, EXPECTED_WEB_APP_UUID)
+
+
+@tag("core")
 class ComposePinningTest(SimpleTestCase):
     def test_pins_source_roles_and_preserves_unrelated_compose_data(self):
         service = source_service()

@@ -64,7 +64,6 @@ WEB_APPLICATION_CONTRACT = {
     "base_directory": "/",
     "fqdn": (
         "https://aishippinglabs.com,https://www.aishippinglabs.com,"
-        "https://prod.aishippinglabs.com,"
         "http://aisl-staging.169.58.124.141.sslip.io"
     ),
     "build_pack": "dockerimage",

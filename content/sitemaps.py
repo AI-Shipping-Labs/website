@@ -236,6 +236,7 @@ class StaticViewSitemap(Sitemap):
             'projects_list',
             'student_projects_list',
             'courses_list',
+            'product_shipping_hub',
             'events_list',
             'downloads_list',
             'tutorials_list',

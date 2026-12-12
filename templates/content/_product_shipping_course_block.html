@@ -1,0 +1,23 @@
+{% load accounts_extras %}
+{% if placement == 'home' %}
+<section class="border-t border-border bg-background py-12 sm:py-20 lg:py-28" data-testid="product-shipping-course-block" aria-labelledby="product-shipping-course-heading">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+      <div class="max-w-3xl">
+        <p class="text-sm font-medium uppercase tracking-widest text-accent">{{ eyebrow }}</p>
+        <h2 id="product-shipping-course-heading" class="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl" style="text-wrap: balance;">{{ heading }}</h2>
+        <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{{ body }}</p>
+      </div>
+      <a href="{{ hub_url }}" class="{% button_classes 'secondary' size='lg' extra='shrink-0' %}" data-testid="product-shipping-course-link">{{ link_label }} <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i></a>
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="mt-16" data-testid="product-shipping-course-block" aria-labelledby="product-shipping-course-heading">
+  <h2 id="product-shipping-course-heading" class="text-2xl font-semibold tracking-tight">{{ heading }}</h2>
+  <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ body }}</p>
+  <div class="mt-6">
+    <a href="{{ hub_url }}" class="{% button_classes 'secondary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-course-link">{{ link_label }} <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i></a>
+  </div>
+</section>
+{% endif %}

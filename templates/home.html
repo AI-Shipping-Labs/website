@@ -3,6 +3,7 @@
 {% load accounts_extras %}
 {% load member_badges %}
 {% load member_empty_state %}
+{% load product_shipping %}
 {% load sprint_extras %}
 
 {% block title %}AI Shipping Labs | A Technical Community{% endblock %}
@@ -483,6 +484,8 @@
       {% endif %}
     </div>
   </section>
+
+  {% product_shipping_course_block placement="home" %}
 
   <!-- FAQ Section -->
   {% include "includes/_faq_section.html" %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load member_empty_state %}
+{% load product_shipping %}
 {% load seo_tags %}
 
 {% block title %}Blog | AI Shipping Labs{% endblock %}
@@ -56,6 +57,8 @@
       {% member_empty_state title='No articles yet' body='Browse all articles as the archive grows.' icon='file-text' kind='fresh' %}
       {% endif %}
       {% endif %}
+
+      {% product_shipping_link %}
     </div>
   </section>
 </main>

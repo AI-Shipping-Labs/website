@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% load accounts_extras %}
+{% load seo_tags %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block meta_description %}{{ meta_description }}{% endblock %}
+{% block page_head_metadata %}{% page_seo_tags page_title meta_description canonical_path %}{% endblock %}
+{% block structured_data %}{{ course_jsonld_html }}{% endblock %}
+
+{% block body %}
+{% include "includes/header.html" %}
+<main class="min-h-screen pt-24">
+  <article class="py-8 sm:py-16 lg:py-24">
+    <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+
+      <header class="mb-12 sm:mb-16">
+        <p class="text-sm font-medium uppercase tracking-widest text-accent">{{ hero.eyebrow }}</p>
+        <h1 class="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl" style="text-wrap: balance;" data-testid="product-shipping-title">{{ hero.title }}</h1>
+        <p class="mt-4 text-lg leading-relaxed text-muted-foreground" data-testid="product-shipping-lead">{{ hero.lead }}</p>
+        <div class="mt-6">
+          <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <a href="{{ hero.apply_url }}" target="_blank" rel="noopener noreferrer" class="{% button_classes 'primary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-apply-cta">{{ hero.apply_label }} <i data-lucide="external-link" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
+            <a href="{{ hero.maven_url }}" target="_blank" rel="noopener noreferrer" class="{% button_classes 'secondary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-maven-cta">{{ hero.maven_label }} <i data-lucide="external-link" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
+          </div>
+        </div>
+        <dl class="mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2" data-testid="product-shipping-facts">
+          {% for fact in hero.facts %}<div class="flex items-baseline gap-x-1.5"><dt class="text-muted-foreground">{{ fact.label }}</dt><dd class="font-medium text-foreground">{{ fact.value }}</dd></div>{% endfor %}
+        </dl>
+      </header>
+
+      <div class="space-y-12">
+        <section aria-labelledby="ps-audience-heading" data-testid="product-shipping-audience">
+          <h2 id="ps-audience-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ audience.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ audience.body }}</p>
+        </section>
+
+        <section aria-labelledby="ps-cohort-heading" data-testid="product-shipping-cohort">
+          <h2 id="ps-cohort-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ cohort.heading }}</h2>
+          {% for group in cohort.groups %}
+          <h3 class="{% if forloop.first %}mt-6{% else %}mt-8{% endif %} text-base font-semibold leading-snug text-foreground">{{ group.heading }}</h3>
+          {% for paragraph in group.paragraphs %}<p class="mt-2 text-base leading-relaxed text-muted-foreground">{{ paragraph }}</p>{% endfor %}
+          {% endfor %}
+        </section>
+
+        <section aria-labelledby="ps-modules-heading">
+          <h2 id="ps-modules-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ modules.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ modules.intro }}</p>
+          <ol class="mt-4 list-decimal space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-accent" data-testid="product-shipping-modules">
+            {% for item in modules.items %}<li>{{ item }}</li>{% endfor %}
+          </ol>
+        </section>
+
+        <section aria-labelledby="ps-outputs-heading" data-testid="product-shipping-outputs">
+          <h2 id="ps-outputs-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ outputs.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ outputs.intro }}</p>
+          <ul class="mt-4 list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-accent">
+            {% for item in outputs.items %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+        </section>
+
+        <section aria-labelledby="ps-price-heading">
+          <h2 id="ps-price-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ price.heading }}</h2>
+          {% for paragraph in price.intro %}<p class="{% if forloop.first %}mt-4{% else %}mt-2{% endif %} text-base leading-relaxed text-muted-foreground">{{ paragraph }}</p>{% endfor %}
+          <div class="mt-6 overflow-x-auto">
+            <table class="min-w-full divide-y divide-border text-left text-sm" data-testid="product-shipping-price">
+              <caption class="sr-only">{{ price.caption }}</caption>
+              <thead class="text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" class="py-3 pr-4 font-medium">{{ price.columns.route }}</th>
+                  <th scope="col" class="px-4 py-3 text-right font-medium">{{ price.columns.tuition }}</th>
+                  <th scope="col" class="py-3 pl-4 font-medium">{{ price.columns.equity }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                {% for row in price.rows %}
+                <tr>
+                  <th scope="row" class="py-3 pr-4 align-top font-medium text-foreground">{{ row.route }}</th>
+                  <td class="whitespace-nowrap px-4 py-3 text-right align-top tabular-nums text-foreground">{{ row.price }}</td>
+                  <td class="py-3 pl-4 align-top text-muted-foreground">{{ row.equity }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-3 text-sm text-muted-foreground">{{ price.currency_note }}</p>
+          {% for note in price.notes %}<p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ note }}</p>{% endfor %}
+        </section>
+
+        <section aria-labelledby="ps-requirements-heading">
+          <h2 id="ps-requirements-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ requirements.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ requirements.intro }}</p>
+          <h3 class="mt-6 text-base font-semibold leading-snug text-foreground">{{ requirements.required_label }}</h3>
+          <ul class="mt-2 list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-accent" data-testid="product-shipping-required">
+            {% for item in requirements.required %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+          <h3 class="mt-8 text-base font-semibold leading-snug text-foreground">{{ requirements.recommended_label }}</h3>
+          <ul class="mt-2 list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-accent" data-testid="product-shipping-recommended">
+            {% for item in requirements.recommended %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+          <h3 class="mt-8 text-base font-semibold leading-snug text-foreground">{{ requirements.not_required_label }}</h3>
+          <ul class="mt-2 list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-muted-foreground" data-testid="product-shipping-not-required">
+            {% for item in requirements.not_required %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+          <p class="mt-6 text-base leading-relaxed text-muted-foreground">{{ requirements.closing }}</p>
+        </section>
+
+        <section aria-labelledby="ps-faq-heading" data-testid="product-shipping-faq">
+          <h2 id="ps-faq-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ faq.heading }}</h2>
+          <div class="mt-6 space-y-6">
+            {% for item in faq.items %}
+            <div>
+              <h3 class="text-base font-semibold leading-snug text-foreground">{{ item.question }}</h3>
+              <p class="mt-2 text-base leading-relaxed text-muted-foreground">{{ item.answer }}</p>
+            </div>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section aria-labelledby="ps-instructor-heading" data-testid="product-shipping-instructor">
+          <h2 id="ps-instructor-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ instructor.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ instructor.bio }}</p>
+          <p class="mt-2 text-base leading-relaxed text-muted-foreground">{{ instructor.profile_lead }}<a href="{{ instructor.profile_url }}" target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-4 hover:text-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" data-testid="product-shipping-instructor-profile">{{ instructor.profile_link_text }}</a>{{ instructor.profile_tail }}</p>
+        </section>
+
+        <section class="rounded-lg border border-border bg-card p-5 sm:p-8" aria-labelledby="ps-closing-heading" data-testid="product-shipping-closing">
+          <h2 id="ps-closing-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl" style="text-wrap: balance;">{{ closing.heading }}</h2>
+          <p class="mt-3 text-base leading-relaxed text-muted-foreground">{{ closing.body }}</p>
+          <div class="mt-6">
+            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <a href="{{ hero.apply_url }}" target="_blank" rel="noopener noreferrer" class="{% button_classes 'primary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-apply-cta-closing">{{ hero.apply_label }} <i data-lucide="external-link" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
+              <a href="{{ hero.maven_url }}" target="_blank" rel="noopener noreferrer" class="{% button_classes 'secondary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-maven-cta-closing">{{ hero.maven_label }} <i data-lucide="external-link" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <p class="mt-8 text-xs text-muted-foreground" data-testid="product-shipping-last-updated">{{ last_updated.prefix }}<time datetime="{{ last_updated.iso_date }}">{{ last_updated.date }}</time></p>
+    </div>
+  </article>
+</main>
+{% include "includes/footer.html" %}
+{% endblock %}

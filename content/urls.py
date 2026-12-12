@@ -64,6 +64,7 @@ from content.views.peer_review import (
     review_dashboard,
     review_form,
 )
+from content.views.product_shipping import product_shipping_hub
 from content.views.project_criteria_page import course_project_criteria
 from content.views.request_call import request_a_call
 from content.views.share_links import content_share_link, invalid_content_share_link
@@ -187,6 +188,9 @@ urlpatterns = [
     ),
     # Courses
     path('courses', courses_list, name='courses_list'),
+    # The literal hub path must stay above courses/<slug:slug>, or the
+    # synced-course detail view would claim it and return 404.
+    path('courses/product-shipping-with-ai', product_shipping_hub, name='product_shipping_hub'),
     path('courses/<slug:slug>', course_detail, name='course_detail'),
     path('courses/<slug:slug>/home', course_home, name='course_home'),
     path(

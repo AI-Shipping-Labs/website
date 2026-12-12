@@ -26,6 +26,7 @@ class FakeDataOpsClient:
         self.card = {
             'id': 'workshop-card',
             'templateId': 'workshop-template',
+            'templateDefinitionSnapshot': {'type': 'aishl-workshop'},
             'title': 'A workshop',
             'cardLinks': [{'name': 'Event page', 'url': 'https://aishippinglabs.com/events/71/stale-slug'}],
         }
@@ -154,6 +155,13 @@ class DataOpsCompletionTests(SimpleTestCase):
         ]
         self.client.add_task('upload-video')
         with self.assertRaisesMessage(CompletionError, 'links to multiple AISL events'):
+            self.complete()
+        self.assertEqual(self.client.writes, [])
+
+    def test_an_unrelated_template_with_the_same_ref_cannot_receive_production_evidence(self):
+        self.client.card['templateDefinitionSnapshot'] = {'type': 'dtc-workshop'}
+        self.client.add_task('upload-video')
+        with self.assertRaisesMessage(CompletionError, 'does not use the AISL Workshop template'):
             self.complete()
         self.assertEqual(self.client.writes, [])
 

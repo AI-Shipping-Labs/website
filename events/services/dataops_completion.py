@@ -41,6 +41,7 @@ URL_KEY = 'DATAOPS_COMPLETION_URL'
 DEFAULT_URL = 'https://ops.dtcdev.click'
 EVENT_PATH = re.compile(r'/events/([1-9][0-9]*)/[^/]+/?')
 TEST_CARD_PREFIX = 'TEST ONLY - AISL DataOps completion'
+WORKSHOP_TEMPLATE_ID = 'a7549440-c861-409f-906d-23e2661e2fb1'
 
 
 def _hash(value):
@@ -79,13 +80,21 @@ def _find_card(client, base_url, event_id, fixture_card_id):
     if len(matching) != 1:
         raise CompletionError(f'Expected one DataOps card with AISL event {event_id}; found {len(matching)}')
     card = matching[0]
+    _validate_card(card, fixture_card_id)
+    return card
+
+
+def _validate_card(card, fixture_card_id):
     is_fixture = card.get('title', '').startswith(TEST_CARD_PREFIX)
     if fixture_card_id:
         if not is_fixture or card['id'] != fixture_card_id:
             raise CompletionError('DataOps fixture must target the specified labelled test card')
-    elif is_fixture:
+        return
+    if is_fixture:
         raise CompletionError('Production completion matched a DataOps test card')
-    return card
+    snapshot = card.get('templateDefinitionSnapshot') or {}
+    if card.get('templateId') != WORKSHOP_TEMPLATE_ID and snapshot.get('type') != 'aishl-workshop':
+        raise CompletionError(f'DataOps card {card["id"]} does not use the AISL Workshop template')
 
 
 def _find_task(client, card, stage):

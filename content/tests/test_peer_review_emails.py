@@ -312,7 +312,7 @@ class ReviewReceivedEmailTests(TestCase):
             data=jsonlib.dumps({'score': 4, 'feedback': 'Good work'}),
             content_type='application/json',
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['is_complete'])
         (delivery,) = self._received_deliveries()
         self.assertEqual(delivery.recipient_email, 'author@test.com')
 

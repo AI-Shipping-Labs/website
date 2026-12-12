@@ -4,7 +4,6 @@ import json
 import subprocess
 import tempfile
 from datetime import timedelta
-from http import HTTPStatus
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -138,7 +137,7 @@ class ReviewDraftApiTests(TestCase):
         self.assertEqual(first.json()['status'], 'draft')
         self.assertTrue(first.json()['is_review_draft'])
         replay = self.post(event, body)
-        self.assertEqual(replay.status_code, HTTPStatus.OK)
+        self.assertFalse(replay.json()['created'])
         self.assertEqual(replay.json()['workshop_id'], first.json()['workshop_id'])
         self.assertEqual(Workshop.objects.count(), 1)
         enqueue.assert_not_called()

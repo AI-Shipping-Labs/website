@@ -29,6 +29,7 @@ from content.services.peer_review_form import (
     save_draft,
     save_review,
 )
+from content.services.peer_review_notifications import notify_review_received
 from content.services.peer_review_service import PeerReviewService
 from content.services.project_criteria import criteria_summary, settle_completion
 from content.services.project_form_adapter import (
@@ -275,10 +276,13 @@ def _complete_attempt_review(request, project, submission, review, context):
         context['error'] = 'Peer review is not open for this project.'
         return render(request, 'content/peer_review/review_form.html', context, status=403)
     review.refresh_from_db(from_queryset=PeerReview.objects.select_for_update())
+    was_complete = review.is_complete
     form, complete = save_review(review, project.evaluation_criteria, request.POST)
     if not complete:
         context.update(evaluation=form, feedback_value=form['feedback'], error=missing_criteria_message(form['missing_titles']))
         return render(request, 'content/peer_review/review_form.html', context, status=400)
+    if complete and not was_complete:
+        notify_review_received(review)
     PeerReviewService.check_and_update_submission_status(submission)
     if project.is_self_paced:
         PeerReviewService.check_certificate_eligibility(

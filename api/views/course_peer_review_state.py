@@ -6,8 +6,9 @@
   ``project``).
 - ``POST /api/courses/<slug>/peer-reviews/assignments`` -- create round-robin
   peer review assignments (same behavior as Studio's "Create review
-  assignments" button: sets state to ``Peer reviewing``, sends on-site
-  notifications and ``coursework.review_assigned`` emails, idempotent).
+  assignments" button: sets state to ``Peer reviewing``, creates on-site
+  notifications and queues assignment emails, idempotent; re-running after
+  every submission is batched queues nothing new).
 """
 
 from django.db.models import Count, Q

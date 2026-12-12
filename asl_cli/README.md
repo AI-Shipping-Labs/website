@@ -434,7 +434,10 @@ Read back peer-review state (course numeric `course_id`, project state,
 submission counts, assignment counts, completed reviews, and deadline) and
 create round-robin peer review assignments (same behavior as Studio's "Create
 review assignments" button: moves eligible dated attempts to `Peer reviewing`,
-sends on-site notifications and one `coursework.review_assigned` email per reviewer-submission pair, and is idempotent).
+creates on-site notifications and queues the assignment emails as one bulk
+notice per attempt, and is idempotent; re-running after every submission is
+batched queues nothing new -- use the `backfill_peer_assignment_notices`
+management command to re-queue a missed notice while the review window is open).
 
 ```bash
 uv run asl sprints course-peer-reviews ai-buildcamp --cohort 4 --project attempt-1

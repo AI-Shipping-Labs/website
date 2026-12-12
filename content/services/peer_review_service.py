@@ -14,6 +14,7 @@ from content.models import (
     ProjectSubmission,
 )
 from content.models.cohort import COHORT_MODE_COHORT
+from content.models.peer_review import ProjectState
 from content.services.deadline_scope import is_live_cohort
 from content.services.peer_review_batches import (
     form_course_batches,
@@ -164,6 +165,29 @@ class PeerReviewService:
             f'Your review batch has been formed. You have {review_count} '
             f'submissions to review by {deadline.strftime("%B %d, %Y")}.'
         )
+
+    @staticmethod
+    @transaction.atomic
+    def requeue_assignment_notices(project):
+        """Queue the peer-assignment bulk notice for an already-batched attempt.
+
+        Re-running assignment is a no-op once every waiting submission is
+        batched (notices are only queued alongside new assignments), so a
+        missed notice needs this explicit path. Safe to repeat: the Relay
+        notice reference is idempotent and duplicate intents are deduped.
+
+        Returns ``{'queued': True}``, or ``{'queued': False, 'reason': ...}``
+        when the attempt has no assignments or its review window is not open.
+        """
+        assignment_count = PeerReview.objects.filter(
+            submission__course_project=project,
+        ).count()
+        if not assignment_count:
+            return {'queued': False, 'reason': 'no_assignments'}
+        if project.state != ProjectState.PEER_REVIEWING:
+            return {'queued': False, 'reason': f'unexpected_state:{project.state}'}
+        queue_deadline_followups(DeadlineStage.PROJECT_SUBMISSION, project.pk)
+        return {'queued': True, 'assignments': assignment_count}
 
     @staticmethod
     def check_and_update_submission_status(submission):

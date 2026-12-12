@@ -16,6 +16,7 @@ from content.models import (
     ProjectSubmission,
 )
 from content.services.course_navigation import course_home_url
+from content.services.peer_review_notifications import notify_review_received
 from content.services.peer_review_service import PeerReviewService
 from content.services.project_form_adapter import (
     REMOVAL_UNAVAILABLE_MESSAGE,
@@ -231,6 +232,7 @@ def review_form(request, slug, submission_id):
         review.save(update_fields=['score', 'feedback', 'is_complete', 'completed_at'])
 
         # Check if all reviews for this submission are now complete
+        notify_review_received(review)
         PeerReviewService.check_and_update_submission_status(submission)
 
         return redirect('peer_review_dashboard', slug=course.slug)
@@ -429,6 +431,7 @@ def api_submit_review(request, slug, submission_id):
     review.completed_at = timezone.now()
     review.save(update_fields=['score', 'feedback', 'is_complete', 'completed_at'])
 
+    notify_review_received(review)
     PeerReviewService.check_and_update_submission_status(submission)
 
     return JsonResponse({

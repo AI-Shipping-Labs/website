@@ -5,6 +5,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 REVIEW_ASSIGNED_EMAIL_TYPE = 'coursework.review_assigned'
+REVIEW_RECEIVED_EMAIL_TYPE = 'coursework.review_received'
 
 
 def _review_list_path(course, project):
@@ -89,6 +90,47 @@ def notify_batch_ready(course, submissions, deadline, body_builder, project=None
             notify_batch_ready_email(
                 course, submission, review_count, deadline, project=project,
             )
+
+
+def _review_received_context(course, project):
+    project_slug = None
+    project_title = course.title
+    if project is not None:
+        project_slug = project.slug
+        project_title = project.title
+    return {
+        'course_slug': course.slug,
+        'project_slug': project_slug,
+        'project_title': project_title,
+    }
+
+
+def notify_review_received(review):
+    """Queue the coursework.review_received email for the submission author."""
+    submission = review.submission
+    user = submission.user
+    if not (getattr(user, 'email', '') or '').strip():
+        return None
+    from email_app.package_mail import send_package_mail
+
+    context = _review_received_context(submission.course, submission.course_project)
+    # Broad catch: email delivery must not abort the review submission.
+    try:
+        return send_package_mail(
+            user,
+            REVIEW_RECEIVED_EMAIL_TYPE,
+            context,
+            idempotency_key=f'{REVIEW_RECEIVED_EMAIL_TYPE}:{review.pk}',
+            related=submission,
+            category='coursework',
+        )
+    except Exception:
+        logger.exception(
+            'Failed to send %s email for review %s',
+            REVIEW_RECEIVED_EMAIL_TYPE,
+            review.pk,
+        )
+        return None
 
 
 def notify_reviews_complete(submission):

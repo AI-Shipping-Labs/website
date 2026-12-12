@@ -202,7 +202,7 @@ class RecordingPreparationMisconfiguredTests(TestCase):
         for _ in range(2):
             with self.assertRaises(PreparationError):
                 dispatch_preparation(self.event.pk)
-        alert.assert_called_once()
+        self.assertEqual(alert.call_count, 1)
         self.assertIn('hub_url_not_configured', alert.call_args.args[2])
         self.preparation.refresh_from_db()
         self.assertEqual(self.preparation.error_code, 'hub_url_not_configured')

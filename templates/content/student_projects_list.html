@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load seo_tags %}
+
+{% block title %}Student projects | AI Shipping Labs{% endblock %}
+{% block meta_description %}Real AI agent projects built by learners in the {{ course_name }}: what they built, how it works and where to try it.{% endblock %}
+{% block page_head_metadata %}{% page_seo_tags "Student projects | AI Shipping Labs" "Real AI agent projects built by learners in the AI Engineering Buildcamp: what they built, how it works and where to try it." "/student-projects" %}{% endblock %}
+
+{% block body %}
+{% include "includes/header.html" %}
+<main class="min-h-screen pt-24">
+  <section class="py-8 sm:py-16 lg:py-24">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <div class="mb-12 max-w-3xl">
+        <p class="text-sm font-medium uppercase tracking-widest text-accent">{{ course_name }} · {{ cohort_name }}</p>
+        <h1 class="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl" style="text-wrap: balance;">Student projects</h1>
+        <p class="mt-4 text-lg leading-relaxed text-muted-foreground">
+          Real AI agent applications built by learners as the capstone of the course. Each page shows the problem, what was built, how it works and where to find the code.
+        </p>
+      </div>
+
+      <ul class="grid gap-6 md:grid-cols-2" data-testid="student-projects-grid">
+        {% for project in projects %}
+        <li class="{% if forloop.first %}md:col-span-2{% endif %}">
+          <a href="{{ project.get_absolute_url }}"
+             class="group flex h-full flex-col rounded-lg border border-border bg-card p-6 transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+             data-testid="student-project-card">
+            <h2 class="text-lg font-semibold text-foreground group-hover:text-accent">{{ project.title }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">by {{ project.author }}</p>
+            <p class="mt-3 text-base leading-relaxed text-muted-foreground">{{ project.tagline }}</p>
+            <ul class="mt-4 flex flex-wrap gap-2" aria-label="Stack">
+              {% for item in project.stack|slice:":4" %}
+              <li class="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">{{ item }}</li>
+              {% endfor %}
+            </ul>
+            <span class="mt-5 inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-accent">
+              Read the project
+              <i data-lucide="arrow-right" class="h-4 w-4"></i>
+            </span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <div class="mt-16">
+        {% include "content/_student_project_cta.html" %}
+      </div>
+    </div>
+  </section>
+</main>
+{% include "includes/footer.html" %}
+{% endblock %}

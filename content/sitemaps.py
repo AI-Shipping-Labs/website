@@ -234,6 +234,7 @@ class StaticViewSitemap(Sitemap):
             'about',
             'blog_list',
             'projects_list',
+            'student_projects_list',
             'courses_list',
             'events_list',
             'downloads_list',

@@ -66,6 +66,10 @@ from content.views.peer_review import (
 from content.views.project_criteria_page import course_project_criteria
 from content.views.request_call import request_a_call
 from content.views.share_links import content_share_link, invalid_content_share_link
+from content.views.student_projects import (
+    student_project_detail,
+    student_projects_list,
+)
 from content.views.tags import tags_detail, tags_index
 from content.views.workshops import (
     api_workshop_page_complete,
@@ -112,6 +116,8 @@ urlpatterns = [
     path('blog/<slug:slug>', blog_detail, name='blog_detail'),
     path('projects', projects_list, name='projects_list'),
     path('projects/<slug:slug>', project_detail, name='project_detail'),
+    path('student-projects', student_projects_list, name='student_projects_list'),
+    path('student-projects/<slug:slug>', student_project_detail, name='student_project_detail'),
     path('resources', collection_list, name='collection_list'),
     path('resources/<int:link_id>/go', curated_link_go, name='curated_link_go'),
     path('tutorials', tutorials_list, name='tutorials_list'),

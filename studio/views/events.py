@@ -51,12 +51,15 @@ from events.services.event_recap_notification import (
 from events.services.occurrence_publication import (
     run_occurrence_publication_lifecycle,
 )
+from events.services.post_event_attendees import eligible_followup_recipients
+from events.services.post_event_mail import followup_readiness_error
 from events.services.recording_transcript import (
     enqueue_recording_transcript_task,
     refresh_transcript_from_zoom,
     transcript_status,
 )
 from events.services.recording_upload import (
+    RECORDING_UPLOAD_STATUS_EDITED,
     RECORDING_UPLOAD_STATUS_IDLE,
     RECORDING_UPLOAD_STATUS_IN_PROGRESS,
     RECORDING_UPLOAD_STATUS_UPLOADED,
@@ -903,10 +906,7 @@ def event_delete(request, event_id):
 def _event_edit_panels_context(event) -> dict:
     """Build the read-only operational panel context for an event edit."""
     context = {}
-    # Issue #680: manual "Send follow-up now" button. The button is
-    # enabled only when the event is completed AND has a recording URL
-    # (gated in the template). The view itself accepts only completed
-    # events with a recording — see ``event_send_followup`` below.
+    context['followup_readiness_error'] = followup_readiness_error(event)
     context['send_followup_url'] = reverse(
         'studio_event_send_followup', kwargs={'event_id': event.pk},
     )
@@ -1397,6 +1397,11 @@ def event_retry_recording_upload(request, event_id):
     )
     if result == 'queued':
         messages.success(request, 'Recording upload queued.')
+    elif result == RECORDING_UPLOAD_STATUS_EDITED:
+        messages.info(
+            request,
+            'An edited recording is attached; the Zoom original is not re-uploaded.',
+        )
     elif result == RECORDING_UPLOAD_STATUS_UPLOADED:
         messages.info(request, 'Recording is already on S3.')
     elif result == RECORDING_UPLOAD_STATUS_IN_PROGRESS:
@@ -1441,66 +1446,27 @@ def event_sync_transcript(request, event_id):
 @staff_required
 @require_POST
 def event_send_followup(request, event_id):
-    """Issue #680: manual "Send follow-up now" trigger.
-
-    The Studio button on completed events fires this endpoint. The
-    handler is the documented escape hatch for cases where the cron
-    skipped the follow-up because the recording URL was empty at the
-    moment the event flipped to ``completed`` — staff populate the
-    URL later and press the button to fan out.
-
-    Gates (must hold; otherwise the request flashes an error and
-    redirects back to the edit page without enqueuing):
-
-    - ``event.is_past`` (time-derived; issue #713).
-    - ``event.recording_s3_url`` or ``event.recording_url`` is set.
-
-    Idempotency:
-
-    - The per-user task already dedups via
-      ``EventReminderLog.get_or_create(event, user, interval='followup')``.
-      A second press over the same audience is a no-op — every user
-      already has a log row.
-    - We also surface a different flash message ("already sent") when
-      the cron has already enqueued a fan-out for this event, so the
-      operator gets immediate feedback instead of waiting for the
-      worker to no-op.
-    """
+    """Queue the same readiness-gated follow-up as the automatic path."""
     event = get_object_or_404(Event, pk=event_id)
 
-    # Issue #713: gate on the time-derived ``is_past`` so a stale
-    # ``status='upcoming'`` row whose end has passed can still trigger
-    # the follow-up via the Studio escape hatch without waiting for the
-    # daily cron.
-    if not event.is_past:
-        messages.error(
-            request,
-            'Follow-up emails can only be sent after the event has ended.',
-        )
+    readiness_error = followup_readiness_error(event)
+    if readiness_error:
+        readiness_messages = {
+            'event_not_ended': 'Follow-up emails can only be sent after the event has ended.',
+            'no_recording_url': 'Upload the protected recording before sending the follow-up email.',
+            'notes_unpublished': 'Publish the recap or linked workshop before sending the follow-up email.',
+        }
+        messages.error(request, readiness_messages.get(
+            readiness_error, 'Publish this event before sending the follow-up email.',
+        ))
         return redirect('studio_event_edit', event_id=event.pk)
 
-    recording_url = event.recording_s3_url or event.recording_url
-    if not recording_url:
-        messages.error(
-            request,
-            'Set a recording URL before sending the follow-up email.',
-        )
-        return redirect('studio_event_edit', event_id=event.pk)
-
-    from notifications.models import EventReminderLog
-
-    if EventReminderLog.objects.filter(
-        event=event, interval='followup',
-    ).exists():
-        messages.info(
-            request,
-            'A post-event follow-up has already been sent for this event.',
-        )
+    registration_count = len(eligible_followup_recipients(event))
+    if not registration_count:
+        messages.info(request, 'No eligible registered attendees are waiting for a follow-up.')
         return redirect('studio_event_edit', event_id=event.pk)
 
     enqueue_post_event_followup(event.pk)
-
-    registration_count = EventRegistration.objects.filter(event=event).count()
     label = 'attendee' if registration_count == 1 else 'attendees'
     messages.success(
         request,

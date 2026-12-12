@@ -8,6 +8,9 @@ from django.utils.text import Truncator
 
 from email_app.relay_transactional import recipient_template_context
 from email_app.services.relay_templates import relay_template_subject
+from events.models import Event
+from events.services.post_event_dedupe import followup_already_delivered
+from events.services.post_event_mail import reserves_combined_attendee_mail
 from events.services.relay_event_notice import (
     build_relay_recipient,
     submit_event_notice_campaign,
@@ -48,14 +51,25 @@ def assert_workshop_ready(event):
 
 def notify_workshop_ready(event):
     """Send the workshop-ready broadcast to the event audience in one Relay request."""
+    with transaction.atomic():
+        locked_event = Event.objects.select_for_update().get(pk=event.pk)
+        return _notify_workshop_ready(locked_event)
+
+
+def _notify_workshop_ready(event):
     workshop = assert_workshop_ready(event)
     recipients = resolve_workshop_ready_recipients(event)
 
     results = []
     pending = []
+    registrant_ids = set()
+    if reserves_combined_attendee_mail(event):
+        registrant_ids = set(event.registrations.values_list('user_id', flat=True))
     for recipient in recipients:
         if _already_sent(event, recipient):
             results.append(_recipient_result(recipient, 'already_sent'))
+        elif getattr(recipient.user, 'pk', None) in registrant_ids:
+            results.append(_recipient_result(recipient, 'skipped_combined_followup'))
         else:
             pending.append(recipient)
 
@@ -63,6 +77,11 @@ def notify_workshop_ready(event):
         return _build_summary(event, workshop, results)
 
     base_context = _build_context(event, workshop)
+    members, pending_meta = _render_workshop_ready(pending, base_context)
+    return _submit_workshop_ready(event, workshop, members, pending_meta, base_context, results)
+
+
+def _render_workshop_ready(pending, base_context):
     members = []
     pending_meta = []
     for recipient in pending:
@@ -76,6 +95,10 @@ def notify_workshop_ready(event):
             relay_template_subject(EMAIL_TYPE, member_ctx),
         ))
 
+    return members, pending_meta
+
+
+def _submit_workshop_ready(event, workshop, members, pending_meta, base_context, results):
     external_key = f'event-workshop-ready-{event.pk}'
     try:
         submit_event_notice_campaign(
@@ -91,7 +114,7 @@ def notify_workshop_ready(event):
             'Failed to submit %s batch for event %s',
             EMAIL_TYPE, event.pk,
         )
-        for recipient in pending:
+        for recipient, _identity, _subject in pending_meta:
             results.append(
                 _recipient_result(
                     recipient,
@@ -112,7 +135,7 @@ def notify_workshop_ready(event):
 def _record_sent(event, workshop, recipient, identity, subject, message_id):
     dedupe_key = f'{EMAIL_TYPE}:{event.pk}:{identity}'
     with transaction.atomic():
-        if _already_sent(event, recipient, for_update=True):
+        if _already_sent(event, recipient):
             return _recipient_result(recipient, 'already_sent')
 
         from email_app.models import EmailLog
@@ -153,27 +176,10 @@ def _record_sent(event, workshop, recipient, identity, subject, message_id):
     )
 
 
-def _already_sent(event, recipient, *, for_update=False):
-    if recipient.user is not None:
-        queryset = EventReminderLog.objects.filter(
-            event=event,
-            user=recipient.user,
-            interval=INTERVAL_WORKSHOP_READY,
-        )
-        if for_update:
-            queryset = queryset.select_for_update()
-        return queryset.exists()
-
-    from email_app.models import EmailLog
-
-    queryset = EmailLog.objects.filter(
-        event=event,
-        email_type=EMAIL_TYPE,
-        recipient_email__iexact=recipient.email,
+def _already_sent(event, recipient):
+    return followup_already_delivered(
+        event.pk, getattr(recipient.user, "pk", None), recipient.email,
     )
-    if for_update:
-        queryset = queryset.select_for_update()
-    return queryset.exists()
 
 
 def _build_context(event, workshop):

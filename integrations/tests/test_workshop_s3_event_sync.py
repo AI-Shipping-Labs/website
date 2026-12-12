@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from datetime import timezone as dt_timezone
+from unittest.mock import patch
 
 from content.models import Workshop
 from events.models import Event
@@ -42,6 +43,14 @@ class WorkshopS3EventSyncTest(_WorkshopSyncFixtureBase):
             self.assertEqual(workshop.recording_required_level, 20)
             self.assertEqual(Event.objects.count(), 1)
             self.assertEqual(Event.objects.values().get(pk=self.event.pk), original_event)
+
+    @patch('events.services.post_event_transitions.enqueue_post_event_followup')
+    def test_published_sync_link_is_the_workshop_readiness_transition(self, enqueue):
+        for _ in range(2):
+            with self.captureOnCommitCallbacks(execute=True):
+                result = self._sync_reference(f'event_id: {self.event.pk}\n')
+            self.assertEqual(result.errors, [])
+        enqueue.assert_called_once_with(self.event.pk)
 
     def test_slug_reference_resolves_without_a_recording_block(self):
         result = self._sync_reference('event_slug: existing-cloud-session\n')

@@ -35,9 +35,16 @@ from tests.fixtures import TierSetupMixin, set_membership
 
 
 @override_settings(STRIPE_PAYMENT_LINKS={
-    "basic": {
-        "monthly": "https://buy.stripe.test/basic-monthly",
-        "annual": "https://buy.stripe.test/basic-annual",
+    "main": {
+        "monthly": "https://buy.stripe.test/main-monthly",
+        "annual": "https://buy.stripe.test/main-annual",
+    },
+    "premium": {
+        "monthly": "https://buy.stripe.test/premium-monthly",
+        "annual": "https://buy.stripe.test/premium-annual",
+    },
+    "mentorship": {
+        "monthly": "https://buy.stripe.test/mentorship-monthly",
     },
 })
 class CheckoutBindingViewTest(TierSetupMixin, TestCase):
@@ -59,12 +66,13 @@ class CheckoutBindingViewTest(TierSetupMixin, TestCase):
     def test_authenticated_pricing_contains_post_forms_not_stripe_identity_urls(self):
         response = self.client.get("/membership")
         self.assertContains(response, 'method="post"')
-        self.assertContains(response, "/payments/checkout/basic/annual")
+        self.assertContains(response, "/payments/checkout/main/annual")
+        self.assertNotContains(response, "/payments/checkout/basic/")
         self.assertNotContains(response, f"client_reference_id={self.user.pk}")
         self.assertNotContains(response, "locked_prefilled_email=bound")
 
     def test_post_issues_hashed_expiring_binding_and_redirects(self):
-        response = self.client.post("/payments/checkout/basic/monthly")
+        response = self.client.post("/payments/checkout/main/monthly")
         self.assertEqual(response.status_code, 302)
         query = parse_qs(urlparse(response["Location"]).query)
         reference = query["client_reference_id"][0]
@@ -74,7 +82,7 @@ class CheckoutBindingViewTest(TierSetupMixin, TestCase):
         binding = CheckoutAccountBinding.objects.get()
         self.assertNotIn(reference.removeprefix(CHECKOUT_BINDING_PREFIX), binding.token_hash)
         self.assertEqual(binding.user, self.user)
-        self.assertEqual(binding.tier, self.basic_tier)
+        self.assertEqual(binding.tier, self.main_tier)
         self.assertGreater(binding.expires_at, timezone.now())
 
     def test_endpoint_is_post_only_and_requires_authentication(self):

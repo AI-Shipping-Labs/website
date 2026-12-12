@@ -181,7 +181,7 @@ class TestBlogBrowserSmoke:
         body = page.content()
         assert "Learn advanced deployment patterns for ML systems" in body
         assert "This is the full article content that should be hidden" not in body
-        assert "Upgrade to Basic to read this article" in body
+        assert "Upgrade to Main to read this article" in body
         assert "Create a free account" not in body
 
         pricing_link = page.get_by_test_id("gated-pricing-link")
@@ -233,7 +233,7 @@ class TestBlogBrowserSmoke:
         assert anon_page.get_by_test_id("draft-preview-banner").is_visible()
         assert anon_page.locator("h1").first.inner_text() == "Private Draft Preview"
         assert "Reviewer-only body." in anon_page.content()
-        assert "Upgrade to Basic" not in anon_page.content()
+        assert "Upgrade to Main" not in anon_page.content()
         assert anon_page.locator("[data-testid='studio-edit-button']").count() == 0
 
         public_response = anon_page.goto(

@@ -364,7 +364,7 @@ class TestVisitorBrowsesCatalog:
             'Card Signal Workshop'
         )
         assert page.locator('[data-testid="workshop-pages-paywall"]').is_visible()
-        assert 'Upgrade to Basic to access this workshop' in page.content()
+        assert 'Upgrade to Main to access this workshop' in page.content()
 
     @pytest.mark.core
     def test_visitor_opens_workshop_to_review_tools(
@@ -451,7 +451,7 @@ class TestVisitorBrowsesCatalog:
         # Title is visible for SEO + a single paywall card.
         assert 'data-testid="workshop-title"' in body
         assert 'data-testid="workshop-pages-paywall"' in body
-        assert 'Upgrade to Basic to access this workshop' in body
+        assert 'Upgrade to Main to access this workshop' in body
         assert 'data-testid="workshop-detail-preview"' not in body
         assert 'data-testid="workshop-detail-preview-fallback"' not in body
 

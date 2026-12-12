@@ -21,7 +21,7 @@
         <p class="break-words text-sm font-medium text-foreground">{{ t.name }}</p>
         {% endif %}
         <p class="mt-1 break-words text-xs leading-relaxed text-muted-foreground">
-          {% if t.role %}{{ t.role }}{% endif %}{% if t.role and t.company %} &middot; {% endif %}{% if t.company %}{{ t.company }}{% endif %}
+          {% if t.role %}{{ t.role }}{% endif %}{% if t.role and t.company %}, {% endif %}{% if t.company %}{{ t.company }}{% endif %}
         </p>
       </div>
     </div>

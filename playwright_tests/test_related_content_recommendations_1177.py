@@ -268,7 +268,7 @@ class TestRelatedContentRecommendations:
         page.goto(f"{django_server}/blog/gated-agents", wait_until="domcontentloaded")
 
         assert (
-            "Upgrade to Basic to read this article"
+            "Upgrade to Main to read this article"
             in page.content()
         )
         assert "SECRET PAID BODY" not in page.content()
@@ -336,7 +336,7 @@ class TestRelatedContentRecommendations:
 
         assert page.url.endswith("/blog/paid-agents-article")
         body = page.content()
-        assert "Upgrade to Basic to read this article" in body
+        assert "Upgrade to Main to read this article" in body
         assert "Create a free account" not in body
         context.close()
 

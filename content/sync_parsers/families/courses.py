@@ -14,6 +14,7 @@ from content.sync_parsers.checkout_view import (
     raise_if_checkout_error,
 )
 from content.sync_parsers.common import GitHubSyncError, logger
+from content.sync_parsers.families.course_certificates import assign_initial_certificate_template
 from content.sync_parsers.families.course_cohorts import (
     note_course_cohort_warnings,
     sync_course_cohorts,
@@ -388,7 +389,9 @@ def _sync_single_course(
         )
         course = result.instance
 
-        if not result.created:
+        if result.created:
+            assign_initial_certificate_template(course, source.repo_name)
+        else:
             _delete_duplicate_course_siblings(candidates, course)
 
         sync_course_cohorts(course, course_data, rel_path)

@@ -7,11 +7,12 @@ replaces the full answer set on every save -- never partially, never
 raising for a blank question.
 """
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from content.models.cohort import CohortEnrollment
-from content.models.homework import Answer, QuestionType, Submission
+from content.models.homework import Answer, Homework, QuestionType, Submission
 from content.services.course_cohorts import apply_cohort_enrollment_tags
 from content.services.homework_scoring import is_answer_correct
 
@@ -47,19 +48,22 @@ def save_submission(
     homework, user, *, homework_link, answers_by_question_id,
     learning_in_public_links=None, time_spent_lectures=None,
     time_spent_homework=None, submitted_at=None, on_behalf_by=None,
-    on_behalf_note='',
+    on_behalf_note='', enforce_window=False,
 ):
     """Create or update ``user``'s ``Submission`` for ``homework``.
 
     Auto-creates the ``CohortEnrollment`` so a missing separate "enroll"
-    step never blocks a submission. Callers must confirm
-    ``homework.is_accepting_submissions`` before calling this -- it does not
-    re-check the deadline itself.
+    step never blocks a submission. Learner writes request a locked state
+    recheck; staff backfills retain their explicit override.
 
     ``submitted_at`` defaults to now. ``on_behalf_by`` / ``on_behalf_note``
     mark a submission staff recorded for the student; a student's own save
     passes neither, so it clears a previous on-behalf marker.
     """
+    if enforce_window:
+        homework = Homework.objects.select_for_update().get(pk=homework.pk)
+        if not homework.is_accepting_submissions:
+            raise ValidationError('This homework is closed; this answer was not saved.')
     enrollment, enrollment_created = CohortEnrollment.objects.get_or_create(
         user=user, cohort=homework.cohort,
     )

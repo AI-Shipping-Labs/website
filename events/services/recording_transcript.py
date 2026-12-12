@@ -203,7 +203,7 @@ def _store_video_url(event, url, source):
     from events.models import Event
     from events.services.recording_upload import claim_and_enqueue_recording_upload
 
-    if not url or event.recording_s3_url:
+    if not url or event.recording_s3_url or event.recording_edited_at is not None:
         return False, False
     with transaction.atomic():
         locked = Event.objects.select_for_update().get(pk=event.pk)

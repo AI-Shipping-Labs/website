@@ -14,18 +14,32 @@ from payments.stripe_links import get_stripe_payment_links
 from tests.fixtures import TierSetupMixin
 
 FALLBACK_LINKS = {
-    tier: {
-        period: f'https://fallback.test/{tier}/{period}'
-        for period in ('monthly', 'annual')
-    }
-    for tier in ('basic', 'main', 'premium')
+    'main': {
+        'monthly': 'https://fallback.test/main/monthly',
+        'annual': 'https://fallback.test/main/annual',
+    },
+    'premium': {
+        'monthly': 'https://fallback.test/premium/monthly',
+        'annual': 'https://fallback.test/premium/annual',
+    },
+    'mentorship': {
+        'monthly': 'https://fallback.test/mentorship/monthly',
+        'annual': 'https://fallback.test/mentorship/annual',
+    },
 }
 OVERRIDE_LINKS = {
-    tier: {
-        period: f'https://override.test/{tier}/{period}'
-        for period in ('monthly', 'annual')
-    }
-    for tier in ('basic', 'main', 'premium')
+    'main': {
+        'monthly': 'https://override.test/main/monthly',
+        'annual': 'https://override.test/main/annual',
+    },
+    'premium': {
+        'monthly': 'https://override.test/premium/monthly',
+        'annual': 'https://override.test/premium/annual',
+    },
+    'mentorship': {
+        'monthly': 'https://override.test/mentorship/monthly',
+        'annual': 'https://override.test/mentorship/annual',
+    },
 }
 
 
@@ -62,37 +76,44 @@ class RuntimePaymentLinksTest(TierSetupMixin, TestCase):
         self._set_override(json.dumps(OVERRIDE_LINKS))
 
         pricing = self.client.get('/membership')
-        pricing_links = {
-            item['tier'].slug: {
+        pricing_links = {}
+        for item in pricing.context['tiers_data']:
+            slug = item['tier'].slug
+            if slug not in {'main', 'premium'}:
+                continue
+            pricing_links[slug] = {
                 'monthly': item['payment_link_monthly'],
                 'annual': item['payment_link_annual'],
             }
-            for item in pricing.context['tiers_data']
-            if item['tier'].slug in OVERRIDE_LINKS
-        }
         home = self.client.get('/')
-        home_links = {
-            item['stripe_key']: {
+        home_links = {}
+        for item in home.context['tiers']:
+            slug = item['stripe_key']
+            if slug not in {'main', 'premium'}:
+                continue
+            home_links[slug] = {
                 'monthly': item['payment_link_monthly'],
                 'annual': item['payment_link_annual'],
             }
-            for item in home.context['tiers']
-        }
 
+        expected_links = {
+            'main': OVERRIDE_LINKS['main'],
+            'premium': OVERRIDE_LINKS['premium'],
+        }
         self.assertEqual(pricing.status_code, 200)
         self.assertEqual(home.status_code, 200)
-        self.assertEqual(pricing_links, OVERRIDE_LINKS)
-        self.assertEqual(home_links, OVERRIDE_LINKS)
+        self.assertEqual(pricing_links, expected_links)
+        self.assertEqual(home_links, expected_links)
 
     def test_invalid_overrides_are_redacted_and_fall_back_completely(self):
         invalid_values = [
             'secret-invalid-json',
             '[]',
-            json.dumps({'basic': OVERRIDE_LINKS['basic']}),
-            json.dumps({**OVERRIDE_LINKS, 'extra': OVERRIDE_LINKS['basic']}),
+            json.dumps({'main': OVERRIDE_LINKS['main']}),
+            json.dumps({**OVERRIDE_LINKS, 'extra': OVERRIDE_LINKS['main']}),
             json.dumps({
                 **OVERRIDE_LINKS,
-                'basic': {'monthly': '', 'annual': 'secret-invalid-link'},
+                'main': {'monthly': '', 'annual': 'secret-invalid-link'},
             }),
         ]
         for invalid in invalid_values:

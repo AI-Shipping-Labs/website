@@ -276,7 +276,12 @@ def _singleflight_page_response(view, request, key, timeout, args, kwargs):
 
 
 def cache_anonymous_page(timeout=ANON_PAGE_CACHE_TIMEOUT, cache_group=None):
-    """Cache anonymous GETs, except authenticated, private, or cookie responses."""
+    """Cache anonymous GETs, except authenticated, private, or cookie responses.
+
+    ``cache_group`` is either a fixed group name or a callable that receives
+    the view's ``request, *args, **kwargs`` and returns the group name, so a
+    detail route can be versioned per object (see ``workshop_cache``).
+    """
 
     def decorator(view):
         @wraps(view)
@@ -287,7 +292,11 @@ def cache_anonymous_page(timeout=ANON_PAGE_CACHE_TIMEOUT, cache_group=None):
             if rejected is not None:
                 return rejected
             _normalize_request_query(request)
-            key = _anonymous_cache_key(request, cache_group)
+            group = (
+                cache_group(request, *args, **kwargs)
+                if callable(cache_group) else cache_group
+            )
+            key = _anonymous_cache_key(request, group)
             cached = cache.get(key)
             if cached is not None:
                 return cached

@@ -201,6 +201,7 @@ _KEY_ORDER = {
         "SOCIAL_GITHUB_URL",
         "SOCIAL_X_URL",
         "INDEXNOW_KEY",
+        "COURSEWORK_DEADLINE_START_AT",
     ),
     "slack": (
         "SLACK_ENABLED",
@@ -246,6 +247,7 @@ _KEY_ORDER = {
         "STRIPE_RECONCILIATION_STALE_MINUTES",
         "STRIPE_MONTHLY_PAYMENT_GRACE_MODE",
         "PAYMENT_FAILURE_TEAM_EMAIL",
+        "PROJECT_MENTORSHIP_CAP",
     ),
     "triggers": ("TRIGGERS_ENABLED",),
     "pods": (
@@ -400,7 +402,7 @@ STRIPE_PAYMENT_LINKS = declare(
     key="STRIPE_PAYMENT_LINKS",
     group="stripe",
     label="Stripe Payment Links",
-    description="Complete JSON matrix of Stripe Payment Links for Basic, Main, and Premium monthly/annual checkout. All six non-blank links are required; invalid overrides fall back to the links bundled in Django settings.",
+    description="JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual), with optional Project Mentorship and legacy Basic (monthly/annual) entries. Invalid overrides fall back to the links bundled in Django settings.",
     value_type="str",
     default="",
     secret=False,
@@ -408,6 +410,17 @@ STRIPE_PAYMENT_LINKS = declare(
     optional=True,
     django_settings_fallback=True,
     docs_url="_docs/integrations/stripe.md#stripe_payment_links",
+)
+PROJECT_MENTORSHIP_CAP = declare(
+    key="PROJECT_MENTORSHIP_CAP",
+    group="stripe",
+    label="Project Mentorship Cap",
+    description="Maximum number of Project Mentorship places shared by monthly and annual memberships and active overrides. Defaults to 5.",
+    value_type="int",
+    default="5",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/stripe.md#project_mentorship_cap",
 )
 STRIPE_CUSTOMER_PORTAL_URL = declare(
     key="STRIPE_CUSTOMER_PORTAL_URL",
@@ -2372,4 +2385,16 @@ RECORDING_PREPARATION_HUB_TOKEN = declare(
     label="Hub workshop preparation token", value_type="str", default="",
     description="Producer secret for the Hub recording workshop-preparation webhook and its delivery status endpoint.",
     secret=True, optional=True, docs_url="_docs/integrations/s3_recordings.md#workshop-preparation",
+)
+
+
+COURSEWORK_DEADLINE_START_AT = declare(
+    key="COURSEWORK_DEADLINE_START_AT",
+    group="site",
+    label="Automatic coursework deadlines from",
+    default="",
+    value_type="str",
+    description="Earliest nominal coursework deadline eligible for automatic closure. Use an ISO 8601 timestamp with timezone. Leave blank to disable.",
+    docs_url="_docs/integrations/site.md#coursework_deadline_start_at",
+    optional=True,
 )

@@ -170,6 +170,10 @@
             </a>
           </div>
         </div>
+        {% elif is_effective_mentorship %}
+        <div class="rounded-lg border border-accent/30 bg-accent/5 p-6 mb-6" id="mentorship-review-callout" data-testid="mentorship-review-callout">
+          {% include "accounts/_mentorship_review.html" only %}
+        </div>
         {% elif is_effective_premium %}
         <div class="rounded-lg border border-border bg-secondary/20 p-4 mb-6" id="highest-tier-note" data-testid="highest-tier-note">
           <p class="text-sm font-medium text-foreground">You are on the highest tier.</p>

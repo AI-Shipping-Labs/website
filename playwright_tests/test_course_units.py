@@ -558,7 +558,7 @@ class TestScenario5AnonymousSyllabus:
         assert "/courses/anonymous-test-course/module-1/lesson-a" in page.url
         assert page.locator('[data-testid="teaser-title"]').inner_text() == "Lesson A"
         assert page.locator('[data-testid="teaser-cta"]').count() == 1
-        assert "Upgrade to Basic to read this lesson" in page.content()
+        assert "Upgrade to Main to read this lesson" in page.content()
 
         # Issue #1335: the anonymous primary CTA now routes to /membership,
         # with sign-up / sign-in companions offering the account path.

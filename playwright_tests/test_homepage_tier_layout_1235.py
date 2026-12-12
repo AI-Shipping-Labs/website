@@ -40,6 +40,9 @@ def _card_metrics(page):
 
 
 def _wait_for_main_centered(page):
+    # Main is the first homepage card since Basic was retired (#2161), so
+    # the centering script may leave scrollLeft at 0 when Main already sits
+    # within the centered band; only the visual centering is asserted.
     page.wait_for_function(
         """() => {
           const carousel = document.querySelector(
@@ -48,7 +51,7 @@ def _wait_for_main_centered(page):
           const main = carousel && carousel.querySelector(
             '[data-tier-card="main"]'
           );
-          if (!main || carousel.scrollLeft <= 0) return false;
+          if (!main) return false;
           const outer = carousel.getBoundingClientRect();
           const inner = main.getBoundingClientRect();
           return Math.abs(
@@ -80,7 +83,9 @@ def test_desktop_cards_use_intrinsic_heights_and_preserve_billing(
         # desktop scale transform while rejecting any stretch-created band.
         assert item['blankBelowCta'] <= 36, item
 
-    basic_cta = carousel.locator('[data-tier-card="basic"] .tier-cta-link')
+    # Premium is the non-highlighted paid peer now that Basic is retired.
+    expect(carousel.locator('[data-tier-card="basic"]')).to_have_count(0)
+    peer_cta = carousel.locator('[data-tier-card="premium"] .tier-cta-link')
     expect(carousel.locator('[data-tier-card="free"]')).to_have_count(0)
     expect(
         page.locator("#join-free [data-testid='signup-actions']")
@@ -89,13 +94,13 @@ def test_desktop_cards_use_intrinsic_heights_and_preserve_billing(
         'Most popular'
     )
 
-    monthly_link = basic_cta.get_attribute('data-link-monthly')
-    annual_link = basic_cta.get_attribute('data-link-annual')
-    expect(basic_cta).to_have_attribute('href', monthly_link)
+    monthly_link = peer_cta.get_attribute('data-link-monthly')
+    annual_link = peer_cta.get_attribute('data-link-annual')
+    expect(peer_cta).to_have_attribute('href', monthly_link)
     page.locator('#billing-toggle').click()
-    expect(basic_cta).to_have_attribute('href', annual_link)
+    expect(peer_cta).to_have_attribute('href', annual_link)
     page.locator('#billing-toggle').click()
-    expect(basic_cta).to_have_attribute('href', monthly_link)
+    expect(peer_cta).to_have_attribute('href', monthly_link)
 
 
 def test_mobile_carousel_still_centers_main_and_reaches_every_tier(
@@ -130,7 +135,7 @@ def test_mobile_carousel_still_centers_main_and_reaches_every_tier(
         'Most popular'
     )
 
-    for slug in ('basic', 'main', 'premium'):
+    for slug in ('main', 'premium', 'mentorship'):
         card = carousel.locator(f'[data-tier-card="{slug}"]')
         card.scroll_into_view_if_needed()
         expect(card).to_be_visible()

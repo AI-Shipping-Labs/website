@@ -319,18 +319,9 @@ PREVIEW_CONTEXTS = {
     'post_event_followup': {
         'user_name': 'Ada',
         'event_title': 'AI Shipping Workshop',
-        'event_summary': (
-            'Thanks for joining the AI Shipping Workshop. We covered '
-            'three deployment patterns and ended with live Q&A.'
-        ),
-        'recording_url': (
-            'https://cdn.aishippinglabs.com/recordings/'
-            'ai-shipping-workshop.mp4'
-        ),
+        'event_summary': 'The recording and notes from this session are ready.',
+        'recording_url': 'https://aishippinglabs.com/events/42/ai-shipping-workshop',
         'event_url': 'https://aishippinglabs.com/events/42/ai-shipping-workshop',
-        # Issue #1458: preview the recap-link variant. The real send sets
-        # either ``recap_url`` (published recap) or ``notes_placeholder``,
-        # never both.
         'recap_url': (
             'https://aishippinglabs.com/events/42/ai-shipping-workshop/recap'
         ),

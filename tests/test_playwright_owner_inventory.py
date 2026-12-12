@@ -1933,6 +1933,15 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
         "TestBookingOneCall1953::test_10_staff_reviews_and_approves_call_request_in_studio",
     })
 
+    mentorship_owners = frozenset({
+        "playwright_tests/test_membership_tiers.py::"
+        "TestScenario9CumulativeFeatureLists::test_mentorship_tier_features",
+        "playwright_tests/test_membership_tiers.py::"
+        "TestScenario11ProjectMentorship::test_cap_reached_shows_full_disabled_state",
+        "playwright_tests/test_membership_tiers.py::"
+        "TestScenario11ProjectMentorship::test_mentorship_member_sees_review_email_cta_on_account",
+    })
+
     booking_month_end_owners = frozenset({
         "playwright_tests/test_booking_month_end_auto_advance.py::"
         "TestBookingCalendarSkipsEmptyMonths::"
@@ -2224,7 +2233,7 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             self.assertNotIn(owner, manifest["LEGACY_NON_BROWSER"])
             self.assertNotIn(owner, manifest["LEGACY_DECLARED_BROWSER"])
             self.assertIn(owner, LEGACY_NON_BROWSER_CEILING)
-        self.assertEqual(len(manifest["LEGACY_DECLARED_BROWSER"]), 2236)
+        self.assertEqual(len(manifest["LEGACY_DECLARED_BROWSER"]), 2235)
         self.assertEqual(len(manifest["LEGACY_NON_BROWSER"]), 0)
         self.assertEqual(len(LEGACY_DECLARED_BROWSER_CEILING), 2258)
         self.assertEqual(len(LEGACY_NON_BROWSER_CEILING), 81)
@@ -2292,8 +2301,8 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             declared_owners=inventory.declared_owners,
         )
 
-        self.assertEqual(inventory.item_count, 2961)
-        self.assertEqual(len(inventory.owners), 2756)
+        self.assertEqual(inventory.item_count, 2963)
+        self.assertEqual(len(inventory.owners), 2758)
         self.assertEqual(
             inventory.declared_owners,
             {self.migrated_owner, self.campaign_owner, self.tag_cache_isolation_owner}
@@ -2323,6 +2332,7 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             | self.issue_1940_owners
             | self.issue_1948_owners
             | self.issue_1953_owners
+            | self.mentorship_owners
             | self.booking_month_end_owners
             | self.issue_1959_owners
             | self.issue_1962_owners

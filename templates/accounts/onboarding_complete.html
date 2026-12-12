@@ -23,7 +23,11 @@
         </p>
       </header>
 
-      {% if valeria_booking_url or alexey_booking_url %}
+      {% if is_mentorship_member %}
+      <div class="mt-6 rounded-lg border border-accent/30 bg-accent/5 p-6" data-testid="onboarding-complete-mentorship-block">
+        {% include "accounts/_mentorship_review.html" only %}
+      </div>
+      {% elif valeria_booking_url or alexey_booking_url %}
       <div class="mt-6 rounded-lg border border-accent/30 bg-accent/5 p-6" data-testid="onboarding-complete-book-block">
         <p class="text-lg font-semibold text-foreground">We'd love to meet you</p>
         <p class="mt-1 text-sm text-muted-foreground">

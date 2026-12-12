@@ -40,7 +40,7 @@ class RecapAutoNotifyTest(TestCase):
         cls.event = Event.objects.create(
             title='Office hours: week 2', slug='office-hours-week-2-auto',
             start_datetime=now - timedelta(hours=3), end_datetime=now - timedelta(hours=1),
-            status='completed', published=True, event_series=cls.series,
+            status='completed', published=True, event_series=cls.series, zoom_meeting_id='fixture-zoom',
         )
         course = Course.objects.create(title='Buildcamp', slug='buildcamp-auto', status='published')
         cohort = Cohort.objects.create(
@@ -81,15 +81,16 @@ class RecapAutoNotifyTest(TestCase):
         self.assertEqual(enqueue.call_count, 1)
         self.assertEqual(mock_submit.call_count, 1)
         self.assertEqual(first['status'], 'sent')
-        self.assertEqual(first['emailed'], 2)
+        self.assertEqual(first['emailed'], 1)
         self.assertEqual(second, {
             'status': 'skipped', 'reason': 'already_announced', 'event_id': self.event.pk,
         })
         self.assertEqual(self._recap_recipients(), [
-            'auto-member@test.com', 'auto-registrant@test.com',
+            'auto-member@test.com',
         ])
 
     def test_recap_already_sent_manually_is_not_announced_again(self):
+        Event.objects.filter(pk=self.event.pk).update(zoom_meeting_id='')
         with patch(ENQUEUE):
             self._save_recap('Notes.')
         with (

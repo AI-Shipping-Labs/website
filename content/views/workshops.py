@@ -78,6 +78,10 @@ from content.topics import (
 )
 from content.utils.teaser import truncate_to_words
 from content.views.pages import _filter_by_tags
+from content.workshop_cache import (
+    WORKSHOP_LISTING_CACHE_GROUP,
+    workshop_detail_request_cache_group,
+)
 from events.services.freestyle_evidence import build_freestyle_evidence
 
 # Approximate word budget for the locked-page teaser body. Mirrors the
@@ -365,7 +369,7 @@ def _build_workshops_catalog_context(
     }
 
 
-@cache_anonymous_page()
+@cache_anonymous_page(cache_group=WORKSHOP_LISTING_CACHE_GROUP)
 def workshops_list(request):
     """Landing page: marketing copy with a short latest-workshops preview."""
     context = _build_workshops_catalog_context(
@@ -387,7 +391,7 @@ def workshops_list(request):
     return render(request, 'content/workshops_list.html', context)
 
 
-@cache_anonymous_page()
+@cache_anonymous_page(cache_group=WORKSHOP_LISTING_CACHE_GROUP)
 def workshops_catalog(request):
     """Catalog page: grid of all published workshops."""
     try:
@@ -675,7 +679,9 @@ def _resolve_materials_for_render(workshop, can_access_pages,
     return materials, can_show
 
 
-@cache_anonymous_page(timeout=3600)
+@cache_anonymous_page(
+    timeout=3600, cache_group=workshop_detail_request_cache_group,
+)
 def workshop_detail(request, slug):
     """Landing page: description, metadata, links to video and tutorial.
 
@@ -686,7 +692,9 @@ def workshop_detail(request, slug):
     Cached for anonymous sessionless GETs with a 1h TTL (per-slug
     anonymous traffic is sparse, so the default 300s usually expired
     before the next visitor; workshop content only changes via the
-    content sync pipeline). Nothing on this page renders
+    content sync pipeline). The per-slug cache group is bumped when the
+    workshop's access gates, status or slug change (``content.signals``),
+    so a tier change never serves a stale badge for the TTL. Nothing on this page renders
     ``{% csrf_token %}`` for anonymous visitors — the signup companion
     on the pages-paywall is the OAuth-first links card, and the email
     register form lives on /accounts/register, which sets its own CSRF

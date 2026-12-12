@@ -7,8 +7,8 @@ the local Django ORM, inject session cookies, or submit forms.
 Local-mode hardening (Issue #786): when the suite runs against the
 in-process Django test DB, an earlier ``@pytest.mark.django_db(
 transaction=True)`` test can leave the ``Tier`` table empty between
-fixtures. The ``_ensure_tiers_seeded`` fixture re-seeds the four
-bootstrap tiers before this test runs so ``/membership`` always finds
+fixtures. The ``_ensure_tiers_seeded`` fixture re-seeds the bootstrap
+tiers plus Project Mentorship (#2161) before this test runs so ``/membership`` always finds
 data. The fixture is a no-op when ``PLAYWRIGHT_BASE_URL`` points at a
 deployed host — the dev/prod databases must not be written to from
 the Playwright runner.
@@ -28,6 +28,7 @@ import pytest
 
 from playwright_tests.conftest import (
     base_url_is_local,
+    ensure_mentorship_tier,
     ensure_tiers,
     goto_with_retry,
 )
@@ -53,15 +54,16 @@ def _ensure_tiers_seeded(request, django_db_blocker):
     request.getfixturevalue("transactional_db")
     with django_db_blocker.unblock():
         ensure_tiers()
+        ensure_mentorship_tier()
 
 
 @pytest.mark.django_db(transaction=True)
 def test_pricing_page_renders_tier_grid(django_server, page):
-    """/membership renders the tier comparison grid with all four tier cards."""
+    """/membership renders the four public tier cards; Basic is retired (#2161)."""
     response = goto_with_retry(page, f"{django_server}/membership")
     assert response.status == 200, f"/membership returned {response.status}"
     # The pricing template renders one ``[data-tier-card]`` per tier.
-    expected_tiers = {"free", "basic", "main", "premium"}
+    expected_tiers = {"free", "main", "premium", "mentorship"}
     found_tiers = set()
     for slug in expected_tiers:
         if page.locator(f'[data-tier-card="{slug}"]').count() >= 1:
@@ -69,4 +71,7 @@ def test_pricing_page_renders_tier_grid(django_server, page):
     assert found_tiers == expected_tiers, (
         f"Expected tier cards {sorted(expected_tiers)}, "
         f"found {sorted(found_tiers)}"
+    )
+    assert page.locator('[data-tier-card="basic"]').count() == 0, (
+        "Basic is retired from public sales and must not render on /membership"
     )

@@ -75,6 +75,8 @@ def _project_email_cleanup(groups):
             _project_site_group(group)
         if group["name"] == "s3_recordings":
             _project_recording_preparation(group)
+        if group["name"] == "stripe":
+            _project_stripe_group(group)
         _project_email_descriptions(group)
     return groups
 
@@ -105,6 +107,28 @@ def _project_site_group(group):
         ),
         "docs_url": "_docs/integrations/site.md#indexnow_key",
         "optional": True,
+    })
+    group["keys"].append({
+        "key": "COURSEWORK_DEADLINE_START_AT",
+        "is_secret": False,
+        "description": "Earliest nominal coursework deadline eligible for automatic closure. Use an ISO 8601 timestamp with timezone. Leave blank to disable.",
+        "docs_url": "_docs/integrations/site.md#coursework_deadline_start_at",
+        "optional": True,
+        "default": "",
+    })
+
+
+def _project_stripe_group(group):
+    group["keys"].append({
+        "key": "PROJECT_MENTORSHIP_CAP",
+        "is_secret": False,
+        "description": (
+            "Maximum number of Project Mentorship places shared by monthly and annual memberships "
+            "and active overrides. Defaults to 5."
+        ),
+        "docs_url": "_docs/integrations/stripe.md#project_mentorship_cap",
+        "optional": True,
+        "default": "5",
     })
 
 
@@ -198,6 +222,11 @@ def _project_email_descriptions(group):
             "In production, Relay's aisl-ses-ingress reads it from Secrets Manager. Leave blank locally to allow "
             "runserver replay."
         ),
+        "STRIPE_PAYMENT_LINKS": (
+            "JSON matrix of Stripe Payment Links for Main and Premium (monthly/annual), with optional "
+            "Project Mentorship and legacy Basic (monthly/annual) entries. Invalid overrides fall back "
+            "to the links bundled in Django settings."
+        ),
         "STAFF_SIGNUP_NOTIFY_EMAIL": (
             "Single staff mailbox used for paid-signup BCC and internal notices. Replies still route only via "
             "RELAY_WELCOME_REPLY_TO_EMAIL."
@@ -241,7 +270,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 180)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 184)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

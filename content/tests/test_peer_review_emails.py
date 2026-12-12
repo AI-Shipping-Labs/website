@@ -4,7 +4,7 @@ from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
 
-from community_base.mail.jobs import deliver as deliver_job
+from community_base.jobs.models import JobIntent
 from community_base.mail.models import EmailDelivery
 from community_base.mail.service import MailError
 from django.contrib.auth import get_user_model
@@ -22,7 +22,6 @@ from content.models import (
 )
 from content.models.peer_review import ProjectState
 from content.services.peer_review_service import PeerReviewService
-from email_app.testing import StubRelayClient
 from notifications.models import Notification
 
 User = get_user_model()
@@ -36,7 +35,7 @@ class PeerReviewAssignedEmailTests(TestCase):
     def setUpTestData(cls):
         cls.course = Course.objects.create(
             title='AI Buildcamp',
-            slug='ai-buildcamp',
+            slug='ai-buildcamp', status='published',
             peer_review_enabled=True,
             peer_review_count=2,
             peer_review_deadline_days=7,
@@ -80,62 +79,24 @@ class PeerReviewAssignedEmailTests(TestCase):
                 )
             )
 
-    def test_dated_batch_queues_and_resolves_review_assigned_emails(self):
+    def _assignment_intents(self):
+        return JobIntent.objects.filter(handler='coursework.deadline_action', payload__action='peer_assignments')
+
+    def test_dated_batch_queues_one_bulk_review_assignment_intent(self):
         result = PeerReviewService.form_batches_for_course(self.course)
         self.assertEqual(result['batched'], 3)
         self.assertEqual(result['reviews_assigned'], 6)
+        self.assertEqual(list(self._assignment_intents().values_list('payload__target_id', flat=True)), [self.project.pk])
+        self.assertFalse(EmailDelivery.objects.filter(purpose='coursework.review_assigned').exists())
+        self.assertEqual(Notification.objects.filter(user__in=self.learners).count(), 3)
 
-        deliveries = EmailDelivery.objects.filter(
-            purpose='coursework.review_assigned',
-            recipient_user__in=self.learners,
-        ).order_by('id')
-        self.assertEqual(deliveries.count(), 3)
-
-        first = deliveries.first()
-        self.assertEqual(first.context_data['course_slug'], 'ai-buildcamp')
-        self.assertEqual(first.context_data['project_slug'], 'attempt-1')
-        self.assertEqual(first.context_data['project_title'], 'Attempt 1')
-        self.assertEqual(first.context_data['review_count'], 2)
-
-        stub = StubRelayClient()
-        with patch(
-            'community_base.mail.backends.relay.configured_client',
-            return_value=stub,
-        ):
-            deliver_job(None, {'delivery_id': str(first.id)})
-
-        (call,) = stub.calls
-        context = call['context']
-        self.assertEqual(
-            context['review_list_url'],
-            f'{SITE}/courses/ai-buildcamp/projects/attempt-1/reviews',
-        )
-        self.assertEqual(
-            context['projects_url'],
-            f'{SITE}/courses/ai-buildcamp/home/projects',
-        )
-        self.assertIn('Europe/Berlin', context['due_date_display'])
-
-    def test_notify_batch_ready_is_idempotent_for_emails(self):
+    def test_rerunning_assignment_does_not_duplicate_bulk_notice(self):
         PeerReviewService.form_batches_for_course(self.course)
-        self.assertEqual(
-            EmailDelivery.objects.filter(purpose='coursework.review_assigned').count(),
-            3,
-        )
+        PeerReviewService.form_batches_for_course(self.course)
+        self.assertEqual(self._assignment_intents().count(), 1)
 
-        # Calling _notify_batch_ready again must not create duplicate EmailDelivery rows.
-        PeerReviewService._notify_batch_ready(
-            self.course,
-            self.submissions,
-            self.project.review_due_at,
-            project=self.project,
-        )
-        self.assertEqual(
-            EmailDelivery.objects.filter(purpose='coursework.review_assigned').count(),
-            3,
-        )
-
-    def test_email_failure_for_one_learner_does_not_block_batch_or_peers(self):
+    def test_legacy_unscoped_notice_failure_does_not_block_batch_or_peers(self):
+        CourseProject.objects.filter(pk=self.project.pk).update(cohort=None)
         failing_email = self.learners[0].email
 
         def fail_first_learner(user, *args, **kwargs):
@@ -158,25 +119,19 @@ class PeerReviewAssignedEmailTests(TestCase):
             2,
         )
 
-    def test_studio_and_command_entrypoints_send_emails(self):
+    def test_studio_assignment_queues_bulk_notice(self):
         staff = User.objects.create_user(email='staff@test.com', is_staff=True)
         self.client.force_login(staff)
         response = self.client.post(
             reverse('studio_peer_review_form_batch', kwargs={'course_id': self.course.pk}),
         )
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            EmailDelivery.objects.filter(purpose='coursework.review_assigned').count(),
-            3,
-        )
+        self.assertEqual(self._assignment_intents().count(), 1)
 
-    def test_management_command_sends_emails(self):
+    def test_management_command_queues_bulk_notice(self):
         out = StringIO()
         call_command('form_review_batches', stdout=out)
-        self.assertEqual(
-            EmailDelivery.objects.filter(purpose='coursework.review_assigned').count(),
-            3,
-        )
+        self.assertEqual(self._assignment_intents().count(), 1)
 
 
 @override_settings(SITE_BASE_URL=SITE)

@@ -247,7 +247,7 @@ class TestScenario3FreeUserSeesGatedLink:
 
         # Upgrade prompt appears
         cta_text = cta.inner_text()
-        assert "Upgrade to Basic to access this resource" in cta_text
+        assert "Upgrade to Main to access this resource" in cta_text
 
         # Membership tiers link pointing to /membership
         view_plans_link = cta.locator('a:has-text("View membership tiers")')

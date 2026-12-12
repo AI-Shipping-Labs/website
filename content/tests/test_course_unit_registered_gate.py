@@ -73,7 +73,7 @@ class RegisteredCourseUnitViewTest(TierSetupMixin, TestCase):
         # Must NOT show any "Upgrade to <tier>" copy — that's the paid
         # CTA path.
         self.assertNotContains(
-            response, 'Upgrade to Basic', status_code=403,
+            response, 'Upgrade to Main', status_code=403,
         )
         self.assertNotContains(
             response, 'Upgrade to Main', status_code=403,
@@ -220,7 +220,7 @@ class LegacyIsPreviewStillWorksTest(TierSetupMixin, TestCase):
         response = self.client.get('/courses/legacy/m/gated')
         self.assertEqual(response.status_code, 403)
         self.assertContains(
-            response, 'Upgrade to Basic to read this lesson', status_code=403,
+            response, 'Upgrade to Main to read this lesson', status_code=403,
         )
         self.assertContains(response, 'href="/membership"', status_code=403)
         self.assertNotContains(

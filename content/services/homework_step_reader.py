@@ -446,6 +446,7 @@ class AISLHomeworkAdapter:
                 else existing_submission.time_spent_homework if existing_submission else None
             ),
             answers_by_question_id=converted,
+            enforce_window=True,
         )
         completion_service.mark_completed(request.user, self.unit)
         return submission

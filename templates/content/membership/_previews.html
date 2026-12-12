@@ -47,7 +47,7 @@
 
     {% if upcoming_days %}
     <div class="mt-10" data-testid="membership-live-events-list">
-      {% include "events/_events_timeline.html" with days=upcoming_days %}
+      {% include "events/_events_timeline.html" with days=upcoming_days hide_low_attendee_count=True %}
     </div>
     {% else %}
     <div class="mt-10">

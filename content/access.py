@@ -56,6 +56,7 @@ LEVEL_TO_TIER_NAME = {
     LEVEL_BASIC: 'Basic',
     LEVEL_MAIN: 'Main',
     LEVEL_PREMIUM: 'Premium',
+    40: 'Project Mentorship',
 }
 
 # Issue #481: public-facing badge / sentence labels. Replaces the
@@ -71,6 +72,7 @@ LEVEL_TO_PUBLIC_LABEL = {
     LEVEL_BASIC: 'Basic or above',
     LEVEL_MAIN: 'Main or above',
     LEVEL_PREMIUM: 'Premium',
+    40: 'Project Mentorship',
 }
 
 # Public-facing access label keyed by the bare tier NAME (not level). Used
@@ -83,6 +85,7 @@ NAME_TO_PUBLIC_LABEL = {
     'Basic': 'Basic or above',
     'Main': 'Main or above',
     'Premium': 'Premium',
+    'Project Mentorship': 'Project Mentorship',
 }
 
 # Issue #1335: single source of the gated-banner verb/noun copy, keyed by
@@ -563,7 +566,7 @@ def get_required_tier_label(required_level):
     The bare tier name (``Basic``, ``Main``, ``Premium``) is still
     available via :func:`get_required_tier_name` and remains the right
     choice when a sentence already provides the "or above" context (e.g.
-    ``Upgrade to Basic to access this workshop``).
+    ``Current access: Basic member``).
     """
     return LEVEL_TO_PUBLIC_LABEL.get(required_level, 'Premium')
 
@@ -693,6 +696,9 @@ def build_gated_access_copy(
 
     # insufficient_tier: signed-in below tier, or anonymous on paid content.
     tier_name = get_required_tier_name(required_level)
+    upgrade_tier_name = tier_name
+    if required_level == LEVEL_BASIC:
+        upgrade_tier_name = get_required_tier_name(LEVEL_MAIN)
     current_user_state = ''
     signup_cta_url = ''
     signup_cta_label = ''
@@ -713,7 +719,7 @@ def build_gated_access_copy(
             signin_cta_label = 'Already a member? Sign in'
 
     return {
-        'gated_heading': f'Upgrade to {tier_name} to {verb}',
+        'gated_heading': f'Upgrade to {upgrade_tier_name} to {verb}',
         'gated_description': upgrade_description or DEFAULT_UPGRADE_DESCRIPTION,
         'required_tier_name': tier_name,
         'current_user_state': current_user_state,

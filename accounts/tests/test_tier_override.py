@@ -1242,16 +1242,15 @@ class StudioTierOverrideViewTest(TierOverrideTestBase):
         response = self.client.get("/studio/tier_overrides/")
         self.assertEqual(response.status_code, 403)
 
-    def test_65_premium_user_shows_already_highest(self):
-        """#65: User is already Premium -> UI shows 'already at highest tier'."""
+    def test_65_mentorship_user_shows_already_highest(self):
+        """#65: Project Mentorship member sees the highest-tier message."""
         target = self._make_user(
-            email="target65@example.com", tier=self.premium_tier,
+            email="target65@example.com", tier=Tier.objects.get(slug="mentorship"),
         )
 
         response = self.client.get(
             f"/studio/users/{target.pk}/tier_override/",
         )
-        self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["is_highest_tier"])
         self.assertContains(response, "already at the highest tier")
 

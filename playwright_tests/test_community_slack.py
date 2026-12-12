@@ -305,7 +305,8 @@ class TestScenario4AnonymousVisitorSeesSlackOnPricingPage:
         """Given an anonymous visitor (not logged in).
         Navigate to /membership, review the tier comparison grid.
         The Main tier card lists 'Slack community access'. The Free
-        and Basic tier cards do not mention Slack community access.
+        tier card does not mention it, and the retired Basic tier
+        (#2161) is not offered on the pricing page at all.
         Click the Main tier payment link to verify it leads toward
         Stripe checkout."""
         _ensure_tiers()
@@ -343,14 +344,13 @@ class TestScenario4AnonymousVisitorSeesSlackOnPricingPage:
         main_features = main_card.locator("ul").inner_text()
         assert "Slack community access" in main_features
 
-        # Then: Free and Basic do not mention Slack community access
+        # Then: Free does not mention Slack community access
         assert free_card is not None, "Free tier card not found"
         free_features = free_card.locator("ul").inner_text()
         assert "Slack community access" not in free_features
 
-        assert basic_card is not None, "Basic tier card not found"
-        basic_features = basic_card.locator("ul").inner_text()
-        assert "Slack community access" not in basic_features
+        # Basic is retired from public sales (#2161).
+        assert basic_card is None, "Retired Basic tier must not be offered"
 
         # Step 3: Click the payment link for the Main tier
         main_cta = main_card.locator("a.tier-cta-link")

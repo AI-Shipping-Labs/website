@@ -35,7 +35,7 @@ def membership(request):
     context.update({
         'membership_benefits': [
             benefit
-            for benefit in get_membership_benefits()
+            for benefit in get_membership_benefits(public_only=True)
             if benefit['description']
         ],
         'activity_sprints': _get_activity_sprints(user),
@@ -60,7 +60,10 @@ def membership(request):
 def _membership_features(tier, configured_tier):
     """Return plan bullets from synced YAML, with legacy JSON fallback."""
     features = []
-    inherited_tier = {'main': 'Basic', 'premium': 'Main'}.get(tier.slug)
+    inherited_tier = {
+        'premium': 'Main',
+        'mentorship': 'Premium',
+    }.get(tier.slug)
     if inherited_tier:
         features.append({'title': f'Everything in {inherited_tier}'})
 

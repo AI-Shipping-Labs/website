@@ -13,14 +13,33 @@ def get_tiers():
         return []
 
 
-def get_tiers_with_features():
-    """Return tier dicts with assembled feature lists for the homepage.
+def is_public_tier(tier):
+    """Return True when a synced tier dict is open for public new sales."""
+    if tier.get('stripe_key') in ('free', 'basic'):
+        return False
+    if tier.get('public') is False or tier.get('retired') is True:
+        return False
+    return True
+
+
+def get_public_tiers():
+    """Return synced tiers that are active for public pricing surfaces."""
+    result = []
+    for tier in get_tiers():
+        if is_public_tier(tier):
+            result.append(tier)
+    return result
+
+
+def get_tiers_with_features(*, public_only=True):
+    """Return tier dicts with assembled feature lists.
 
     Each tier dict gets a 'features' key containing a list of
     {'text': '...', 'included': True} dicts. Higher tiers get an
     "Everything in {previous tier}" line prepended.
+    Existing members can opt in to summaries for retired tiers.
     """
-    tiers = get_tiers()
+    tiers = get_public_tiers() if public_only else get_tiers()
     result = []
     prev_tier_name = None
 
@@ -122,13 +141,13 @@ def _tier_benefits(tier):
     return tier.get('benefits') or []
 
 
-def get_membership_benefits():
+def get_membership_benefits(*, public_only=False):
     """Return the flat benefit list assembled from synced ``tiers.yaml``.
 
     The tier-level list and the expanded explanation use the same source
     record. A blank description intentionally means "show in the plan only".
     """
-    tiers = get_tiers()
+    tiers = get_public_tiers() if public_only else get_tiers()
     tier_names = [t['stripe_key'] for t in tiers]
 
     benefits = []

@@ -140,6 +140,11 @@ _ACCOUNT_TIER_BENEFIT_FALLBACKS = {
         "Resume and LinkedIn teardown",
         "GitHub feedback",
     ],
+    "mentorship": [
+        "Everything in Premium",
+        "Monthly private review with Alexey",
+        "Limited to 5 initial places",
+    ],
 }
 
 _ACCOUNT_NEXT_TIER_UPSELLS = {
@@ -170,7 +175,7 @@ _ACCOUNT_NEXT_TIER_UPSELLS = {
 def _account_tier_benefits(tier):
     """Return a concise account-card benefit summary for ``tier``."""
     slug = tier.slug if tier else "free"
-    for configured_tier in get_tiers_with_features():
+    for configured_tier in get_tiers_with_features(public_only=False):
         if configured_tier.get("stripe_key") != slug:
             continue
         configured_features = [
@@ -332,6 +337,9 @@ def _render_account_page(
     is_effective_premium = (
         effective_tier is not None and effective_tier.slug == "premium"
     )
+    is_effective_mentorship = (
+        effective_tier is not None and effective_tier.slug == "mentorship"
+    )
     # A paid tier may come from a comp, import, or temporary override rather
     # than Stripe. That internal billing distinction is not an action for the
     # member, so keep both the warning and pricing fallback out of the account
@@ -398,6 +406,7 @@ def _render_account_page(
         "membership_benefits": membership_benefits,
         "next_tier_upsell": next_tier_upsell,
         "is_effective_premium": is_effective_premium,
+        "is_effective_mentorship": is_effective_mentorship,
         "show_paid_plan_pricing_action": show_paid_plan_pricing_action,
         "paid_without_subscription_note": paid_without_subscription_note,
         "show_manage_subscription": show_manage_subscription,

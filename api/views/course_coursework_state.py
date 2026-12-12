@@ -5,13 +5,9 @@
 - ``GET|PATCH /api/courses/<slug>/projects/<project_id>`` -- read or set a
   project attempt's state (``CL``, ``CS``, ``PR``, ``CO``).
 
-Homework follows CMP and ``community_base.coursework.homework_state``
-(DataTalksClub/community-base#423): the value is applied as is, with no
-transition table and no side effects, and an unknown value is
-``400 invalid_homework_state`` with ``valid_states``. The package service
-works on the package's ``Homework`` model; AISL keeps its own mirror model
-(``content.Homework``), so the parsing comes from the package and the
-row-locked write is done here the same way.
+Homework states use the package's parser and AISL's row-locked state
+service. Marking homework scored makes the existing results available and
+queues notifications for the dated cohort.
 
 Project attempts go through ``content.services.project_state``, which refuses
 self-paced attempts and only completes a project that is peer reviewing.
@@ -22,9 +18,7 @@ import logging
 from community_base.coursework.homework_state import (
     VALID_HOMEWORK_STATES,
     InvalidHomeworkState,
-    parse_homework_state,
 )
-from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
@@ -36,6 +30,7 @@ from api.serializers.datetime import isoformat_or_none
 from api.utils import body_must_be_object_response, parse_json_body, require_methods
 from content.models import Course, CourseProject, Homework
 from content.models.peer_review import ProjectState
+from content.services.homework_state import set_homework_state
 from content.services.project_state import ProjectStateError, parse_state, set_project_state
 
 logger = logging.getLogger(__name__)
@@ -126,24 +121,6 @@ def _change_payload(serialized, previous):
     return {**serialized, "previous_state": previous, "changed": previous != serialized["state"]}
 
 
-@transaction.atomic
-def set_homework_state(homework, state):
-    """Set an AISL homework's state; returns ``(previous, new)`` codes.
-
-    Same contract as ``community_base.coursework.homework_state.set_homework_state``:
-    the row is re-read under a lock, only ``state`` is saved, and the passed
-    instance is updated in place.
-    """
-    target = parse_homework_state(state)
-    locked = Homework.objects.select_for_update().get(pk=homework.pk)
-    previous = locked.state
-    if previous != target.value:
-        locked.state = target.value
-        locked.save(update_fields=["state"])
-    homework.state = target.value
-    return previous, target.value
-
-
 _STATE_BODY = {
     "properties": {
         "state": {
@@ -175,9 +152,9 @@ _STATE_BODY = {
             "description": (
                 "Set ``state`` to ``CL`` (closed: stops new submissions), ``OP`` "
                 "(open) or ``SC`` (scored). Names (``closed``, ``open``, "
-                "``scored``) work too. CMP parity: the value is applied as is, "
-                "with no transition table and no side effects (no scoring, no "
-                "emails). Setting the current state is a no-op with "
+                "``scored``) work too. Marking live cohort homework scored "
+                "makes results visible and queues a results email for submitters. "
+                "Setting the current state is a no-op with "
                 "``changed: false``. Homework ids come from ``GET "
                 "/api/courses/<slug>/homework``."
             ),
@@ -253,9 +230,9 @@ def course_homework_detail(request, slug, homework_id):
                 "Names (``closed``, ``collecting_submissions``, ...) work too. "
                 "Only a project in ``PR`` can be completed, and self-paced "
                 "attempts have no state (both ``409 invalid_transition``). "
-                "Changing the state sends nothing; use "
-                "``POST /api/courses/<slug>/peer-reviews/assignments`` to start "
-                "peer review with assignments and emails. Project ids come from "
+                "Moving a live cohort attempt from collecting to peer reviewing creates "
+                "assignments and queues assignment emails. Completing peer review queues "
+                "results and eligible certificate issuance. Project ids come from "
                 "``GET /api/courses/<slug>/peer-reviews``."
             ),
             "request_body": _STATE_BODY,
@@ -302,15 +279,13 @@ def course_project_detail(request, slug, project_id):
     except ProjectStateError as exc:
         return _invalid_state_response(str(exc), "invalid_project_state", VALID_PROJECT_STATES)
     try:
-        with transaction.atomic():
-            locked = CourseProject.objects.select_for_update().select_related("cohort").get(pk=project.pk)
-            previous = set_project_state(locked, target, actor=request.user)
+        previous = set_project_state(project, target, actor=request.user)
     except ProjectStateError as exc:
         return error_response(str(exc), "invalid_transition", status=409)
-    if previous != locked.state:
+    if previous != project.state:
         logger.info(
             "Project state changed via API: course=%s project=%s %s -> %s by %s",
-            course.slug, locked.pk, previous, locked.state, actor_label(request),
+            course.slug, project.pk, previous, project.state, actor_label(request),
         )
-    return JsonResponse(_change_payload(_serialize_project(course, locked), str(previous)))
+    return JsonResponse(_change_payload(_serialize_project(course, project), str(previous)))
 

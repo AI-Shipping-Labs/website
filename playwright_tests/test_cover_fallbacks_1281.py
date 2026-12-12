@@ -106,7 +106,7 @@ def test_paid_pricing_actions_share_desktop_baseline(
     carousel = page.get_by_test_id("pricing-tier-carousel")
     assert carousel.evaluate("node => getComputedStyle(node).display") == "grid"
     boxes = []
-    for slug in ("basic", "main", "premium"):
+    for slug in ("main", "premium", "mentorship"):
         action = page.locator(f'[data-tier-card="{slug}"]').locator(
             ".tier-cta-link, .tier-cta-form button, [data-action]"
         ).first

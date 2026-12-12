@@ -35,7 +35,7 @@ from community_base.curriculum.models import Enrollment as CurriculumEnrollment
 from django.db import transaction
 
 from content.models.cohort import CohortEnrollment
-from content.models.peer_review import ProjectSubmission
+from content.models.peer_review import CourseProject, ProjectSubmission
 from content.services.github_commit import (
     GitHubCommitError,
     GitHubUnavailable,
@@ -52,6 +52,18 @@ REMOVAL_UNAVAILABLE_MESSAGE = (
 # default. DataTalksClub renders the same cap on its reference form.
 LEARNING_IN_PUBLIC_CAP = 14
 
+
+
+class ProjectSubmissionClosed(ValueError):
+    """The attempt closed before the learner's write acquired its lock."""
+
+
+def _lock_submission_window(project):
+    if project is None:
+        return
+    locked = CourseProject.objects.select_for_update().get(pk=project.pk)
+    if not locked.is_submission_open():
+        raise ProjectSubmissionClosed('Submissions are closed.')
 
 
 class CourseProjectSubmissionTarget:
@@ -193,6 +205,7 @@ class AislProjectSubmissionForm(ProjectSubmissionForm):
         data = self.cleaned_data
         existing = self.submission
         with transaction.atomic():
+            _lock_submission_window(self.project.course_project)
             if existing is not None:
                 submission = existing
                 created = False
@@ -269,6 +282,7 @@ def update_commit_action(form, submission):
         form.add_error('github_link', exc.message)
         return False, exc.message
     with transaction.atomic():
+        _lock_submission_window(submission.course_project)
         submission.project_url = link
         submission.commit_id = sha
         submission.save(update_fields=['project_url', 'commit_id'])

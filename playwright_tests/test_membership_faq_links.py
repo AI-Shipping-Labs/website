@@ -10,6 +10,7 @@ from playwright_tests.conftest import (
 from playwright_tests.conftest import (
     create_user as _create_user,
 )
+from playwright_tests.conftest import ensure_mentorship_tier
 
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
@@ -28,6 +29,7 @@ class TestLoggedInUserMembershipNavigation:
     ):
         with django_db_blocker.unblock():
             _create_user("nav-membership@test.com", tier_slug="free")
+            ensure_mentorship_tier()
 
         ctx = _auth_context(browser, "nav-membership@test.com")
         page = ctx.new_page()
@@ -43,9 +45,13 @@ class TestLoggedInUserMembershipNavigation:
             f"Expected to land on /membership, got {page.url}"
         )
 
-        # The four tier names must be visible.
+        # The four public tier names must be visible; Basic is retired (#2161).
+        cards = page.get_by_test_id("pricing-tier-card")
+        assert cards.locator("h2").all_inner_texts() == [
+            "Free", "Main", "Premium", "Project Mentorship",
+        ]
         body_text = page.locator("body").inner_text()
-        for tier_name in ("Free", "Basic", "Main", "Premium"):
+        for tier_name in ("Free", "Main", "Premium", "Project Mentorship"):
             assert tier_name in body_text, (
                 f"Tier '{tier_name}' missing on pricing page"
             )

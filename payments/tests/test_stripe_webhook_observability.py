@@ -371,6 +371,13 @@ class EndpointVerifierTest(TestCase):
         self.assertEqual(check.matching_endpoint_id, "we_1")
         self.assertTrue(StripeWebhookEndpointCheck.objects.filter(pk=check.pk).exists())
 
+    def test_optional_checkout_expiry_does_not_warn(self):
+        check = self._run([
+            _endpoint(EXPECTED_URL, ALL_EVENTS + ["checkout.session.expired"]),
+        ])
+        self.assertEqual(check.status, "pass")
+        self.assertEqual(check.unexpected_events, [])
+
     def test_missing_cancellation_events_fails_and_names_them(self):
         events = ["checkout.session.completed", "invoice.payment_failed", "customer.updated"]
         check = self._run([_endpoint(EXPECTED_URL, events)])

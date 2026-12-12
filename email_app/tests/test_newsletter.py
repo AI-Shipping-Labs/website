@@ -539,6 +539,7 @@ class SubscribePageTest(TestCase):
         self.assertContains(response, "subscribe-form")
         self.assertContains(response, 'type="email"')
         self.assertContains(response, "Subscribe")
+        self.assertNotContains(response, 'id="newsletter"')
 
     def test_subscribe_page_has_single_h1_and_metadata(self):
         response = self.client.get("/subscribe")

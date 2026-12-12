@@ -277,7 +277,7 @@ def test_homepage_discovery_paths_and_quiet_event_state(
     expected = (
         ('home-activities-tier-link', '/membership#activities'),
         ('home-sprints-index-link', '/sprints'),
-        ('home-upcoming-events-link', '/events?filter=upcoming'),
+        ('home-upcoming-events-link', '/events'),
         ('home-workshops-link', '/workshops'),
     )
     for testid, href in expected:

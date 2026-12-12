@@ -19,7 +19,9 @@ from django.views.decorators.http import require_POST
 
 from accounts.services.onboarding_booking import get_founder_booking_urls
 from accounts.services.onboarding_mail import send_onboarding_submitted_mail
+from content.access import get_active_override
 from crm.services.onboarding_notify import notify_staff_onboarding_submitted
+from payments.models import Membership
 from questionnaires.models import OnboardingConversation, Response
 from questionnaires.onboarding import (
     ai_onboarding_available,
@@ -218,8 +220,19 @@ def _render_onboarding_complete(request, response):
     rows = flatten_response_answers(response)
     unanswered_rows = [row for row in rows if not row['answered']]
     unanswered_count = len(unanswered_rows)
+    membership = Membership.for_user(request.user)
+    active_override = get_active_override(request.user)
+    base_level = membership.tier.level if membership.tier else 0
+    if active_override is not None and active_override.override_tier.level > base_level:
+        effective_tier = active_override.override_tier
+    else:
+        effective_tier = membership.tier
+    is_mentorship_member = (
+        effective_tier is not None and effective_tier.slug == 'mentorship'
+    )
     context = {
         'response': response,
+        'is_mentorship_member': is_mentorship_member,
         'answered_rows': [row for row in rows if row['answered']],
         'unanswered_rows': unanswered_rows,
         'unanswered_summary': (

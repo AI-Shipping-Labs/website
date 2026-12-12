@@ -1,6 +1,8 @@
 from django.contrib import admin
+from django.db import transaction
 
 from content.models.homework import Answer, Homework, Question, Submission
+from content.services.homework_state import set_homework_state
 
 
 class QuestionInline(admin.TabularInline):
@@ -16,6 +18,17 @@ class HomeworkAdmin(admin.ModelAdmin):
     raw_id_fields = ['cohort']
     search_fields = ['title', 'slug', 'cohort__name']
     inlines = [QuestionInline]
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if not change:
+            super().save_model(request, obj, form, change)
+            return
+        target = obj.state
+        obj.state = Homework.objects.select_for_update().values_list('state', flat=True).get(pk=obj.pk)
+        super().save_model(request, obj, form, change)
+        if 'state' in form.changed_data:
+            set_homework_state(obj, target)
 
 
 @admin.register(Question)

@@ -40,8 +40,8 @@
 
       {% comment %}
         Issue #1037: standalone completed events can expose explicit
-        recording/material links as structured resources. Playback for linked
-        workshops remains on the Workshop landing/video surface (issue #426).
+        recording/material links as structured resources. Uploaded recordings
+        also use the protected player on this canonical page.
       {% endcomment %}
       {% include "events/_event_description.html" %}
       {% comment %}
@@ -51,6 +51,17 @@
       {% endcomment %}
       {% include "events/_event_recap_cta.html" %}
       {% include "events/_event_hosts.html" %}
+      {% if event_recording_player_url %}
+        <section class="mt-10 mb-12" aria-label="Event recording" data-testid="event-protected-recording">
+          <h2 class="mb-4 text-xl font-semibold text-foreground">Watch recording</h2>
+          {% include "events/_recording_embed.html" with recording_playback_url=event_recording_player_url %}
+        </section>
+      {% elif event_recording_needs_login %}
+        <p class="mb-12">
+          <a class="font-medium text-accent underline" data-testid="event-recording-signin"
+             href="/accounts/login/?next={{ event.get_absolute_url|urlencode }}">Sign in to watch the recording</a>
+        </p>
+      {% endif %}
       {% include "events/_event_post_resources.html" %}
       {% if show_no_recording_closure %}
       <div class="mb-12 rounded-lg border border-border bg-secondary p-5 text-sm text-muted-foreground sm:p-6" data-testid="event-no-recording-closure">

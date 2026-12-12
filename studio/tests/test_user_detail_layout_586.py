@@ -40,6 +40,7 @@ class _Base586(TestCase):
         cls.basic = Tier.objects.get(slug='basic')
         cls.main = Tier.objects.get(slug='main')
         cls.premium = Tier.objects.get(slug='premium')
+        cls.mentorship = Tier.objects.get(slug='mentorship')
         cls.staff = User.objects.create_user(
             email='staff-586@test.com', password='pw', is_staff=True,
         )
@@ -234,7 +235,7 @@ class GrantTemporaryUpgradeSectionTest(_Base586):
         )
 
     def test_highest_tier_state_renders_inside_section(self):
-        member = self._make_member('peak@test.com', tier=self.premium)
+        member = self._make_member('peak@test.com', tier=self.mentorship)
         response = self.client.get(f'/studio/users/{member.pk}/')
         self.assertContains(
             response, 'data-testid="user-detail-tier-override-highest"',
@@ -247,7 +248,7 @@ class GrantTemporaryUpgradeSectionTest(_Base586):
         body = response.content.decode()
         self.assertEqual(
             body.count('data-testid="user-detail-tier-override-tier-option"'),
-            3,
+            4,
         )
         self.assertEqual(
             body.count('data-testid="user-detail-tier-override-duration"'),

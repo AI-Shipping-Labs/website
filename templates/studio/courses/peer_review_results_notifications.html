@@ -62,7 +62,17 @@
   {% endif %}
 </section>
 
-{% if preview.status %}
+{% if preview.status.uses_bulk_delivery %}
+<section class="bg-card border border-border rounded-lg p-4 sm:p-6">
+  <h2 class="text-base font-semibold text-foreground mb-2">Relay submission</h2>
+  <p class="text-sm text-muted-foreground">
+    {{ preview.status.enqueued_count }} queued, {{ preview.status.suppressed_count }} skipped.
+  </p>
+  {% if relay_delivery_url %}
+    <a class="inline-flex min-h-11 items-center text-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" href="{{ relay_delivery_url }}">View delivery in Relay</a>
+  {% endif %}
+</section>
+{% elif preview.status %}
 <section class="bg-card border border-border rounded-lg p-4 sm:p-6">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
     <h2 class="text-base font-semibold text-foreground">Delivery status</h2>

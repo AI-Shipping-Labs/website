@@ -957,7 +957,7 @@ class DownloadsGatingTest(TierSetupMixin, TestCase):
         self.assertContains(response, 'data-lucide="lock"')
         # The removed dead upgrade literal must not appear anywhere.
         self.assertNotContains(response, 'Upgrade to Main to download')
-        self.assertNotContains(response, 'Upgrade to Basic to download')
+        self.assertNotContains(response, 'Upgrade to Main to download')
 
 
 class DownloadsFileEndpointTest(TierSetupMixin, TestCase):

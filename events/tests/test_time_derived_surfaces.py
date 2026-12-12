@@ -11,6 +11,7 @@ must render as past everywhere without any cron run.
 
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -202,7 +203,9 @@ class StudioFollowupGateTest(TestCase):
 
     def test_button_enabled_for_stale_upcoming_with_recording(self):
         event = _stale_upcoming(
-            slug='stale-fu', recording_url='https://yt.test/v',
+            slug='stale-fu', published=True,
+            recording_s3_url='https://recording.example.test/archive/finished.mp4',
+            recap_notes='We reviewed deployment trade-offs.',
         )
         client = Client()
         client.force_login(self.staff)
@@ -221,7 +224,9 @@ class StudioFollowupGateTest(TestCase):
             start_datetime=now + timedelta(hours=2),
             end_datetime=now + timedelta(hours=3),
             status='upcoming',
-            recording_url='https://yt.test/future',
+            published=True,
+            recording_s3_url='https://recording.example.test/archive/future.mp4',
+            recap_notes='Prepared notes for the upcoming event.',
         )
         client = Client()
         client.force_login(self.staff)
@@ -233,20 +238,21 @@ class StudioFollowupGateTest(TestCase):
         # Disabled copy reflects the new time-based mental model.
         self.assertContains(response, 'Available once the event has ended')
 
-    def test_view_allows_send_for_stale_upcoming(self):
-        """POST to the send endpoint succeeds when ``is_past`` is True."""
+    @patch('studio.views.events.enqueue_post_event_followup')
+    def test_view_allows_send_for_stale_upcoming(self, enqueue):
+        """The manual retry queues a ready event with time-derived past status."""
         event = _stale_upcoming(
-            slug='stale-fu-post', recording_url='https://yt.test/v',
+            slug='stale-fu-post', published=True,
+            recording_s3_url='https://recording.example.test/archive/retry.mp4',
+            recap_notes='We reviewed deployment trade-offs.',
         )
+        _register_users(event, 1)
         client = Client()
         client.force_login(self.staff)
-        response = client.post(
-            f'/studio/events/{event.pk}/send-followup',
-            follow=False,
-        )
-        # Should redirect back to the edit page (no error flash).
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(str(event.pk), response['Location'])
+        response = client.post(f'/studio/events/{event.pk}/send-followup')
+        self.assertRedirects(response, f'/studio/events/{event.pk}/edit', fetch_redirect_response=False)
+        enqueue.assert_called_once_with(event.pk)
+
 
 
 class StudioStatusLegacyNoteTest(TestCase):

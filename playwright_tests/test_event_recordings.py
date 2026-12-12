@@ -406,7 +406,7 @@ class TestScenario3FreeUserSeesUpgradePath:
         # Workshop video paywall card and CTA visible.
         paywall = page.locator('[data-testid="video-paywall"]')
         assert paywall.count() == 1
-        assert "Upgrade to Basic to watch the recording" in body
+        assert "Upgrade to Main to watch the recording" in body
 
         # Step 3: Click the upgrade CTA, which goes to /membership.
         pricing_link = page.locator('[data-testid="video-upgrade-cta"]')
@@ -416,11 +416,10 @@ class TestScenario3FreeUserSeesUpgradePath:
 
         # User lands on /membership
         assert "/membership" in page.url
-        pricing_body = page.content()
-        assert "Free" in pricing_body
-        assert "Basic" in pricing_body
-        assert "Main" in pricing_body
-        assert "Premium" in pricing_body
+        pricing_cards = page.get_by_test_id("pricing-tier-card")
+        advertised_tiers = pricing_cards.locator("h2").all_text_contents()
+        assert {"Free", "Main", "Premium"} <= set(advertised_tiers)
+        assert "Basic" not in advertised_tiers
 # ---------------------------------------------------------------
 # Scenario 4: Basic member watches a Basic-gated recording
 # ---------------------------------------------------------------

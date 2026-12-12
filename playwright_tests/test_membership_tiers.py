@@ -17,6 +17,9 @@ Usage:
 
 import pytest
 from django.conf import settings
+from playwright.sync_api import expect
+
+from scripts.browser_journey_policy import browser_journey
 
 # Use transactional django_db so the autouse tier-seeding fixture writes
 # survive into the running Django server's connection. With the default
@@ -56,26 +59,6 @@ EXPECTED_TIERS = [
         ],
     },
     {
-        "name": "Basic",
-        "slug": "basic",
-        "level": 10,
-        "price_eur_month": 20,
-        "price_eur_year": 200,
-        "monthly": 20,
-        "annual": 200,
-        "description": (
-            "Access curated educational content, tutorials, and research. "
-            "Perfect for self-directed builders who learn at their own pace."
-        ),
-        "features": [
-            "Exclusive articles",
-            "Tutorials with code examples",
-            "AI tool breakdowns",
-            "Research notes",
-            "Curated social posts",
-        ],
-    },
-    {
         "name": "Main",
         "slug": "main",
         "level": 20,
@@ -84,11 +67,11 @@ EXPECTED_TIERS = [
         "monthly": 50,
         "annual": 500,
         "description": (
-            "Everything in Basic, plus the structure, accountability, "
-            "and peer support to ship your AI projects consistently."
+            "Structure, accountability, and peer support to ship your AI "
+            "projects consistently."
         ),
         "features": [
-            "Everything in Basic",
+            "Exclusive written content",
             "Slack community access",
             "Group coding sessions",
             "Project-based learning",
@@ -115,6 +98,24 @@ EXPECTED_TIERS = [
             "All mini-courses",
             "Mini-course topic voting",
             "Resume/LinkedIn/GitHub teardowns",
+        ],
+    },
+    {
+        "name": "Project Mentorship",
+        "slug": "mentorship",
+        "level": 40,
+        "price_eur_month": 300,
+        "price_eur_year": 3000,
+        "monthly": 300,
+        "annual": 3000,
+        "description": (
+            "Work directly with Alexey on one active AI project with structured "
+            "monthly reviews. VAT included."
+        ),
+        "features": [
+            "Everything in Premium",
+            "Monthly private review with Alexey",
+            "Only 5 places",
         ],
     },
 ]
@@ -255,8 +256,8 @@ class TestScenario2CompareAllFourTiers:
     """
 
     def test_four_tiers_in_ascending_order(self, django_server, page):
-        """Verify all four tiers appear in ascending order: Free, Basic, Main,
-        Premium."""
+        """Verify all four tiers appear in ascending order: Free, Main,
+        Premium, Project Mentorship."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
@@ -268,7 +269,7 @@ class TestScenario2CompareAllFourTiers:
             name = cards.nth(i).locator("h2").inner_text().strip()
             names.append(name)
 
-        assert names == ["Free", "Basic", "Main", "Premium"]
+        assert names == ["Free", "Main", "Premium", "Project Mentorship"]
     def test_each_tier_has_name_price_description_and_features(
         self, django_server
     , page):
@@ -296,21 +297,13 @@ class TestScenario2CompareAllFourTiers:
             features = card.locator("ul li")
             assert features.count() >= 1
     def test_cumulative_value_communicated(self, django_server, page):
-        """Verify cumulative value: Basic lists its features, Main lists
-        Everything in Basic, Premium lists Everything in Main."""
+        """Verify cumulative value across Main, Premium, and Project Mentorship."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
-        # Basic card
-        basic_card = _get_tier_card_by_name(page, "Basic")
-        basic_features = basic_card.locator("ul").inner_text()
-        assert "Exclusive articles" in basic_features
-        assert "Tutorials with code examples" in basic_features
-
         # Main card
         main_card = _get_tier_card_by_name(page, "Main")
         main_features = main_card.locator("ul").inner_text()
-        assert "Everything in Basic" in main_features
         assert "Slack community access" in main_features
         assert "Group coding sessions" in main_features
 
@@ -320,6 +313,12 @@ class TestScenario2CompareAllFourTiers:
         assert "Everything in Main" in premium_features
         assert "All mini-courses" in premium_features
         assert "Resume/LinkedIn/GitHub teardowns" in premium_features
+
+        # Project Mentorship card
+        mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
+        mentorship_features = mentorship_card.locator("ul").inner_text()
+        assert "Everything in Premium" in mentorship_features
+        assert "Monthly private review with Alexey" in mentorship_features
     def test_only_main_tier_has_most_popular_badge(self, django_server, page):
         """Verify only the Main tier card displays the Most popular badge."""
         page.goto(
@@ -335,7 +334,7 @@ class TestScenario2CompareAllFourTiers:
         assert main_badge.count() == 1
 
         # Verify other tiers do NOT have it
-        for tier_name in ["Free", "Basic", "Premium"]:
+        for tier_name in ["Free", "Premium", "Project Mentorship"]:
             card = _get_tier_card_by_name(page, tier_name)
             badge = card.locator("text=Most popular")
             assert badge.count() == 0
@@ -357,9 +356,9 @@ class TestScenario2CompareAllFourTiers:
         assert free_card.locator("a.tier-cta-link").count() == 0
 
         # Paid tiers -> Join
-        for tier_name in ["Basic", "Main", "Premium"]:
+        for tier_name in ["Main", "Premium", "Project Mentorship"]:
             card = _get_tier_card_by_name(page, tier_name)
-            cta = card.locator("a.tier-cta-link")
+            cta = card.locator("a")
             assert cta.inner_text().strip() == "Join"
 @pytest.mark.django_db(transaction=True)
 class TestScenario3BillingToggle:
@@ -368,37 +367,34 @@ class TestScenario3BillingToggle:
     """
 
     def test_default_shows_annual_prices(self, django_server, page):
-        """Verify the default state shows annual prices and pressed state."""
+        """Verify the default state shows monthly prices and unpressed state."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
         toggle = page.locator("#billing-toggle")
-        assert toggle.get_attribute("aria-pressed") == "true"
+        assert toggle.get_attribute("aria-pressed") == "false"
 
-        annual_label = page.locator("#annual-label")
-        assert "text-foreground" in annual_label.get_attribute("class")
         monthly_label = page.locator("#monthly-label")
-        assert "text-muted-foreground" in monthly_label.get_attribute(
-            "class"
-        )
-
-        # Check Basic price
-        basic_card = _get_tier_card_by_name(page, "Basic")
-        basic_price = basic_card.locator(".tier-price").inner_text()
-        assert "200" in basic_price
-
-        basic_period = basic_card.locator(".tier-period").inner_text()
-        assert "/year" in basic_period
+        assert "text-foreground" in monthly_label.get_attribute("class")
+        annual_label = page.locator("#annual-label")
+        assert "text-muted-foreground" in annual_label.get_attribute("class")
 
         # Check Main price
         main_card = _get_tier_card_by_name(page, "Main")
         main_price = main_card.locator(".tier-price").inner_text()
-        assert "500" in main_price
+        assert "50" in main_price
+        assert "/month" in main_card.locator(".tier-period").inner_text()
 
         # Check Premium price
         premium_card = _get_tier_card_by_name(page, "Premium")
         premium_price = premium_card.locator(".tier-price").inner_text()
-        assert "1000" in premium_price
+        assert "100" in premium_price
+
+        # Project Mentorship shows monthly VAT-inclusive pricing by default
+        mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
+        assert "300" in mentorship_card.locator(".tier-price").inner_text()
+        assert "/month" in mentorship_card.locator(".tier-period").inner_text()
+        assert "VAT included" in mentorship_card.inner_text()
     def test_save_indicator_visible(self, django_server, page):
         """Verify the Save ~17% indicator is visible near the Annual label."""
         page.goto(
@@ -409,39 +405,39 @@ class TestScenario3BillingToggle:
         assert "Save ~17%" in label_text
     @pytest.mark.core
     def test_toggle_to_monthly_shows_monthly_prices(self, django_server, page):
-        """Click the toggle to switch to Monthly and verify monthly prices."""
+        """Click the toggle to switch to Annual and verify annual prices."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
-        # Click the toggle
+        # Click the toggle to switch from monthly default to annual
         page.locator("#billing-toggle").click()
         page.wait_for_load_state("domcontentloaded")
 
-        # Verify Monthly label is highlighted (text-foreground) and
-        # Annual is muted
+        # Verify Annual label is highlighted (text-foreground) and
+        # Monthly is muted
         toggle = page.locator("#billing-toggle")
-        assert toggle.get_attribute("aria-pressed") == "false"
+        assert toggle.get_attribute("aria-pressed") == "true"
         annual_label = page.locator("#annual-label")
-        assert "text-muted-foreground" in annual_label.get_attribute("class")
+        assert "text-foreground" in annual_label.get_attribute("class")
         monthly_label = page.locator("#monthly-label")
-        assert "text-foreground" in monthly_label.get_attribute(
+        assert "text-muted-foreground" in monthly_label.get_attribute(
             "class"
         )
 
-        # Check monthly prices
-        basic_card = _get_tier_card_by_name(page, "Basic")
-        assert "20" in basic_card.locator(".tier-price").inner_text()
-        assert "/month" in basic_card.locator(
-            ".tier-period"
-        ).inner_text()
-
+        # Check annual prices
         main_card = _get_tier_card_by_name(page, "Main")
-        assert "50" in main_card.locator(".tier-price").inner_text()
+        assert "500" in main_card.locator(".tier-price").inner_text()
+        assert "/year" in main_card.locator(".tier-period").inner_text()
 
         premium_card = _get_tier_card_by_name(page, "Premium")
-        assert "100" in premium_card.locator(
+        assert "1000" in premium_card.locator(
             ".tier-price"
         ).inner_text()
+
+        mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
+        assert "3000" in mentorship_card.locator(".tier-price").inner_text()
+        assert "/year" in mentorship_card.locator(".tier-period").inner_text()
+        assert "VAT included" in mentorship_card.inner_text()
     def test_free_tier_unaffected_by_toggle(self, django_server, page):
         """Verify the Free tier price remains 0 when toggling billing."""
         page.goto(
@@ -468,35 +464,30 @@ class TestScenario3BillingToggle:
         ).filter(has_text="/forever")
         assert period.count() == 1
     def test_toggle_back_to_annual_restores_prices(self, django_server, page):
-        """Toggle to monthly and back to annual, verify prices revert."""
+        """Toggle to annual and back to monthly, verify prices revert."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
         toggle = page.locator("#billing-toggle")
 
-        # Toggle to monthly
+        # Toggle to annual
         toggle.click()
         page.wait_for_load_state("domcontentloaded")
 
-        # Toggle back to annual
+        # Toggle back to monthly
         toggle.click()
         page.wait_for_load_state("domcontentloaded")
 
-        # Verify annual prices
-        basic_card = _get_tier_card_by_name(page, "Basic")
-        assert "200" in basic_card.locator(".tier-price").inner_text()
-        assert "/year" in basic_card.locator(
-            ".tier-period"
-        ).inner_text()
-
+        # Verify monthly prices
         main_card = _get_tier_card_by_name(page, "Main")
-        assert "500" in main_card.locator(".tier-price").inner_text()
+        assert "50" in main_card.locator(".tier-price").inner_text()
+        assert "/month" in main_card.locator(".tier-period").inner_text()
 
         premium_card = _get_tier_card_by_name(page, "Premium")
-        assert "1000" in premium_card.locator(
+        assert "100" in premium_card.locator(
             ".tier-price"
         ).inner_text()
-        assert "/year" in premium_card.locator(
+        assert "/month" in premium_card.locator(
             ".tier-period"
         ).inner_text()
 @pytest.mark.django_db(transaction=True)
@@ -514,8 +505,6 @@ class TestScenario4MainMonthlyStripeLink:
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
-        page.locator("#billing-toggle").click()
-        page.wait_for_load_state("domcontentloaded")
 
         main_card = _get_tier_card_by_name(page, "Main")
         join_button = main_card.locator("a.tier-cta-link")
@@ -552,7 +541,7 @@ class TestScenario5AnnualStripeLinksSwap:
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
-        for tier_name in ["Basic", "Main", "Premium"]:
+        for tier_name in ["Main", "Premium"]:
             card = _get_tier_card_by_name(page, tier_name)
             cta = card.locator("a.tier-cta-link")
             monthly_attr = cta.get_attribute("data-link-monthly")
@@ -570,35 +559,12 @@ class TestScenario5AnnualStripeLinksSwap:
     def test_default_href_uses_annual_links(
         self, django_server
     , page):
-        """By default, each paid tier Join button href matches data-link-annual."""
+        """By default, each paid tier Join button href matches data-link-monthly."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
 
-        for tier_name in ["Basic", "Main", "Premium"]:
-            card = _get_tier_card_by_name(page, tier_name)
-            cta = card.locator("a.tier-cta-link")
-            href = cta.get_attribute("href")
-            annual_attr = cta.get_attribute("data-link-annual")
-            assert href == annual_attr, (
-                f"{tier_name} href {href} does not match "
-                f"data-link-annual {annual_attr}"
-            )
-    def test_toggle_to_monthly_reverts_href_to_monthly_links(
-        self, django_server
-    , page):
-        """After toggling to monthly, each paid tier Join button href matches
-        data-link-monthly."""
-        page.goto(
-            f"{django_server}/membership", wait_until="domcontentloaded"
-        )
-        toggle = page.locator("#billing-toggle")
-
-        # Toggle to monthly
-        toggle.click()
-        page.wait_for_load_state("domcontentloaded")
-
-        for tier_name in ["Basic", "Main", "Premium"]:
+        for tier_name in ["Main", "Premium"]:
             card = _get_tier_card_by_name(page, tier_name)
             cta = card.locator("a.tier-cta-link")
             href = cta.get_attribute("href")
@@ -606,6 +572,29 @@ class TestScenario5AnnualStripeLinksSwap:
             assert href == monthly_attr, (
                 f"{tier_name} href {href} does not match "
                 f"data-link-monthly {monthly_attr}"
+            )
+    def test_toggle_to_monthly_reverts_href_to_monthly_links(
+        self, django_server
+    , page):
+        """After toggling to annual, each paid tier Join button href matches
+        data-link-annual."""
+        page.goto(
+            f"{django_server}/membership", wait_until="domcontentloaded"
+        )
+        toggle = page.locator("#billing-toggle")
+
+        # Toggle to annual
+        toggle.click()
+        page.wait_for_load_state("domcontentloaded")
+
+        for tier_name in ["Main", "Premium"]:
+            card = _get_tier_card_by_name(page, tier_name)
+            cta = card.locator("a.tier-cta-link")
+            href = cta.get_attribute("href")
+            annual_attr = cta.get_attribute("data-link-annual")
+            assert href == annual_attr, (
+                f"{tier_name} href {href} does not match "
+                f"data-link-annual {annual_attr}"
             )
 @pytest.mark.django_db(transaction=True)
 class TestScenario6PremiumAnnualStripeLink:
@@ -617,11 +606,13 @@ class TestScenario6PremiumAnnualStripeLink:
     def test_premium_annual_shows_correct_price_and_stripe_link(
         self, django_server
     , page):
-        """Verify Premium defaults to 1000/year and the correct
-        Stripe link."""
+        """Verify Premium switches to 1000/year and the correct
+        Stripe link when annual billing is toggled."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
+        page.locator("#billing-toggle").click()
+        page.wait_for_load_state("domcontentloaded")
 
         premium_card = _get_tier_card_by_name(page, "Premium")
 
@@ -730,7 +721,7 @@ class TestScenario8MainTierVisualDistinction:
         assert badge.count() == 1
 
         # No other card has it
-        for name in ["Free", "Basic", "Premium"]:
+        for name in ["Free", "Premium", "Project Mentorship"]:
             card = _get_tier_card_by_name(page, name)
             assert card.locator("text=Most popular").count() == 0
     def test_main_tier_has_accent_border_and_ring(self, django_server, page):
@@ -746,7 +737,7 @@ class TestScenario8MainTierVisualDistinction:
         assert "ring-accent/20" in classes
 
         # Other cards should NOT have these accent classes
-        for name in ["Free", "Basic", "Premium"]:
+        for name in ["Free", "Premium", "Project Mentorship"]:
             card = _get_tier_card_by_name(page, name)
             card_classes = card.get_attribute("class")
             assert "border-accent" not in card_classes
@@ -762,10 +753,10 @@ class TestScenario8MainTierVisualDistinction:
         main_classes = main_cta.get_attribute("class")
         assert "bg-accent" in main_classes
 
-        # Basic and Premium should have bg-secondary
-        for name in ["Basic", "Premium"]:
+        # Premium and Project Mentorship should have bg-secondary
+        for name in ["Premium", "Project Mentorship"]:
             card = _get_tier_card_by_name(page, name)
-            cta = card.locator("a.tier-cta-link")
+            cta = card.locator("a")
             cta_classes = cta.get_attribute("class")
             assert "bg-secondary" in cta_classes
 @pytest.mark.django_db(transaction=True)
@@ -791,26 +782,8 @@ class TestScenario9CumulativeFeatureLists:
         ]
         assert "Newsletter emails" in texts
         assert "Access to open content" in texts
-    def test_basic_tier_features(self, django_server, page):
-        """Verify Basic tier features include expected items."""
-        page.goto(
-            f"{django_server}/membership", wait_until="domcontentloaded"
-        )
-        basic_card = _get_tier_card_by_name(page, "Basic")
-        features_text = basic_card.locator("ul").inner_text()
-        for expected in [
-            "Exclusive articles",
-            "Tutorials with code examples",
-            "AI tool breakdowns",
-            "Research notes",
-            "Curated social posts",
-        ]:
-            assert expected in features_text, (
-                f"Basic tier missing feature: {expected}"
-            )
     def test_main_tier_features(self, django_server, page):
-        """Verify Main tier starts with Everything in Basic and includes
-        expected features."""
+        """Verify Main tier includes expected features."""
         page.goto(
             f"{django_server}/membership", wait_until="domcontentloaded"
         )
@@ -818,7 +791,7 @@ class TestScenario9CumulativeFeatureLists:
         features_text = main_card.locator("ul").inner_text()
 
         for expected in [
-            "Everything in Basic",
+            "Exclusive written content",
             "Slack community access",
             "Group coding sessions",
             "Project-based learning",
@@ -829,6 +802,24 @@ class TestScenario9CumulativeFeatureLists:
         ]:
             assert expected in features_text, (
                 f"Main tier missing feature: {expected}"
+            )
+
+    @browser_journey
+    def test_mentorship_tier_features(self, django_server, page):
+        """Verify Project Mentorship starts with Everything in Premium."""
+        page.goto(
+            f"{django_server}/membership", wait_until="domcontentloaded"
+        )
+        mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
+        features_text = mentorship_card.locator("ul").inner_text()
+
+        for expected in [
+            "Everything in Premium",
+            "Monthly private review with Alexey",
+            "Only 5 places",
+        ]:
+            assert expected in features_text, (
+                f"Project Mentorship tier missing feature: {expected}"
             )
     def test_premium_tier_features(self, django_server, page):
         """Verify Premium tier starts with Everything in Main and includes
@@ -877,70 +868,12 @@ class TestScenario10RapidToggleStressTest:
 
         page.wait_for_load_state("domcontentloaded")
 
-        # Verify annual prices (even clicks = back to default)
-        basic_card = _get_tier_card_by_name(page, "Basic")
-        assert "200" in basic_card.locator(".tier-price").inner_text()
-        assert "/year" in basic_card.locator(
-            ".tier-period"
-        ).inner_text()
-
-        main_card = _get_tier_card_by_name(page, "Main")
-        assert "500" in main_card.locator(".tier-price").inner_text()
-        assert "/year" in main_card.locator(
-            ".tier-period"
-        ).inner_text()
-
-        premium_card = _get_tier_card_by_name(page, "Premium")
-        assert "1000" in premium_card.locator(
-            ".tier-price"
-        ).inner_text()
-        assert "/year" in premium_card.locator(
-            ".tier-period"
-        ).inner_text()
-
-        # Verify links match annual
-        for tier_name in ["Basic", "Main", "Premium"]:
-            card = _get_tier_card_by_name(page, tier_name)
-            cta = card.locator("a.tier-cta-link")
-            href = cta.get_attribute("href")
-            annual_attr = cta.get_attribute("data-link-annual")
-            assert href == annual_attr, (
-                f"{tier_name} href after rapid toggle doesn't match "
-                f"annual link"
-            )
-    def test_one_more_toggle_after_rapid_switches_to_monthly(
-        self, django_server
-    , page):
-        """After rapid even-number toggles (back to annual), one more click
-        switches to monthly. Confirms state is not corrupted by rapid
-        toggling."""
-        page.goto(
-            f"{django_server}/membership", wait_until="domcontentloaded"
-        )
-
-        # Fire exactly 6 click events via JavaScript (back to annual)
-        page.evaluate("""
-            const toggle = document.getElementById('billing-toggle');
-            for (let i = 0; i < 6; i++) {
-                toggle.click();
-            }
-        """)
-
-        page.wait_for_load_state("domcontentloaded")
-
-        # One more click -> monthly (7 total = odd = monthly)
-        page.locator("#billing-toggle").click()
-        page.wait_for_load_state("domcontentloaded")
-
-        # Verify monthly state
-        basic_card = _get_tier_card_by_name(page, "Basic")
-        assert "20" in basic_card.locator(".tier-price").inner_text()
-        assert "/month" in basic_card.locator(
-            ".tier-period"
-        ).inner_text()
-
+        # Verify monthly prices (even clicks = back to default)
         main_card = _get_tier_card_by_name(page, "Main")
         assert "50" in main_card.locator(".tier-price").inner_text()
+        assert "/month" in main_card.locator(
+            ".tier-period"
+        ).inner_text()
 
         premium_card = _get_tier_card_by_name(page, "Premium")
         assert "100" in premium_card.locator(
@@ -951,12 +884,124 @@ class TestScenario10RapidToggleStressTest:
         ).inner_text()
 
         # Verify links match monthly
-        for tier_name in ["Basic", "Main", "Premium"]:
+        for tier_name in ["Main", "Premium"]:
             card = _get_tier_card_by_name(page, tier_name)
             cta = card.locator("a.tier-cta-link")
             href = cta.get_attribute("href")
             monthly_attr = cta.get_attribute("data-link-monthly")
             assert href == monthly_attr, (
-                f"{tier_name} href after toggle doesn't match "
+                f"{tier_name} href after rapid toggle doesn't match "
                 f"monthly link"
             )
+    def test_one_more_toggle_after_rapid_switches_to_monthly(
+        self, django_server
+    , page):
+        """After rapid even-number toggles (back to monthly), one more click
+        switches to annual. Confirms state is not corrupted by rapid
+        toggling."""
+        page.goto(
+            f"{django_server}/membership", wait_until="domcontentloaded"
+        )
+
+        # Fire exactly 6 click events via JavaScript (back to monthly)
+        page.evaluate("""
+            const toggle = document.getElementById('billing-toggle');
+            for (let i = 0; i < 6; i++) {
+                toggle.click();
+            }
+        """)
+
+        page.wait_for_load_state("domcontentloaded")
+
+        # One more click -> annual (7 total = odd = annual)
+        page.locator("#billing-toggle").click()
+        page.wait_for_load_state("domcontentloaded")
+
+        # Verify annual state
+        main_card = _get_tier_card_by_name(page, "Main")
+        assert "500" in main_card.locator(".tier-price").inner_text()
+
+        premium_card = _get_tier_card_by_name(page, "Premium")
+        assert "1000" in premium_card.locator(
+            ".tier-price"
+        ).inner_text()
+        assert "/year" in premium_card.locator(
+            ".tier-period"
+        ).inner_text()
+
+        # Verify links match annual
+        for tier_name in ["Main", "Premium"]:
+            card = _get_tier_card_by_name(page, tier_name)
+            cta = card.locator("a.tier-cta-link")
+            href = cta.get_attribute("href")
+            annual_attr = cta.get_attribute("data-link-annual")
+            assert href == annual_attr, (
+                f"{tier_name} href after toggle doesn't match "
+                f"annual link"
+            )
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.local_only
+class TestScenario11ProjectMentorship:
+    """Project Mentorship cap, portal upgrade, and /book/alexey handoff."""
+
+    @browser_journey
+    def test_cap_reached_shows_full_disabled_state(self, django_server, page):
+        from django.contrib.auth import get_user_model
+
+        from payments.models import Tier
+        from tests.fixtures import create_user_with_membership
+
+        User = get_user_model()
+        mentorship_tier = Tier.objects.get(slug="mentorship")
+        for idx in range(5):
+            User.objects.filter(email=f"pw-cap-{idx}@test.com").delete()
+            create_user_with_membership(
+                email=f"pw-cap-{idx}@test.com",
+                password="pw",
+                tier=mentorship_tier,
+                subscription_id=f"sub_pw_cap_{idx}",
+            )
+
+        page.goto(
+            f"{django_server}/membership", wait_until="domcontentloaded"
+        )
+        mentorship_card = _get_tier_card_by_name(page, "Project Mentorship")
+        expect(mentorship_card.get_by_text("Full", exact=True)).to_be_visible()
+        expect(mentorship_card).not_to_contain_text("waitlist")
+        assert mentorship_card.locator("a").count() == 0
+
+    @browser_journey
+    def test_mentorship_member_sees_review_email_cta_on_account(
+        self, django_server, browser
+    ):
+        from booking.models import BookingHost
+        from payments.models import Tier
+        from playwright_tests.conftest import auth_context, create_user
+        from tests.fixtures import set_membership
+
+        BookingHost.objects.get_or_create(
+            slug="alexey",
+            defaults={"name": "Alexey Grigorev", "is_active": True},
+        )
+        mentorship_tier = Tier.objects.get(slug="mentorship")
+        user = create_user("pw-mentorship@test.com", tier_slug="free")
+        set_membership(
+            user,
+            tier=mentorship_tier,
+            subscription_id="sub_pw_mentorship",
+        )
+
+        context = auth_context(browser, "pw-mentorship@test.com")
+        page = context.new_page()
+        try:
+            page.goto(f"{django_server}/account/", wait_until="domcontentloaded")
+            callout = page.locator('[data-testid="mentorship-review-callout"]')
+            assert callout.is_visible()
+            assert "one example artifact and one blocker" in callout.inner_text()
+            assert "45-minute call with Alexey" in callout.inner_text()
+            cta = callout.get_by_test_id("mentorship-review-email-cta")
+            assert cta.get_attribute("href") == "mailto:team@aishippinglabs.com"
+        finally:
+            context.close()

@@ -20,6 +20,7 @@ class PricingAccountPlanStateTest(TestCase):
         cls.basic = Tier.objects.get(slug="basic")
         cls.main = Tier.objects.get(slug="main")
         cls.premium = Tier.objects.get(slug="premium")
+        cls.mentorship = Tier.objects.get(slug="mentorship")
 
     def _user(self, email, tier=None, subscription_id="", pending_tier=None):
         user = self.User.objects.create_user(email=email, password="testpass123")
@@ -46,7 +47,8 @@ class PricingAccountPlanStateTest(TestCase):
 
         self.assertEqual(states["free"]["action_label"], "Create an account")
         self.assertEqual(states["free"]["action_kind"], "signup")
-        for slug in ("basic", "main", "premium"):
+        self.assertNotIn("basic", states)
+        for slug in ("main", "premium", "mentorship"):
             self.assertEqual(states[slug]["action_label"], "Join")
             self.assertEqual(states[slug]["action_kind"], "checkout")
         self.assertContains(response, 'data-link-monthly')
@@ -61,26 +63,29 @@ class PricingAccountPlanStateTest(TestCase):
         self.assertEqual(states["free"]["note"], "")
         self.assertEqual(states["free"]["action_label"], "Current plan")
         self.assertEqual(states["free"]["action_kind"], "disabled")
-        for slug in ("basic", "main", "premium"):
+        self.assertNotIn("basic", states)
+        for slug in ("main", "premium", "mentorship"):
             self.assertEqual(states[slug]["action_label"], "Upgrade")
             self.assertEqual(states[slug]["action_kind"], "checkout")
         self.assertNotContains(response, "Current free plan")
         self.assertNotContains(response, "You are on the free membership.")
 
-    def test_basic_member_sees_current_basic_and_higher_upgrades(self):
+    def test_basic_member_sees_portal_upgrades_and_free_downgrade(self):
         user = self._user("basic-pricing@test.com", self.basic, "sub_basic")
         states, _response = self._pricing_states(user)
 
+        self.assertNotIn("basic", states)
         self.assertEqual(states["free"]["badge"], "")
         self.assertEqual(states["free"]["note"], "")
         self.assertEqual(states["free"]["action_label"], "Downgrade")
         self.assertEqual(states["free"]["action_kind"], "portal")
-        self.assertEqual(states["basic"]["badge"], "Current plan")
-        self.assertEqual(states["basic"]["action_kind"], "disabled")
         self.assertEqual(states["main"]["action_label"], "Manage Subscription")
         self.assertEqual(states["main"]["action_kind"], "portal")
         self.assertEqual(states["premium"]["action_label"], "Manage Subscription")
         self.assertEqual(states["premium"]["action_kind"], "portal")
+        self.assertEqual(states["mentorship"]["action_label"], "Manage Subscription")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
+        self.assertIn("after your current term ends", states["mentorship"]["note"])
 
     def test_main_member_sees_lower_tier_as_downgrade_not_join(self):
         user = self._user("main-pricing@test.com", self.main, "sub_main")
@@ -88,12 +93,14 @@ class PricingAccountPlanStateTest(TestCase):
 
         self.assertEqual(states["main"]["badge"], "Current plan")
         self.assertEqual(states["main"]["action_kind"], "disabled")
-        self.assertEqual(states["basic"]["action_label"], "Downgrade")
-        self.assertEqual(states["basic"]["action_kind"], "portal")
-        self.assertEqual(states["basic"]["note"], "")
+        self.assertEqual(states["free"]["action_label"], "Downgrade")
+        self.assertEqual(states["free"]["action_kind"], "portal")
         self.assertEqual(states["premium"]["action_label"], "Manage Subscription")
         self.assertEqual(states["premium"]["action_kind"], "portal")
         self.assertEqual(states["premium"]["note"], "")
+        self.assertEqual(states["mentorship"]["action_label"], "Manage Subscription")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
+        self.assertIn("after your current term ends", states["mentorship"]["note"])
 
     def test_premium_member_sees_lower_paid_tiers_as_management(self):
         user = self._user("premium-pricing@test.com", self.premium, "sub_premium")
@@ -101,15 +108,17 @@ class PricingAccountPlanStateTest(TestCase):
 
         self.assertEqual(states["premium"]["badge"], "Current plan")
         self.assertEqual(states["premium"]["action_kind"], "disabled")
-        for slug in ("basic", "main"):
-            self.assertEqual(states[slug]["action_label"], "Downgrade")
-            self.assertEqual(states[slug]["action_kind"], "portal")
-            self.assertEqual(states[slug]["note"], "")
+        self.assertEqual(states["main"]["action_label"], "Downgrade")
+        self.assertEqual(states["main"]["action_kind"], "portal")
+        self.assertEqual(states["main"]["note"], "")
+        self.assertEqual(states["mentorship"]["action_label"], "Manage Subscription")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
+        self.assertIn("after your current term ends", states["mentorship"]["note"])
 
     def test_pending_cancellation_shows_access_ending_without_join_prompts(self):
         user = self._user(
             "canceling-pricing@test.com",
-            self.basic,
+            self.main,
             "sub_canceling",
             self.free,
         )
@@ -119,10 +128,10 @@ class PricingAccountPlanStateTest(TestCase):
         )
         states, response = self._pricing_states(user)
 
-        self.assertEqual(states["basic"]["badge"], "Access ending")
-        self.assertIn("Access ends on June 15, 2026", states["basic"]["note"])
+        self.assertEqual(states["main"]["badge"], "Access ending")
+        self.assertIn("Access ends on June 15, 2026", states["main"]["note"])
         self.assertEqual(states["free"]["badge"], "Included")
-        for slug in ("basic", "main", "premium"):
+        for slug in ("main", "premium", "mentorship"):
             self.assertEqual(states[slug]["action_kind"], "portal")
             self.assertNotEqual(states[slug]["action_label"], "Join")
         self.assertContains(response, "Access ending")
@@ -130,21 +139,21 @@ class PricingAccountPlanStateTest(TestCase):
         self.assertNotContains(response, "Scheduled change")
 
     def test_temporary_override_distinguishes_base_from_override(self):
-        user = self._user("override-pricing@test.com", self.basic, "sub_basic")
+        user = self._user("override-pricing@test.com", self.main, "sub_main_ov")
         TierOverride.objects.create(
             user=user,
-            original_tier=self.basic,
+            original_tier=self.main,
             override_tier=self.premium,
             expires_at=timezone.now() + timedelta(days=14),
         )
 
         states, response = self._pricing_states(user)
 
-        self.assertEqual(states["basic"]["badge"], "Current plan")
-        self.assertIn("Base subscription", states["basic"]["note"])
+        self.assertEqual(states["main"]["badge"], "Current plan")
+        self.assertIn("Base subscription", states["main"]["note"])
         self.assertEqual(states["premium"]["badge"], "Temporary access")
         self.assertEqual(states["premium"]["action_kind"], "portal")
-        self.assertEqual(states["main"]["action_kind"], "portal")
+        self.assertEqual(states["mentorship"]["action_kind"], "portal")
         self.assertTrue(response.context["is_paid_member"])
         self.assertContains(response, "Temporary access")
 
@@ -170,7 +179,7 @@ class PricingAccountPlanStateTest(TestCase):
 
         states, response = self._pricing_states(user)
 
-        for slug in ("basic", "main", "premium"):
+        for slug in ("main", "premium", "mentorship"):
             self.assertEqual(states[slug]["action_label"], "Manage Subscription")
             self.assertEqual(states[slug]["action_kind"], "portal")
         self.assertNotContains(response, ">Join</a>")

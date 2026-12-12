@@ -1037,7 +1037,7 @@ def submit_transient_list(
         "members": members,
     }
     if category:
-        payload["category"] = category
+        payload["category_tag"] = category
     return _campaign_api_request(
         "POST",
         "/api/transient-recipient-lists/transactional-send",

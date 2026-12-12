@@ -100,27 +100,22 @@ class GetTiersWithFeaturesTest(TestCase):
     def setUpTestData(cls):
         _seed_tiers()
 
-    def test_basic_tier_has_no_inheritance_prefix(self):
+    def test_main_tier_has_no_inheritance_prefix(self):
         tiers = get_tiers_with_features()
-        basic = tiers[0]
-        feature_texts = [f['text'] for f in basic['features']]
+        main = tiers[0]
+        feature_texts = [f['text'] for f in main['features']]
         self.assertFalse(feature_texts[0].startswith('Everything in'))
-
-    def test_main_tier_starts_with_everything_in_basic(self):
-        tiers = get_tiers_with_features()
-        main = tiers[1]
-        self.assertEqual(main['features'][0]['text'], 'Everything in Basic')
 
     def test_premium_tier_starts_with_everything_in_main(self):
         tiers = get_tiers_with_features()
-        premium = tiers[2]
+        premium = tiers[1]
         self.assertEqual(premium['features'][0]['text'], 'Everything in Main')
 
     def test_features_collected_from_benefits(self):
         tiers = get_tiers_with_features()
-        basic = tiers[0]
-        feature_texts = [f['text'] for f in basic['features']]
-        self.assertIn('Activity A', feature_texts)
+        main = tiers[0]
+        feature_texts = [f['text'] for f in main['features']]
+        self.assertIn('Activity B', feature_texts)
 
     def test_all_features_have_included_true(self):
         tiers = get_tiers_with_features()
@@ -129,14 +124,13 @@ class GetTiersWithFeaturesTest(TestCase):
                 self.assertTrue(feature['included'], f"Feature '{feature['text']}' not included")
 
     def test_feature_counts_per_tier(self):
-        """Basic gets its own features, Main gets inheritance + own, Premium gets inheritance + own."""
+        """Main gets its own features; Premium gets inheritance + own; Basic is excluded."""
         tiers = get_tiers_with_features()
-        # Basic: 1 benefit (Activity A)
+        self.assertEqual([t['stripe_key'] for t in tiers], ['main', 'premium'])
+        # Main: 1 benefit (Activity B)
         self.assertEqual(len(tiers[0]['features']), 1)
-        # Main: 1 inheritance line + 1 benefit (Activity B) = 2
-        self.assertEqual(len(tiers[1]['features']), 2)
         # Premium: 1 inheritance line + 1 benefit (Activity C) = 2
-        self.assertEqual(len(tiers[2]['features']), 2)
+        self.assertEqual(len(tiers[1]['features']), 2)
 
 
 class GetActivitiesTest(TestCase):
@@ -324,74 +318,74 @@ class ProductionYamlTest(TestCase):
     def test_tier_names_are_correct(self):
         tiers = get_tiers()
         names = [t['name'] for t in tiers]
-        self.assertEqual(names, ['Basic', 'Main', 'Premium'])
+        self.assertEqual(names, ['Main', 'Premium', 'Project Mentorship'])
 
     def test_tier_stripe_keys(self):
         tiers = get_tiers()
         keys = [t['stripe_key'] for t in tiers]
-        self.assertEqual(keys, ['basic', 'main', 'premium'])
+        self.assertEqual(keys, ['main', 'premium', 'mentorship'])
 
     def test_main_tier_is_highlighted(self):
         tiers = get_tiers()
-        basic, main, premium = tiers
-        self.assertFalse(basic['highlighted'])
+        main, premium, mentorship = tiers
         self.assertTrue(main['highlighted'])
         self.assertFalse(premium['highlighted'])
+        self.assertFalse(mentorship['highlighted'])
 
     def test_tier_prices(self):
         tiers = get_tiers()
-        self.assertEqual(tiers[0]['price_monthly'], 20)
-        self.assertEqual(tiers[0]['price_annual'], 200)
-        self.assertEqual(tiers[1]['price_monthly'], 50)
-        self.assertEqual(tiers[1]['price_annual'], 500)
-        self.assertEqual(tiers[2]['price_monthly'], 100)
-        self.assertEqual(tiers[2]['price_annual'], 1000)
+        self.assertEqual(tiers[0]['price_monthly'], 50)
+        self.assertEqual(tiers[0]['price_annual'], 500)
+        self.assertEqual(tiers[1]['price_monthly'], 100)
+        self.assertEqual(tiers[1]['price_annual'], 1000)
+        self.assertEqual(tiers[2]['price_monthly'], 300)
+        self.assertEqual(tiers[2]['price_annual'], 3000)
 
     def test_benefit_counts_per_tier(self):
         """Each paid tier owns only its incremental benefits."""
         tiers = get_tiers()
-        self.assertEqual(len(tiers[0]['benefits']), 2)
-        self.assertEqual(len(tiers[1]['benefits']), 5)
-        self.assertEqual(len(tiers[2]['benefits']), 3)
+        self.assertEqual(len(tiers[0]['benefits']), 7)
+        self.assertEqual(len(tiers[1]['benefits']), 3)
+        self.assertEqual(len(tiers[2]['benefits']), 2)
 
-    def test_total_benefits_is_10(self):
+    def test_total_benefits_is_12(self):
         benefits = get_membership_benefits()
-        self.assertEqual(len(benefits), 10)
+        self.assertEqual(len(benefits), 12)
 
     def test_benefit_inheritance_counts(self):
         benefits = get_membership_benefits()
-        basic_count = len([a for a in benefits if 'basic' in a['tiers']])
         main_count = len([a for a in benefits if 'main' in a['tiers']])
         premium_count = len([a for a in benefits if 'premium' in a['tiers']])
-        self.assertEqual(basic_count, 2)
+        mentorship_count = len([a for a in benefits if 'mentorship' in a['tiers']])
         self.assertEqual(main_count, 7)
         self.assertEqual(premium_count, 10)
-
-    def test_homepage_basic_feature_count(self):
-        """Basic shows its two incremental benefits."""
-        tiers = get_tiers_with_features()
-        basic_features = tiers[0]['features']
-        self.assertEqual(len(basic_features), 2)
+        self.assertEqual(mentorship_count, 12)
 
     def test_homepage_main_feature_count(self):
-        """Main shows one inheritance line plus five benefits."""
+        """Main shows its seven benefits."""
         tiers = get_tiers_with_features()
-        main_features = tiers[1]['features']
-        self.assertEqual(len(main_features), 6)
+        main_features = tiers[0]['features']
+        self.assertEqual(len(main_features), 7)
 
     def test_homepage_premium_feature_count(self):
         """Premium shows one inheritance line plus three benefits."""
         tiers = get_tiers_with_features()
-        premium_features = tiers[2]['features']
+        premium_features = tiers[1]['features']
         self.assertEqual(len(premium_features), 4)
 
-    def test_homepage_main_starts_with_everything_in_basic(self):
+    def test_homepage_mentorship_feature_count(self):
+        """Project Mentorship shows one inheritance line plus two benefits."""
         tiers = get_tiers_with_features()
-        self.assertEqual(tiers[1]['features'][0]['text'], 'Everything in Basic')
+        mentorship_features = tiers[2]['features']
+        self.assertEqual(len(mentorship_features), 3)
 
     def test_homepage_premium_starts_with_everything_in_main(self):
         tiers = get_tiers_with_features()
-        self.assertEqual(tiers[2]['features'][0]['text'], 'Everything in Main')
+        self.assertEqual(tiers[1]['features'][0]['text'], 'Everything in Main')
+
+    def test_homepage_mentorship_starts_with_everything_in_premium(self):
+        tiers = get_tiers_with_features()
+        self.assertEqual(tiers[2]['features'][0]['text'], 'Everything in Premium')
 
 
 class MembershipViewIntegrationTest(TestCase):
@@ -419,7 +413,7 @@ class MembershipViewIntegrationTest(TestCase):
         self.assertLess(body.index('id="pricing-section"'), body.index('id="activities"'))
         self.assertLess(body.index('id="activities"'), body.index('id="community-sprints"'))
         self.assertContains(response, 'data-testid="pricing-tier-card"', count=4)
-        self.assertContains(response, 'data-testid="membership-benefit-row"', count=8)
+        self.assertContains(response, 'data-testid="membership-benefit-row"', count=9)
 
     def test_plan_bullets_are_cumulative_without_repetition(self):
         response = self.client.get('/membership')
@@ -428,14 +422,12 @@ class MembershipViewIntegrationTest(TestCase):
             for item in response.context['tiers_data']
         }
 
+        self.assertNotIn('basic', tiers)
         self.assertEqual(
-            tiers['basic'],
-            ['Exclusive written content', 'Workshop content'],
-        )
-        self.assertEqual(tiers['main'][0], 'Everything in Basic')
-        self.assertEqual(
-            tiers['main'][1:],
+            tiers['main'],
             [
+                'Exclusive written content',
+                'Workshop content',
                 'Community sprints',
                 'Live events',
                 'Private Slack community',
@@ -452,6 +444,14 @@ class MembershipViewIntegrationTest(TestCase):
                 'GitHub feedback',
             ],
         )
+        self.assertEqual(
+            tiers['mentorship'],
+            [
+                'Everything in Premium',
+                'Monthly private review with Alexey',
+                'Only 5 places',
+            ],
+        )
 
     def test_only_benefits_with_descriptions_are_explained(self):
         config = SiteConfig.objects.get(key='tiers')
@@ -466,14 +466,14 @@ class MembershipViewIntegrationTest(TestCase):
         explained_titles = [
             item['title'] for item in response.context['membership_benefits']
         ]
-        basic_features = next(
+        main_features = next(
             item['pricing_features']
             for item in response.context['tiers_data']
-            if item['tier'].slug == 'basic'
+            if item['tier'].slug == 'main'
         )
 
         self.assertNotIn('Pricing-only benefit', explained_titles)
-        self.assertIn('Pricing-only benefit', [item['title'] for item in basic_features])
+        self.assertIn('Pricing-only benefit', [item['title'] for item in main_features])
         self.assertContains(response, 'Pricing-only benefit', count=1)
 
 
@@ -499,7 +499,7 @@ class HomepageTiersIntegrationTest(TestCase):
         response = self.client.get('/')
         tiers = response.context['tiers']
         names = [t['name'] for t in tiers]
-        self.assertEqual(names, ['Basic', 'Main', 'Premium'])
+        self.assertEqual(names, ['Main', 'Premium', 'Project Mentorship'])
 
     def test_homepage_tiers_have_payment_links(self):
         response = self.client.get('/')
@@ -518,13 +518,14 @@ class HomepageTiersIntegrationTest(TestCase):
 
     def test_homepage_renders_tier_names(self):
         response = self.client.get('/')
-        self.assertContains(response, 'Basic')
+        self.assertNotContains(response, 'Basic')
         self.assertContains(response, 'Main')
         self.assertContains(response, 'Premium')
+        self.assertContains(response, 'Project Mentorship')
 
     def test_homepage_renders_tier_prices(self):
         response = self.client.get('/')
         content = response.content.decode()
-        self.assertIn('20', content)
         self.assertIn('50', content)
         self.assertIn('100', content)
+        self.assertIn('300', content)

@@ -25,6 +25,15 @@ def _seed_pricing_user(email, tier_slug="free", subscription_id=""):
     from playwright_tests.conftest import ensure_tiers
 
     ensure_tiers()
+    Tier.objects.get_or_create(
+        slug="mentorship",
+        defaults={
+            "name": "Project Mentorship",
+            "level": 40,
+            "price_eur_month": 300,
+            "price_eur_year": 3000,
+        },
+    )
     tier = Tier.objects.get(slug=tier_slug)
     tier_updates = {
         "description": f"{tier.name} membership",
@@ -162,24 +171,24 @@ def test_signed_in_pricing_uses_server_bound_checkout_posts(
         assert "Newsletter and open resources" not in free_card_text
         assert free_card.locator("span", has_text="Current plan").is_visible()
 
-        for tier_slug in ("basic", "main", "premium"):
+        for tier_slug in ("main", "premium", "mentorship"):
             form = _tier_card(page, tier_slug).locator(".tier-cta-form")
             assert form.locator('button[type="submit"]').inner_text().strip() == "Upgrade"
             _assert_bound_checkout_form(
                 form,
                 tier_slug,
-                "annual",
+                "monthly",
                 email=email,
                 user_id=pricing_payment_link_user.pk,
             )
 
         page.locator("#billing-toggle").click()
-        for tier_slug in ("basic", "main", "premium"):
+        for tier_slug in ("main", "premium", "mentorship"):
             form = _tier_card(page, tier_slug).locator(".tier-cta-form")
             _assert_bound_checkout_form(
                 form,
                 tier_slug,
-                "monthly",
+                "annual",
                 email=email,
                 user_id=pricing_payment_link_user.pk,
             )
@@ -213,7 +222,7 @@ def test_disabled_checkout_returns_to_visible_recovery_ui(
     page = context.new_page()
     try:
         page.goto(f"{django_server}/membership", wait_until="domcontentloaded")
-        _tier_card(page, "basic").locator('button[type="submit"]').click()
+        _tier_card(page, "main").locator('button[type="submit"]').click()
 
         banner = page.get_by_test_id("checkout-recovery-banner")
         banner.wait_for(state="visible")
@@ -344,12 +353,7 @@ def test_override_member_pricing_uses_temporary_access_and_portal_actions(
     try:
         page.goto(f"{django_server}/membership", wait_until="domcontentloaded")
 
-        basic = _tier_card(page, "basic")
-        assert "Current plan" in basic.inner_text()
-        assert (
-            "Base subscription. Temporary Premium access is active."
-            in basic.inner_text()
-        )
+        assert _tier_card(page, "basic").count() == 0
 
         main = _tier_card(page, "main")
         assert "Temporary access" in main.inner_text()
@@ -392,7 +396,7 @@ def test_stale_subscription_pricing_shows_review_warning_and_portal_actions(
         assert "Included" in free.inner_text()
         assert "Your subscription needs review." in free.inner_text()
 
-        for tier_slug in ("basic", "main", "premium"):
+        for tier_slug in ("main", "premium"):
             card = _tier_card(page, tier_slug)
             card_text = card.inner_text()
             assert "Manage Subscription" in card_text

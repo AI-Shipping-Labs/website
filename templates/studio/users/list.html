@@ -71,25 +71,28 @@
     <p class="text-xs text-muted-foreground">Active Stripe subscription vs. override grant</p>
   </div>
   <div class="space-y-1 text-sm">
-    <div class="hidden sm:grid grid-cols-[7rem_repeat(4,minmax(0,1fr))] items-center gap-x-2 text-xs text-muted-foreground">
+    <div class="hidden sm:grid grid-cols-[7rem_repeat(5,minmax(0,1fr))] items-center gap-x-2 text-xs text-muted-foreground">
       <span></span>
       <span class="text-right">Basic</span>
       <span class="text-right">Main</span>
       <span class="text-right">Premium</span>
+      <span class="text-right">Mentorship</span>
       <span class="text-right font-medium">Total</span>
     </div>
-    <div class="grid grid-cols-[7rem_repeat(4,minmax(0,1fr))] items-center gap-x-2">
+    <div class="grid grid-cols-[7rem_repeat(5,minmax(0,1fr))] items-center gap-x-2">
       <span class="text-muted-foreground text-xs">Paid (Stripe)</span>
       <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Basic </span><span data-testid="paid-basic">{{ paid_basic }}</span></span>
       <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Main </span><span data-testid="paid-main">{{ paid_main }}</span></span>
       <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Prem </span><span data-testid="paid-premium">{{ paid_premium }}</span></span>
+      <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Ment </span><span data-testid="paid-mentorship">{{ paid_mentorship }}</span></span>
       <span class="text-right font-semibold text-blue-400" data-testid="total-paying">{{ total_paying }}</span>
     </div>
-    <div class="grid grid-cols-[7rem_repeat(4,minmax(0,1fr))] items-center gap-x-2 border-t border-border pt-1.5">
+    <div class="grid grid-cols-[7rem_repeat(5,minmax(0,1fr))] items-center gap-x-2 border-t border-border pt-1.5">
       <span class="text-muted-foreground text-xs">Override (comped)</span>
       <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Basic </span><span data-testid="override-basic">{{ override_basic }}</span></span>
       <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Main </span><span data-testid="override-main">{{ override_main }}</span></span>
       <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Prem </span><span data-testid="override-premium">{{ override_premium }}</span></span>
+      <span class="text-right text-foreground"><span class="text-muted-foreground text-xs sm:hidden">Ment </span><span data-testid="override-mentorship">{{ override_mentorship }}</span></span>
       <span class="text-right font-semibold text-amber-400" data-testid="total-comped">{{ total_comped }}</span>
     </div>
   </div>

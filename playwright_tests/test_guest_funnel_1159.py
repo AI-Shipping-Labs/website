@@ -166,7 +166,7 @@ class TestGuestFunnel1159:
             # Paid (Basic) wall: a single Upgrade card to Pricing. A free
             # account grants no paid access, so no free-signup CTA is
             # offered here.
-            assert "Upgrade to Basic to read this article" in body
+            assert "Upgrade to Main to read this article" in body
             expect(guest_page.get_by_test_id("gated-pricing-link")).to_be_visible()
             expect(
                 guest_page.get_by_test_id("gated-create-free-account-link")
@@ -184,7 +184,7 @@ class TestGuestFunnel1159:
                 wait_until="domcontentloaded",
             )
             body = member_page.content()
-            assert "Upgrade to Basic to read this article" in body
+            assert "Upgrade to Main to read this article" in body
             assert "Create a free account" not in body
         finally:
             member_context.close()

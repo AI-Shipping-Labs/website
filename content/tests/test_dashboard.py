@@ -1907,7 +1907,7 @@ class DashboardTemplateTest(TierSetupMixin, TestCase):
     def test_dashboard_includes_footer(self):
         response = self.client.get('/')
         self.assertContains(response, 'AI Shipping Labs')
-        self.assertContains(response, 'Version')
+        self.assertContains(response, '<!-- version:')
 
     def test_dashboard_has_baseline_sections(self):
         response = self.client.get('/')

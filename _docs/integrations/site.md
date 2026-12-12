@@ -647,3 +647,13 @@ secret `INDEXNOW_KEY` to match.
 
 Test vs live: Production only; requests on `dev.aishippinglabs.com` always
 return 404.
+
+## `COURSEWORK_DEADLINE_START_AT`
+
+Set this in Studio → Settings → Site to the earliest nominal deadline to manage automatically, as an ISO 8601 timestamp with an explicit timezone. Leave it blank to disable scheduling. Dated coursework due before this timestamp stays on its existing manual workflow. The deadline worker closes eligible homework, project submissions and peer review after a 12-hour buffer. It queues the related notices through Relay and generates certificate PDFs from the course's assigned template. If delayed assignment catches up after the published review deadline, reviewers get a fresh window of the configured course length.
+
+Set each eligible course's published Banner Generator PDF template in the course's AISL extension under Django admin. The existing `ai-buildcamp-certificate` and `ai-hero-certificate` templates are assigned to Buildcamp and AI Hero during migration or their first import from the official course source. An eligible course with no assigned template generates an actionable worker error when it has certificates to issue.
+
+The normal staff actions share the same notifications as automatic closure. Marking homework scored queues results for its submitters. Moving a dated live project to peer review forms assignments and queues the reviewer email. Completing peer review queues results independently of certificate generation, and certificate notices go out after PDFs are ready. Retry controls remain available for recovery.
+
+The reminder worker checks published deadlines every five minutes. It emails enrolled learners who are missing homework or a project one day before the published deadline. Assigned reviewers who still have work receive a midpoint reminder and a final reminder one day before the published review deadline. Each reminder checks the latest deadline, enrollment, and submission or review state before sending. Relay applies the `deadline-reminders` category preference and suppression, alongside the member's Maven course email preference for Maven courses.

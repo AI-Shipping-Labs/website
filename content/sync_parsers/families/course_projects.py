@@ -4,6 +4,7 @@ import datetime
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_slug
+from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -36,9 +37,18 @@ def sync_course_projects(course, course_data, rel_path):
             override if override is not None else default_criteria
         )
     for slug, defaults in parsed:
-        CourseProject.objects.update_or_create(
-            course=course, slug=slug, defaults=defaults,
-        )
+        _upsert_attempt(course, slug, defaults)
+
+
+@transaction.atomic
+def _upsert_attempt(course, slug, defaults):
+    current = CourseProject.objects.select_for_update().filter(course=course, slug=slug).first()
+    if current is not None and current.review_deadline_rescheduled_from is not None:
+        if defaults['review_due_at'] == current.review_deadline_rescheduled_from:
+            defaults['review_due_at'] = current.review_due_at
+        else:
+            defaults['review_deadline_rescheduled_from'] = None
+    CourseProject.objects.update_or_create(course=course, slug=slug, defaults=defaults)
 
 
 def _parse_criteria(raw, where):

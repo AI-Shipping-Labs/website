@@ -362,6 +362,8 @@ class SetupSchedulesCommandTest(TestCase):
             'onboarding-staff-notification-recovery',
             'cb-jobs-run-due',
             'cb-jobs-sweep',
+            'coursework-close-due-deadlines',
+            'coursework-deadline-reminders',
             'coursework-form-pooled-batches',
             'coursework-expire-pooled-reviews',
             'reconcile-schedules',

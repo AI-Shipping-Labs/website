@@ -82,6 +82,10 @@ class CourseExtension(models.Model):
     stripe_product_id = models.CharField(max_length=255, blank=True, default='')
     stripe_price_id = models.CharField(max_length=255, blank=True, default='')
     auto_banner_title_hash = models.CharField(max_length=64, blank=True, default='')
+    certificate_template = models.SlugField(
+        max_length=100, blank=True, default='', db_default='',
+        help_text='Published Banner Generator template with a certificate PDF size.',
+    )
     peer_review_enabled = models.BooleanField(default=False)
     peer_review_count = models.IntegerField(default=3)
     peer_review_deadline_days = models.IntegerField(default=7)

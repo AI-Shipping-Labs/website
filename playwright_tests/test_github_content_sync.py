@@ -1109,7 +1109,7 @@ class TestScenario11AnonymousReadsOpenSyncedArticle:
         # No gating overlay (the canonical gated card renders the upgrade
         # heading; an accessible article must not show it).
         gating_overlay = page.locator(
-            'text="Upgrade to Basic to read this article"'
+            'text="Upgrade to Main to read this article"'
         )
         assert gating_overlay.count() == 0
 # ---------------------------------------------------------------------------

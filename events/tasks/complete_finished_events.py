@@ -17,21 +17,12 @@ Effective end time:
 The job is idempotent: it only updates rows whose `status` is `upcoming`,
 so a second pass over the same data is a no-op.
 
-Issue #680: after the status flip, re-query each just-completed event and
-enqueue the post-event follow-up fan-out when (a) the event has a
-recording URL set AND (b) no ``EventReminderLog(interval='followup')``
-row exists yet. Events without a recording URL are skipped — the
-Studio "Send follow-up now" button is the documented escape hatch.
+After the status flip, check the exact occurrences for post-event delivery.
 """
 
 import logging
 
 from django.utils import timezone
-
-from events.tasks.send_post_event_followup import (
-    INTERVAL_FOLLOWUP,
-    enqueue_post_event_followup,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -102,53 +93,14 @@ def _maybe_enqueue_recap_auto_notify(event_pks):
 
 
 def _maybe_enqueue_post_event_followups(event_pks):
-    """Issue #680: enqueue post-event follow-up for eligible just-flipped events.
+    """Check only the occurrences just completed by this job."""
+    from events.services.post_event_transitions import maybe_enqueue_ready_followup
 
-    Eligibility (all must hold):
-
-    - Event has a recording URL set (``recording_s3_url`` OR
-      ``recording_url`` non-empty).
-    - No existing ``EventReminderLog(event, interval='followup')`` row
-      — protects against a re-run of the cron pushing duplicate
-      follow-ups when the cron-detected set overlaps with a manual
-      "Send follow-up now" press.
-
-    The cron's "did we already send a followup for this event?" check
-    is the existence query on the log; if any rows exist, we skip the
-    whole event. The per-user idempotency gate inside
-    ``send_post_event_followup_one`` is the second layer of defence.
-    """
-    from events.models import Event
-    from notifications.models import EventReminderLog
-
-    events_with_recording = (
-        Event.objects
-        .filter(pk__in=event_pks)
-        .exclude(recording_s3_url='', recording_url='')
-    )
-
-    already_sent_pks = set(
-        EventReminderLog.objects
-        .filter(event_id__in=event_pks, interval=INTERVAL_FOLLOWUP)
-        .values_list('event_id', flat=True)
-        .distinct(),
-    )
-
-    enqueued = 0
-    for event in events_with_recording:
-        if event.pk in already_sent_pks:
-            continue
+    for event_id in event_pks:
         try:
-            enqueue_post_event_followup(event.pk)
-            enqueued += 1
+            maybe_enqueue_ready_followup(event_id)
         except Exception:
             logger.exception(
                 'Failed to enqueue post-event follow-up for event %s',
-                event.pk,
+                event_id,
             )
-
-    if enqueued:
-        logger.info(
-            'Enqueued post-event follow-up fan-out for %d just-completed event(s)',
-            enqueued,
-        )

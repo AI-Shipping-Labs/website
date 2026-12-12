@@ -2,7 +2,10 @@
 
 import logging
 from datetime import timedelta
+from functools import partial
 
+from community_base.coursework.deadlines import DeadlineStage, queue_deadline_followups
+from django.db import transaction
 from django.utils import timezone
 
 from content.models import (
@@ -11,6 +14,7 @@ from content.models import (
     ProjectSubmission,
 )
 from content.models.cohort import COHORT_MODE_COHORT
+from content.services.deadline_scope import is_live_cohort
 from content.services.peer_review_batches import (
     form_course_batches,
     form_dated_project_batch,
@@ -50,16 +54,25 @@ class PeerReviewService:
     @staticmethod
     def form_batches_for_course(course):
         """Form dated, legacy, and self-paced batches for a course."""
-        return form_course_batches(course, PeerReviewService._assign_reviews)
+        return form_course_batches(
+            course, PeerReviewService._assign_reviews, PeerReviewService.form_batches_for_project,
+        )
 
     @staticmethod
-    def form_batches_for_project(project):
-        """Form review assignments for one CourseProject."""
+    @transaction.atomic
+    def form_batches_for_project(project, *, send_email=True, now=None, allow_early=False):
+        """Form reviews and queue one bulk notice for a dated cohort attempt."""
         if project.is_self_paced:
             return PeerReviewService.form_self_paced_batches_for_project(project)
-        return form_dated_project_batch(
-            project.course, project, PeerReviewService._assign_reviews,
-        )
+        assign = PeerReviewService._assign_reviews
+        dated = project.cohort_id is not None
+        bulk_delivery = send_email and is_live_cohort(project.cohort)
+        if dated or not send_email:
+            assign = partial(assign, send_email=False)
+        result = form_dated_project_batch(project.course, project, assign, now=now, allow_early=allow_early)
+        if result['reviews_assigned'] and bulk_delivery:
+            queue_deadline_followups(DeadlineStage.PROJECT_SUBMISSION, project.pk)
+        return result
 
     @staticmethod
     def form_self_paced_batches_for_project(project):
@@ -69,7 +82,7 @@ class PeerReviewService:
         )
 
     @staticmethod
-    def _assign_reviews(course, submissions, project=None, *, no_deadline=False):
+    def _assign_reviews(course, submissions, project=None, *, no_deadline=False, send_email=True):
         """Assign peer reviews using round-robin.
 
         Each student gets assigned `peer_review_count` other submissions to
@@ -95,7 +108,9 @@ class PeerReviewService:
         reviews_created = PeerReviewService._create_review_assignments(
             submissions, review_count,
         )
-        PeerReviewService._notify_batch_ready(course, submissions, deadline, project)
+        PeerReviewService._notify_batch_ready(
+            course, submissions, deadline, project, send_email=send_email,
+        )
         return reviews_created
 
     @staticmethod
@@ -127,7 +142,7 @@ class PeerReviewService:
         return reviews_created
 
     @staticmethod
-    def _notify_batch_ready(course, submissions, deadline, project=None):
+    def _notify_batch_ready(course, submissions, deadline, project=None, *, send_email=True):
         """Send on-platform notifications and emails when a batch is formed."""
         notify_batch_ready(
             course,
@@ -135,6 +150,7 @@ class PeerReviewService:
             deadline,
             PeerReviewService._batch_ready_body,
             project=project,
+            send_email=send_email,
         )
 
     @staticmethod

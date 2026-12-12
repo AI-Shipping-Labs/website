@@ -12,6 +12,7 @@ from events.models import (
     EventRegistration,
     Host,
 )
+from events.services.post_event_transitions import schedule_followup_check
 from notifications.services import notify_safely
 from studio.admin_links import studio_link
 
@@ -22,6 +23,7 @@ def make_upcoming(modeladmin, request, queryset):
     queryset.filter(status='draft').update(status='upcoming')
     for event in draft_events:
         notify_safely('event', event.pk)
+        schedule_followup_check(event.pk)
 
 
 make_upcoming.short_description = 'Set status to Upcoming'
@@ -29,7 +31,11 @@ make_upcoming.short_description = 'Set status to Upcoming'
 
 def make_completed(modeladmin, request, queryset):
     """Transition selected events to completed status."""
-    queryset.filter(status='upcoming').update(status='completed')
+    candidates = queryset.filter(status='upcoming')
+    event_ids = list(candidates.values_list('pk', flat=True))
+    candidates.filter(pk__in=event_ids).update(status='completed')
+    for event_id in event_ids:
+        schedule_followup_check(event_id)
 
 
 make_completed.short_description = 'Set status to Completed'
@@ -45,7 +51,10 @@ make_cancelled.short_description = 'Cancel selected events'
 
 def publish_recordings(modeladmin, request, queryset):
     """Publish selected events as recordings and send notifications."""
+    new_publications = list(queryset.filter(published=False).values_list('pk', flat=True))
     queryset.update(published=True, published_at=timezone.now())
+    for event_id in new_publications:
+        schedule_followup_check(event_id)
     for event in queryset:
         notify_safely('recording', event.pk)
 

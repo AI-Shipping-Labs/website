@@ -139,7 +139,7 @@ class ActiveOverridesContextTest(ActiveOverridesListTestBase):
         )
 
         slugs = [tier.slug for tier in response.context['available_tiers']]
-        self.assertEqual(slugs, ['main', 'premium'])
+        self.assertEqual(slugs, ['main', 'premium', 'mentorship'])
 
 
 class ActiveOverridesRenderTest(ActiveOverridesListTestBase):

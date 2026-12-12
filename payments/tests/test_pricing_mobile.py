@@ -101,12 +101,12 @@ class PricingMobileResponsiveTest(TestCase):
         self.assertNotIn("h-8 w-14 sm:h-6 sm:w-11", content)
 
     def test_billing_toggle_defaults_to_annual_accessible_state(self):
-        """Billing toggle should render as pressed with annual label emphasized."""
+        """Billing toggle should render as unpressed with monthly label emphasized."""
         content = self._get_pricing_content()
-        self.assertIn('aria-pressed="true"', content)
-        self.assertIn('id="monthly-label">Monthly</span>', content)
+        self.assertIn('aria-pressed="false"', content)
+        self.assertIn('text-muted-foreground" id="annual-label"', content)
         self.assertIn(
-            'class="whitespace-nowrap text-sm text-foreground" id="annual-label"',
+            'class="whitespace-nowrap text-sm text-foreground" id="monthly-label"',
             content,
         )
-        self.assertIn('translate-x-5" id="billing-toggle-dot"', content)
+        self.assertIn('translate-x-0" id="billing-toggle-dot"', content)

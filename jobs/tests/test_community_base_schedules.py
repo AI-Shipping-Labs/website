@@ -31,8 +31,7 @@ class CommunityBaseScheduleRegistrationTest(TestCase):
         self.assertEqual(row.cron, "*/5 * * * *")
         self.assertEqual(row.schedule_type, Schedule.CRON)
 
-    def test_coursework_sweeps_registered_every_15_minutes(self):
-        """Issue #1696: the two package coursework schedules reconcile here."""
+    def test_coursework_sweeps_registered_with_expected_cadence(self):
         rows = {
             row.name: (row.func, row.cron)
             for row in Schedule.objects.filter(name__startswith="coursework-")
@@ -40,6 +39,14 @@ class CommunityBaseScheduleRegistrationTest(TestCase):
         self.assertEqual(
             rows,
             {
+                "coursework-deadline-reminders": (
+                    "community_base.coursework.deadline_reminders.queue_due_reminders",
+                    "*/5 * * * *",
+                ),
+                "coursework-close-due-deadlines": (
+                    "community_base.coursework.deadlines.close_due_deadlines",
+                    "*/5 * * * *",
+                ),
                 "coursework-form-pooled-batches": (
                     "jobs.tasks.community_base_jobs.form_pooled_batches",
                     "*/15 * * * *",

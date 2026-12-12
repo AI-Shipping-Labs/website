@@ -40,6 +40,7 @@ REQUIRED_EVENTS = [
     "charge.dispute.created",
     "charge.dispute.closed",
 ]
+OPTIONAL_EVENTS = ["checkout.session.expired"]
 CANCELLATION_EVENTS = [
     "customer.subscription.updated",
     "customer.subscription.deleted",
@@ -180,7 +181,7 @@ def verify_stripe_endpoint(*, source=Check.SOURCE_STUDIO, checked_by=None):
     )
     unexpected = (
         ["*"] if subscribes_all
-        else [ev for ev in enabled_events if ev not in REQUIRED_EVENTS]
+        else [ev for ev in enabled_events if ev not in REQUIRED_EVENTS + OPTIONAL_EVENTS]
     )
     check.missing_events = missing
     check.unexpected_events = unexpected

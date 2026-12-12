@@ -36,20 +36,6 @@ PRICING_TIERS = [
         ],
     },
     {
-        "slug": "basic",
-        "name": "Basic",
-        "level": 10,
-        "price_eur_month": 20,
-        "price_eur_year": 200,
-        "description": "Curated educational content.",
-        "features": [
-            "Exclusive articles",
-            "Tutorials with code examples",
-            "Research notes",
-            "Curated links",
-        ],
-    },
-    {
         "slug": "main",
         "name": "Main",
         "level": 20,
@@ -57,7 +43,7 @@ PRICING_TIERS = [
         "price_eur_year": 500,
         "description": "Structure and peer support.",
         "features": [
-            "Everything in Basic",
+            "Exclusive articles",
             "Slack community access",
             "Group coding sessions",
             "Project-based learning",
@@ -78,7 +64,23 @@ PRICING_TIERS = [
             "Career feedback",
         ],
     },
+    # Issue #2161: Project Mentorship replaced Basic as the fourth public card.
+    {
+        "slug": "mentorship",
+        "name": "Project Mentorship",
+        "level": 40,
+        "price_eur_month": 300,
+        "price_eur_year": 3000,
+        "description": "Monthly private project review.",
+        "features": [
+            "Everything in Premium",
+            "Monthly private review with Alexey",
+            "Limited to 5 places across monthly and annual plans",
+        ],
+    },
 ]
+
+PAID_SLUGS = ("main", "premium", "mentorship")
 
 
 def _seed_pricing(oauth=True):
@@ -163,13 +165,15 @@ def test_pricing_desktop_cards_share_baseline_with_free_join_cta(
     assert signup_cta.get_attribute("href") == "/accounts/register/?next=/membership"
     assert free_card.locator("#register-email").count() == 0
 
-    metrics = {slug: _card_metrics(page, slug) for slug in ("free", "basic", "main", "premium")}
+    metrics = {slug: _card_metrics(page, slug) for slug in ("free", *PAID_SLUGS)}
+    # Basic is retired from public sales (#2161).
+    assert page.locator('[data-tier-card="basic"]').count() == 0
     # All four cards share a top/bottom baseline on the desktop grid row.
-    for slug in ("basic", "main", "premium"):
+    for slug in PAID_SLUGS:
         assert abs(metrics[slug]["top"] - metrics["free"]["top"]) <= 2
         assert abs(metrics[slug]["bottom"] - metrics["free"]["bottom"]) <= 2
 
-    paid_cta_tops = [metrics[slug]["ctaTop"] for slug in ("basic", "main", "premium")]
+    paid_cta_tops = [metrics[slug]["ctaTop"] for slug in PAID_SLUGS]
     assert max(paid_cta_tops) - min(paid_cta_tops) <= 2
 
 
@@ -205,7 +209,7 @@ def test_pricing_mobile_indicator_controls_scroll_without_overflow(
     assert indicators.count() == 4
     assert dots.count() == 4
     indicator_boxes = []
-    for tier in ("Free", "Basic", "Main", "Premium"):
+    for tier in ("Free", "Main", "Premium", "Project Mentorship"):
         indicator = page.get_by_role("button", name=f"Show {tier} tier")
         expect(indicator).to_be_visible()
         box = indicator.bounding_box()
@@ -237,7 +241,7 @@ def test_pricing_mobile_indicator_controls_scroll_without_overflow(
     assert "bg-accent" in most_popular_classes
     assert "text-accent-foreground" in most_popular_classes
     assert "bg-accent/10" not in most_popular_classes
-    for slug in ("free", "basic", "premium"):
+    for slug in ("free", "premium", "mentorship"):
         expect(
             page.locator(f'[data-tier-card="{slug}"]')
             .get_by_test_id("pricing-most-popular-badge")
@@ -300,8 +304,13 @@ def test_authenticated_pricing_keeps_account_state_and_no_inline_register(
         page.goto(f"{django_server}/membership", wait_until="networkidle")
         assert page.locator('[data-testid="inline-register-card"]').count() == 0
         expect(page.locator('[data-tier-card="main"]')).to_contain_text("Current plan")
-        expect(page.locator('[data-tier-card="basic"]')).to_contain_text("Downgrade")
+        expect(page.locator('[data-tier-card="free"]')).to_contain_text("Downgrade")
         expect(page.locator('[data-tier-card="premium"]')).to_contain_text(
+            "Manage Subscription"
+        )
+        # #2161: active subscribers change to Mentorship through the portal,
+        # never an in-place upgrade.
+        expect(page.locator('[data-tier-card="mentorship"]')).to_contain_text(
             "Manage Subscription"
         )
         expect(page.locator('[data-testid="pricing-tier-indicators"]')).to_be_visible()

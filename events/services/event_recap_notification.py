@@ -34,10 +34,14 @@ from email_app.services.relay_templates import relay_template_subject
 from events.models import Event
 from events.models.event import PUBLIC_EVENT_STATUSES
 from events.services.event_audience import (
+    REASON_ATTENDED,
+    REASON_REGISTERED,
     cohort_session_url,
     email_skip_status,
     resolve_event_audience,
 )
+from events.services.post_event_dedupe import followup_already_delivered
+from events.services.post_event_mail import reserves_combined_attendee_mail
 from events.services.relay_event_notice import (
     build_relay_recipient,
     get_event_notice_statuses,
@@ -317,7 +321,7 @@ def _prepare_email(event, user_id, signed_up):
     if user is None:
         return DeliveryState(skipped), None
 
-    if _email_already_sent(event, user.pk):
+    if _email_already_sent(event, user.pk) or followup_already_delivered(event.pk, user.pk, user.email):
         log = EmailLog.objects.filter(
             dedupe_key=_dedupe_key(event, user),
         ).first()
@@ -589,30 +593,7 @@ def notify_recap_ready(event, *, actor=None):
         recap_path = assert_recap_ready(locked_event)
         recap_url = absolute_recap_url(locked_event, recap_path)
         audience = list(resolve_recap_audience(locked_event))
-        email_states = {}
-        pending = []
-        for member in audience:
-            try:
-                state, user = _prepare_email(
-                    locked_event, member.user.pk, member.signed_up,
-                )
-            except Exception as exc:  # noqa: BLE001 - one recipient cannot abort the batch
-                logger.warning(
-                    "event_recap_ready_email_unhandled event_id=%s user_id=%s error=%s",
-                    locked_event.pk,
-                    member.user.pk,
-                    exc.__class__.__name__,
-                    exc_info=True,
-                )
-                state, user = DeliveryState("failed"), None
-            if state is None:
-                pending.append(user)
-            else:
-                email_states[member.user.pk] = state
-        if pending:
-            email_states.update(
-                _submit_email_campaign(locked_event, pending, recap_url),
-            )
+        email_states = _deliver_recap_emails(locked_event, audience, recap_url)
         results = [
             _recipient_result(
                 locked_event, member, recap_url, email_states[member.user.pk],
@@ -627,6 +608,37 @@ def notify_recap_ready(event, *, actor=None):
         )
         summary["relay"] = relay_recap_status(locked_event)
         return summary
+
+
+def _deliver_recap_emails(event, audience, recap_url):
+    states = {}
+    pending = []
+    for member in audience:
+        state, user = _recap_email_state(event, member)
+        if state is None:
+            pending.append(user)
+        else:
+            states[member.user.pk] = state
+    if pending:
+        states.update(_submit_email_campaign(event, pending, recap_url))
+    return states
+
+
+def _recap_email_state(event, member):
+    # Keep recap in-app delivery and cohort/book-club email. Auto-email to
+    # occurrence registrants belongs to the combined follow-up worker.
+    if reserves_combined_attendee_mail(event) and any(
+        reason.source in (REASON_REGISTERED, REASON_ATTENDED) for reason in member.reasons
+    ):
+        return DeliveryState("skipped_combined_followup"), None
+    try:
+        return _prepare_email(event, member.user.pk, member.signed_up)
+    except Exception:  # noqa: BLE001 - one recipient cannot abort the batch
+        logger.exception(
+            "event_recap_ready_email_unhandled event_id=%s user_id=%s",
+            event.pk, member.user.pk,
+        )
+        return DeliveryState("failed"), None
 
 
 def relay_recap_status(event):
@@ -654,7 +666,9 @@ def _reason_counts(reason_lists):
 
 
 def _preview_email_status(event, member):
-    if _email_already_sent(event, member.user.pk):
+    if _email_already_sent(event, member.user.pk) or followup_already_delivered(
+        event.pk, member.user.pk, member.user.email,
+    ):
         return "already_sent"
     return email_skip_status(member.user, member.signed_up) or "would_send"
 

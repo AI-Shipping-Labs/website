@@ -36,22 +36,13 @@ PRICING_TIERS = [
         "features": ["Newsletter emails", "Access to open content"],
     },
     {
-        "slug": "basic",
-        "name": "Basic",
-        "level": 10,
-        "price_eur_month": 20,
-        "price_eur_year": 200,
-        "description": "Access curated educational content, tutorials, and research.",
-        "features": ["Exclusive articles", "Tutorials with code examples"],
-    },
-    {
         "slug": "main",
         "name": "Main",
         "level": 20,
         "price_eur_month": 50,
         "price_eur_year": 500,
-        "description": "Everything in Basic, plus structure and peer support.",
-        "features": ["Everything in Basic", "Slack community access"],
+        "description": "Community sprints, live events, and peer support.",
+        "features": ["Exclusive written content", "Slack community access"],
     },
     {
         "slug": "premium",
@@ -61,6 +52,15 @@ PRICING_TIERS = [
         "price_eur_year": 1000,
         "description": "Everything in Main, plus courses and personalized feedback.",
         "features": ["Everything in Main", "All mini-courses"],
+    },
+    {
+        "slug": "mentorship",
+        "name": "Project Mentorship",
+        "level": 40,
+        "price_eur_month": 300,
+        "price_eur_year": 3000,
+        "description": "Monthly private project review with Alexey.",
+        "features": ["Everything in Premium", "Monthly private review with Alexey"],
     },
 ]
 
@@ -157,7 +157,7 @@ def test_home_membership_mobile_carousel_and_desktop_grid(django_server, page):
 def test_pricing_mobile_carousel_free_copy_and_desktop_grid(django_server, page):
     _ensure_pricing_tiers()
 
-    page.set_viewport_size(MOBILE)
+    page.set_viewport_size({"width": 360, "height": 800})
     page.goto(f"{django_server}/membership", wait_until="networkidle")
     _assert_mobile_carousel(page, '[data-testid="pricing-tier-carousel"]')
     _assert_main_centered(page, '[data-testid="pricing-tier-carousel"]')
@@ -170,6 +170,45 @@ def test_pricing_mobile_carousel_free_copy_and_desktop_grid(django_server, page)
         free_card.locator('[data-testid="pricing-free-signup-cta"]')
     ).to_be_visible()
     _screenshot(page, '[data-testid="pricing-tier-carousel"]', "pricing-mobile-anon")
+    page.get_by_role("button", name="Show Project Mentorship tier").click()
+    page.wait_for_function(
+        """() => {
+            const card = document.querySelector('[data-tier-card="mentorship"]');
+            const bounds = card.getBoundingClientRect();
+            return bounds.left >= 0 && bounds.right <= window.innerWidth;
+        }""",
+        timeout=SETTLE_TIMEOUT_MS,
+    )
+    mentorship_card = page.locator('[data-tier-card="mentorship"]')
+    expect(mentorship_card.get_by_role("heading", name="Project Mentorship")).to_be_visible()
+    expect(mentorship_card.locator(".tier-price")).to_be_visible()
+    expect(mentorship_card.get_by_role("link", name="Join")).to_be_visible()
+    _screenshot(page, '[data-tier-card="mentorship"]', "pricing-mobile-mentorship")
+
+    page.set_viewport_size({"width": 768, "height": 1024})
+    page.goto(f"{django_server}/membership", wait_until="networkidle")
+    for slug, name in (
+        ("mentorship", "Project Mentorship"),
+        ("premium", "Premium"),
+        ("free", "Free"),
+        ("main", "Main"),
+    ):
+        indicator = page.get_by_role("button", name=f"Show {name} tier", exact=True)
+        indicator.click()
+        page.wait_for_function(
+            """slug => {
+                const carousel = document.querySelector('[data-testid="pricing-tier-carousel"]');
+                const card = carousel.querySelector(`[data-tier-card="${slug}"]`);
+                const viewport = carousel.getBoundingClientRect();
+                const bounds = card.getBoundingClientRect();
+                const cardCenter = bounds.left + bounds.width / 2;
+                const carouselCenter = viewport.left + viewport.width / 2;
+                return Math.abs(cardCenter - carouselCenter) <= 2;
+            }""",
+            arg=slug,
+            timeout=SETTLE_TIMEOUT_MS,
+        )
+        expect(indicator).to_have_attribute("aria-current", "true")
 
     page.set_viewport_size(DESKTOP)
     page.goto(f"{django_server}/membership", wait_until="networkidle")
@@ -197,11 +236,17 @@ def test_pricing_mobile_carousel_preserves_current_plan_state(
         page.goto(f"{django_server}/membership", wait_until="networkidle")
         _assert_mobile_carousel(page, '[data-testid="pricing-tier-carousel"]')
         _assert_main_centered(page, '[data-testid="pricing-tier-carousel"]')
+        expect(page.locator('[data-tier-card="basic"]')).to_have_count(0)
         expect(page.locator('[data-tier-card="main"]')).to_contain_text("Current plan")
-        expect(page.locator('[data-tier-card="basic"]')).to_contain_text("Downgrade")
+        expect(page.locator('[data-tier-card="free"]')).to_contain_text("Downgrade")
         expect(page.locator('[data-tier-card="premium"]')).to_contain_text(
             "Manage Subscription"
         )
+        # #2161: an active paid subscription cannot be upgraded in place to
+        # Mentorship; the card routes the member through the portal instead.
+        mentorship = page.locator('[data-tier-card="mentorship"]')
+        expect(mentorship).to_contain_text("Manage Subscription")
+        expect(mentorship).to_contain_text("Cancel in Manage Subscription first")
         _screenshot(page, '[data-testid="pricing-tier-carousel"]', "pricing-mobile-member")
     finally:
         context.close()

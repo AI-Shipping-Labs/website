@@ -301,6 +301,29 @@ class Event(
             'Presence of recording_s3_url is what stops further uploads.'
         ),
     )
+    # Intake 8da15aed: set when staff attach an edited MP4. While set, no
+    # Zoom upload path (webhook sync, retry, reclaim, queued task) may write
+    # ``recording_s3_url``, so the unedited original can never be served.
+    recording_edited_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=(
+            'When an edited recording was attached. Locks the Zoom upload '
+            'pipeline out of the served recording.'
+        ),
+    )
+    recording_original_s3_url = models.URLField(
+        max_length=500,
+        blank=True,
+        default='',
+        db_default='',
+        editable=False,
+        help_text=(
+            'Private S3 URL of the unedited Zoom original, archived only for '
+            'safekeeping after an edited recording replaced it. Never served.'
+        ),
+    )
     # Recording-ready bound: the moment the platform first saw a finished Zoom
     # MP4 for this event. The S3 upload and the host "Recording ready for
     # review" email must complete within RECORDING_READY_BOUND of this time,

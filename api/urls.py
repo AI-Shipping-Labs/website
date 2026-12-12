@@ -138,6 +138,10 @@ from api.views.event_guest_invitations import (
     event_guest_invitation_detail,
     event_guest_invitations,
 )
+from api.views.event_recording_edits import (
+    event_recording_edit_complete,
+    event_recording_edits,
+)
 from api.views.event_series import (
     event_series_collection,
     event_series_detail,
@@ -731,6 +735,16 @@ urlpatterns = [
         "events/<slug:slug>/attach-transcript",
         event_attach_transcript,
         name="api_event_attach_transcript",
+    ),
+    path(
+        "events/<slug:slug>/recording-edits",
+        event_recording_edits,
+        name="api_event_recording_edits",
+    ),
+    path(
+        "events/<slug:slug>/recording-edits/<int:revision_id>/complete",
+        event_recording_edit_complete,
+        name="api_event_recording_edit_complete",
     ),
     path(
         "events/<slug:slug>/sync-transcript",

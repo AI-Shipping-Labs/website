@@ -7,7 +7,6 @@ from community_base.coursework.project_results_notifications import (
     ProjectResultsNotificationError,
     preview_project_results_notifications,
     retry_failed_project_results_notifications,
-    send_project_results_notifications,
 )
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,6 +16,7 @@ from django.views.decorators.http import require_POST
 from content.models import Cohort, Course, CourseProject, ProjectSubmission
 from content.models.peer_review import SUBMISSION_STATUS_CHOICES
 from content.services.attempt_certificates import preview_attempt_certificates
+from content.services.deadline_notices import project_results_relay_url, send_relay_project_results
 from content.services.incoming_peer_reviews import incoming_breakdown, incoming_reviews
 from content.services.peer_review_service import PeerReviewService
 from content.services.project_state import (
@@ -286,6 +286,7 @@ def peer_review_results_notifications(request, course_id, project_id):
             'course': course,
             'project': project,
             'preview': preview,
+            'relay_delivery_url': project_results_relay_url(project),
         },
     )
 
@@ -301,7 +302,7 @@ def peer_review_results_notifications_send(request, course_id, project_id):
         course=course,
     )
     try:
-        result = send_project_results_notifications(project, actor=request.user)
+        result = send_relay_project_results(project, actor=request.user)
     except ProjectResultsNotificationError as error:
         messages.error(request, error.message)
     else:

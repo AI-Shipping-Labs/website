@@ -6637,7 +6637,7 @@
         ]
       },
       "patch": {
-        "description": "Set ``state`` to ``CL`` (closed: stops new submissions), ``OP`` (open) or ``SC`` (scored). Names (``closed``, ``open``, ``scored``) work too. CMP parity: the value is applied as is, with no transition table and no side effects (no scoring, no emails). Setting the current state is a no-op with ``changed: false``. Homework ids come from ``GET /api/courses/<slug>/homework``.",
+        "description": "Set ``state`` to ``CL`` (closed: stops new submissions), ``OP`` (open) or ``SC`` (scored). Names (``closed``, ``open``, ``scored``) work too. Marking live cohort homework scored makes results visible and queues a results email for submitters. Setting the current state is a no-op with ``changed: false``. Homework ids come from ``GET /api/courses/<slug>/homework``.",
         "parameters": [
           {
             "in": "path",
@@ -7068,7 +7068,7 @@
     },
     "/api/courses/{slug}/peer-reviews/assignments": {
       "post": {
-        "description": "Same behavior as Studio's 'Create review assignments' button: forms round-robin review assignments for waiting submissions, moves eligible dated project attempts to 'Peer reviewing', and sends on-site notifications and coursework.review_assigned emails. Idempotent: running twice creates no duplicate assignments or emails. Optionally scope to one ``cohort`` (external key) and/or ``project`` (slug).",
+        "description": "Same behavior as Studio's 'Create review assignments' button: forms round-robin review assignments for waiting submissions, moves eligible dated project attempts to 'Peer reviewing', and creates on-site notifications and queues assignment emails. Idempotent: running twice creates no duplicate assignments or emails. Optionally scope to one ``cohort`` (external key) and/or ``project`` (slug).",
         "parameters": [
           {
             "in": "path",
@@ -7222,7 +7222,7 @@
         ]
       },
       "patch": {
-        "description": "Set ``state`` to ``CL`` (closed), ``CS`` (collecting submissions), ``PR`` (peer reviewing) or ``CO`` (completed). Names (``closed``, ``collecting_submissions``, ...) work too. Only a project in ``PR`` can be completed, and self-paced attempts have no state (both ``409 invalid_transition``). Changing the state sends nothing; use ``POST /api/courses/<slug>/peer-reviews/assignments`` to start peer review with assignments and emails. Project ids come from ``GET /api/courses/<slug>/peer-reviews``.",
+        "description": "Set ``state`` to ``CL`` (closed), ``CS`` (collecting submissions), ``PR`` (peer reviewing) or ``CO`` (completed). Names (``closed``, ``collecting_submissions``, ...) work too. Only a project in ``PR`` can be completed, and self-paced attempts have no state (both ``409 invalid_transition``). Moving a live cohort attempt from collecting to peer reviewing creates assignments and queues assignment emails. Completing peer review queues results and eligible certificate issuance. Project ids come from ``GET /api/courses/<slug>/peer-reviews``.",
         "parameters": [
           {
             "in": "path",
@@ -9463,6 +9463,7 @@
                       "recap_notes": "## What we covered\n\nBatching and KV cache.",
                       "recap_published": true,
                       "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                      "recording_edited_at": null,
                       "recording_s3_url": "",
                       "recording_upload_enqueued_at": null,
                       "recording_upload_status": "idle",
@@ -9742,6 +9743,7 @@
                   "recap_notes": "## What we covered\n\nBatching and KV cache.",
                   "recap_published": true,
                   "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                  "recording_edited_at": null,
                   "recording_s3_url": "",
                   "recording_upload_enqueued_at": null,
                   "recording_upload_status": "idle",
@@ -10349,6 +10351,7 @@
                   "recap_notes": "## What we covered\n\nBatching and KV cache.",
                   "recap_published": true,
                   "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                  "recording_edited_at": null,
                   "recording_s3_url": "",
                   "recording_upload_enqueued_at": null,
                   "recording_upload_status": "idle",
@@ -10609,6 +10612,7 @@
                   "recap_notes": "## What we covered\n\nBatching and KV cache.",
                   "recap_published": true,
                   "recap_url": "/events/42/office-hours-2026-05-05/recap",
+                  "recording_edited_at": null,
                   "recording_s3_url": "",
                   "recording_upload_enqueued_at": null,
                   "recording_upload_status": "idle",
@@ -11139,6 +11143,199 @@
         ]
       }
     },
+    "/api/events/{slug}/recording-edits": {
+      "get": {
+        "description": "Audit trail of staff-attached edited recordings for the event, newest first. No storage URLs are returned.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event recording state and revisions."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "404": {
+            "description": "Event not found."
+          }
+        },
+        "summary": "List edited recording revisions",
+        "tags": [
+          "Events"
+        ]
+      },
+      "post": {
+        "description": "Records a pending revision for the declared SHA-256 and size and returns a presigned PUT to a new versioned key in the private recordings bucket. The PUT must send the returned headers; S3 rejects bytes whose SHA-256 differs. Call complete afterwards. The served recording is unchanged until completion verifies the file.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "expected_duration_seconds": 2352.9,
+                "note": "Removed waiting segment",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "size_bytes": 142087022
+              },
+              "schema": {
+                "properties": {
+                  "expected_duration_seconds": {
+                    "description": "Optional; completion fails if the MP4 differs by more than 1.5 s.",
+                    "type": "number"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "description": "Hex SHA-256 of the MP4.",
+                    "type": "string"
+                  },
+                  "size_bytes": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Pending revision and upload instructions."
+          },
+          "400": {
+            "description": "Malformed JSON body."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "404": {
+            "description": "Event not found."
+          },
+          "422": {
+            "description": "Invalid sha256, size, or duration."
+          },
+          "503": {
+            "description": "Recordings bucket not configured."
+          }
+        },
+        "summary": "Start an edited recording upload",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/api/events/{slug}/recording-edits/{revision_id}/complete": {
+      "post": {
+        "description": "Reads the uploaded object back from the private bucket, verifies size, the S3-stored SHA-256, and the MP4 duration, then atomically makes it the served recording and locks the event against every Zoom upload path so retries cannot restore the original. Idempotent for an active revision. Sends no email and queues no transcript.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "revision": {
+                      "properties": {
+                        "activated_at": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "expected_duration_seconds": {
+                          "type": "number"
+                        },
+                        "failure_reason": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "integer"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "replaced_previous_recording": {
+                          "type": "boolean"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "size_bytes": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "verified_duration_seconds": {
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Activated revision and event state."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "404": {
+            "description": "Event or revision not found."
+          },
+          "409": {
+            "description": "Upload missing or revision not pending."
+          },
+          "422": {
+            "description": "Verification failed; revision marked failed."
+          }
+        },
+        "summary": "Verify and activate an edited recording",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
     "/api/events/{slug}/regenerate-banner": {
       "post": {
         "description": "Force-enqueues a banner-generator render for an existing event and returns the django-q task id. The render runs as a background task; the resolved banner_url stays empty until the worker finishes, so poll GET /api/worker/tasks/<task_id> (or re-GET the event: banner_status reports the render outcome, including a failed state with result_excerpt when the Lambda render errored). Regeneration is ALLOWED for synced/GitHub-origin events: the PATCH read-only rule protects content fields owned by the source repo, but the auto-banner is derived presentation state the platform owns regardless of origin (the sync pipeline itself enqueues renders for synced records), so there is no 409 here. Returns 422 banner_generator_not_configured (no enqueue) when the generator is not configured.",
@@ -11226,7 +11423,7 @@
             "description": "Event not found."
           },
           "409": {
-            "description": "Already uploaded or upload already running."
+            "description": "Already uploaded, upload already running, or an edited recording is attached."
           },
           "422": {
             "description": "No stored Zoom download URL."

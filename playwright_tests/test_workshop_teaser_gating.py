@@ -238,7 +238,7 @@ class TestFreeMemberOnBasicTutorial:
             # Tier badge reads "Basic or above required".
             assert 'Basic or above required' in body
             # Heading copy.
-            assert 'Upgrade to Basic to access this workshop' in body
+            assert 'Upgrade to Main to access this workshop' in body
             # Single View Pricing CTA.
             cta = page.locator('[data-testid="page-upgrade-cta"]')
             assert cta.get_attribute('href') == '/membership'

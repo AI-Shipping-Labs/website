@@ -44,7 +44,7 @@ class DeprecatedCheckoutEndpointsTest(TierSetupMixin, TestCase):
 
 
 class PricingPaymentLinksTest(TierSetupMixin, TestCase):
-    """Pricing page always renders Payment Links."""
+    """Pricing page uses Payment Links for Main and Premium."""
 
     def test_context_reports_local_checkout_disabled(self):
         response = self.client.get("/membership")
@@ -60,7 +60,8 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
             item["tier"].slug: item
             for item in response.context["tiers_data"]
         }
-        for tier_slug, links in settings.STRIPE_PAYMENT_LINKS.items():
+        for tier_slug in ("main", "premium"):
+            links = settings.STRIPE_PAYMENT_LINKS[tier_slug]
             with self.subTest(tier=tier_slug):
                 item = tiers_data[tier_slug]
                 self.assertEqual(item["payment_link_monthly"], links["monthly"])
@@ -80,7 +81,17 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                     response,
                     f'data-link-annual="{links["annual"]}"',
                 )
-                self.assertContains(response, f'href="{links["annual"]}"')
+                self.assertContains(response, f'href="{links["monthly"]}"')
+        self.assertNotIn("basic", tiers_data)
+        self.assertIn("mentorship", tiers_data)
+        mentorship_item = tiers_data["mentorship"]
+        self.assertFalse(mentorship_item["is_monthly_only"])
+        for period in ("monthly", "annual"):
+            with self.subTest(period=period):
+                url = mentorship_item[f"payment_link_{period}"]
+                self.assertEqual(urlparse(url).path, "/accounts/register/")
+                query = parse_qs(urlparse(url).query)
+                self.assertEqual(query["next"], [f"/membership?billing={period}"])
 
     def test_logged_in_user_gets_local_post_targets_without_identity_query(self):
         user = User.objects.create_user(
@@ -94,7 +105,7 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
             item["tier"].slug: item
             for item in response.context["tiers_data"]
         }
-        for tier_slug in settings.STRIPE_PAYMENT_LINKS:
+        for tier_slug in ("main", "premium"):
             item = tiers_data[tier_slug]
             for period in ("monthly", "annual"):
                 with self.subTest(tier=tier_slug, period=period):
@@ -105,10 +116,17 @@ class PricingPaymentLinksTest(TierSetupMixin, TestCase):
                     )
                     self.assertNotIn(str(user.pk), link)
                     self.assertNotIn(user.email, link)
-                    if period == "annual":
+                    if period == "monthly":
                         self.assertContains(response, f'action="{link}"')
                     else:
-                        self.assertContains(response, f'data-link-monthly="{link}"')
+                        self.assertContains(response, f'data-link-annual="{link}"')
+        mentorship_item = tiers_data["mentorship"]
+        for period in ("monthly", "annual"):
+            with self.subTest(period=period):
+                link = f"/payments/checkout/mentorship/{period}"
+                self.assertEqual(mentorship_item[f"payment_link_{period}"], link)
+                self.assertContains(response, f'data-link-{period}="{link}"')
+        self.assertContains(response, 'action="/payments/checkout/mentorship/monthly"')
 
     def test_paid_user_upgrade_actions_use_customer_portal(self):
         user = User.objects.create_user(

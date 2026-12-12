@@ -1,35 +1,3 @@
-- name: Basic
-  stripe_key: basic
-  level: 10
-  tagline: Content only
-  price_monthly: 20
-  price_annual: 200
-  hook: Learn independently with practical member resources.
-  description: >
-    Learn independently with exclusive written content and practical workshop
-    materials.
-  positioning: >
-    Best for independent builders who prefer self-paced learning.
-    Upgrade to Main for structure, accountability, and community support.
-  highlighted: false
-  benefits:
-    - title: Exclusive written content
-      icon: file-text
-      description: >
-        Read exclusive articles, practical tutorials with code examples,
-        research notes, and curated breakdowns of useful AI tools and
-        workflows you can apply to your own projects.
-      action_label: Browse member articles
-      action_url: /blog
-    - title: Workshop content
-      icon: presentation
-      description: >
-        Access recordings, step-by-step tutorials, and practical materials
-        from most AI Shipping Labs workshops, then work through them at your
-        own pace whenever you need them.
-      action_label: Browse workshops
-      action_url: /workshops
-
 - name: Main
   stripe_key: main
   level: 20
@@ -47,6 +15,22 @@
     ideas into reality alongside motivated peers.
   highlighted: true
   benefits:
+    - title: Exclusive written content
+      icon: file-text
+      description: >
+        Read exclusive articles, practical tutorials with code examples,
+        research notes, and curated breakdowns of useful AI tools and
+        workflows you can apply to your own projects.
+      action_label: Browse member articles
+      action_url: /blog
+    - title: Workshop content
+      icon: presentation
+      description: >
+        Access recordings, step-by-step tutorials, and practical materials
+        from most AI Shipping Labs workshops, then work through them at your
+        own pace whenever you need them.
+      action_label: Browse workshops
+      action_url: /workshops
     - title: Community sprints
       icon: timer
       description: >
@@ -118,6 +102,34 @@
       action_url: ""
     - title: GitHub feedback
       icon: github
+      description: ""
+      action_label: ""
+      action_url: ""
+
+- name: Project Mentorship
+  stripe_key: mentorship
+  level: 40
+  tagline: 1:1 monthly project review
+  price_monthly: 300
+  price_annual: 3000
+  hook: >
+    Stay unblocked on one active AI project with a monthly private 1:1 review
+    with Alexey.
+  description: >
+    Work directly with Alexey on one active AI project with structured monthly
+    reviews. VAT included.
+  highlighted: false
+  benefits:
+    - title: Monthly private review with Alexey
+      icon: user-check
+      description: >
+        Submit 1 example artifact and 1 blocker beforehand for up to 15 minutes
+        of prep and a 45-minute 1:1 call, leaving with an agreed milestone and
+        2-3 concrete next steps.
+      action_label: ""
+      action_url: ""
+    - title: Only 5 places
+      icon: users
       description: ""
       action_label: ""
       action_url: ""

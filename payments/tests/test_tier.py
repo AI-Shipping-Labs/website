@@ -16,9 +16,9 @@ class TierModelTest(TestCase):
     integrations test suite (``test_tiers_sync.py``).
     """
 
-    def test_seed_migration_creates_four_tiers(self):
-        """Data migration should seed exactly 4 tiers."""
-        self.assertEqual(Tier.objects.count(), 4)
+    def test_seed_migration_creates_five_tiers(self):
+        """Data migration should seed 5 tiers including Project Mentorship."""
+        self.assertEqual(Tier.objects.count(), 5)
 
     def test_free_tier_exists(self):
         tier = Tier.objects.get(slug="free")
@@ -42,9 +42,16 @@ class TierModelTest(TestCase):
         self.assertEqual(tier.name, "Premium")
         self.assertEqual(tier.level, 30)
 
+    def test_mentorship_tier_bootstrap(self):
+        tier = Tier.objects.get(slug="mentorship")
+        self.assertEqual(tier.name, "Project Mentorship")
+        self.assertEqual(tier.level, 40)
+        self.assertEqual(tier.price_eur_month, 300)
+        self.assertEqual(tier.price_eur_year, 3000)
+
     def test_tier_ordering_by_level(self):
         tiers = list(Tier.objects.values_list("slug", flat=True))
-        self.assertEqual(tiers, ["free", "basic", "main", "premium"])
+        self.assertEqual(tiers, ["free", "basic", "main", "premium", "mentorship"])
 
     def test_paid_tiers_have_no_prices_pre_sync(self):
         """Bootstrap migration does not seed prices; yaml sync populates them."""
@@ -61,7 +68,7 @@ class TierModelTest(TestCase):
 
     def test_features_default_empty_list_pre_sync(self):
         """Bootstrap migration leaves features as the JSONField default ``[]``."""
-        for tier in Tier.objects.all():
+        for tier in Tier.objects.exclude(slug="mentorship"):
             self.assertEqual(
                 tier.features, [],
                 f"Tier {tier.slug!r} should have empty features pre-sync",
@@ -69,7 +76,7 @@ class TierModelTest(TestCase):
 
     def test_description_empty_pre_sync(self):
         """Bootstrap migration leaves description as the field default ``''``."""
-        for tier in Tier.objects.all():
+        for tier in Tier.objects.exclude(slug="mentorship"):
             self.assertEqual(
                 tier.description, "",
                 f"Tier {tier.slug!r} should have empty description pre-sync",
@@ -112,7 +119,7 @@ class TierPricingViewTest(TestCase):
         response = self.client.get("/membership")
         tiers_data = response.context["tiers_data"]
         levels = [item["tier"].level for item in tiers_data]
-        self.assertEqual(levels, [0, 10, 20, 30])
+        self.assertEqual(levels, [0, 20, 30, 40])
 
     def test_pricing_page_renders_seeded_tier_descriptions(self):
         """After yaml sync writes descriptions, the page must render them.
@@ -124,9 +131,9 @@ class TierPricingViewTest(TestCase):
         """
         sync_descriptions = {
             "free": "Free tier description after sync.",
-            "basic": "Basic tier description after sync.",
             "main": "Main tier description after sync.",
             "premium": "Premium tier description after sync.",
+            "mentorship": "Project Mentorship tier description after sync.",
         }
         for slug, desc in sync_descriptions.items():
             Tier.objects.filter(slug=slug).update(description=desc)
@@ -160,8 +167,9 @@ class TierPricingViewBootstrapTest(TestCase):
         response = self.client.get("/membership")
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
-        for tier_name in ("Free", "Basic", "Main", "Premium"):
+        for tier_name in ("Free", "Main", "Premium", "Project Mentorship"):
             self.assertIn(tier_name, content)
+        self.assertNotIn("Basic", content)
 
     def test_bootstrap_tier_rows_have_no_undefined_name_string(self):
         """Regression: placeholder name must not leave 'undefined' on the page."""
@@ -193,8 +201,9 @@ class TierPricingViewAuthenticatedTest(TestCase):
     def test_authenticated_pricing_page_contains_all_tier_names(self):
         response = self.client.get("/membership")
         content = response.content.decode()
-        for tier_name in ("Free", "Basic", "Main", "Premium"):
+        for tier_name in ("Free", "Main", "Premium", "Project Mentorship"):
             self.assertIn(tier_name, content)
+        self.assertNotIn("Basic", content)
 
 
 class TierAdminSmokeTest(TestCase):

@@ -1,10 +1,12 @@
 import uuid
 
+from community_base.coursework.deadlines import deadline_is_due
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, URLValidator
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 SUBMISSION_STATUS_CHOICES = [
     ('submitted', 'Submitted'),
@@ -42,6 +44,7 @@ class CourseProject(models.Model):
     title = models.CharField(max_length=200)
     submission_due_at = models.DateTimeField(null=True, blank=True)
     review_due_at = models.DateTimeField(null=True, blank=True)
+    review_deadline_rescheduled_from = models.DateTimeField(null=True, blank=True, editable=False)
     state = models.CharField(
         max_length=2, choices=ProjectState.choices,
         default=ProjectState.COLLECTING_SUBMISSIONS,
@@ -100,16 +103,25 @@ class CourseProject(models.Model):
         return bool(self.cohort_id and self.cohort.mode == 'self_paced')
 
     def is_submission_open(self, now=None):
-        """Dated: only while staff keep the state at Collecting submissions (CMP)."""
+        """Dated submissions close at the effective cutoff or a manual transition."""
         if self.is_self_paced:
             return True
-        return self.state == ProjectState.COLLECTING_SUBMISSIONS
+        return self.state == ProjectState.COLLECTING_SUBMISSIONS and not self._deadline_reached(
+            self.submission_due_at, now,
+        )
 
     def is_review_open(self, now=None):
-        """Dated: reviews are doable only while Peer reviewing (CMP)."""
+        """Dated reviews close at the effective cutoff or a manual transition."""
         if self.is_self_paced:
             return True
-        return self.state == ProjectState.PEER_REVIEWING
+        return self.state == ProjectState.PEER_REVIEWING and not self._deadline_reached(
+            self.review_due_at, now,
+        )
+
+    def _deadline_reached(self, deadline, now):
+        if not self.cohort_id:
+            return False
+        return deadline_is_due(deadline, now or timezone.now())
 
     def is_completed(self):
         """Dated: results are visible only once staff move it to Completed."""

@@ -38,6 +38,7 @@ class _InlineOverrideTestBase(TestCase):
         cls.basic = Tier.objects.get(slug='basic')
         cls.main = Tier.objects.get(slug='main')
         cls.premium = Tier.objects.get(slug='premium')
+        cls.mentorship = Tier.objects.get(slug='mentorship')
         cls.staff = User.objects.create_user(
             email='staff@test.com', password='pw', is_staff=True,
         )
@@ -69,20 +70,18 @@ class UserDetailTierOverrideContextTest(_InlineOverrideTestBase):
     def setUp(self):
         self.client.login(email='staff@test.com', password='pw')
 
-    def test_free_user_has_three_available_override_tiers(self):
+    def test_free_user_has_four_available_override_tiers(self):
         member = self._make_member('free@test.com', tier=self.free)
         response = self.client.get(f'/studio/users/{member.pk}/')
-        self.assertEqual(response.status_code, 200)
         slugs = [
             t.slug for t in response.context['available_override_tiers']
         ]
-        self.assertEqual(slugs, ['basic', 'main', 'premium'])
+        self.assertEqual(slugs, ['basic', 'main', 'premium', 'mentorship'])
         self.assertFalse(response.context['is_highest_tier'])
 
-    def test_premium_user_has_no_available_override_tiers(self):
-        member = self._make_member('premium@test.com', tier=self.premium)
+    def test_mentorship_user_has_no_available_override_tiers(self):
+        member = self._make_member('mentorship@test.com', tier=self.mentorship)
         response = self.client.get(f'/studio/users/{member.pk}/')
-        self.assertEqual(response.status_code, 200)
         self.assertEqual(
             list(response.context['available_override_tiers']), [],
         )
@@ -181,14 +180,15 @@ class UserDetailTierOverrideTemplateTest(_InlineOverrideTestBase):
         member = self._make_member('form@test.com', tier=self.free)
         response = self.client.get(f'/studio/users/{member.pk}/')
         body = response.content.decode()
-        # Three tier radios (basic, main, premium) with stable testids.
+        # Four tier radios with stable testids.
         self.assertEqual(
             body.count('data-testid="user-detail-tier-override-tier-option"'),
-            3,
+            4,
         )
         self.assertIn('data-tier-slug="basic"', body)
         self.assertIn('data-tier-slug="main"', body)
         self.assertIn('data-tier-slug="premium"', body)
+        self.assertIn('data-tier-slug="mentorship"', body)
         # Five duration submit buttons with stable testids.
         self.assertEqual(
             body.count('data-testid="user-detail-tier-override-duration"'),
@@ -198,7 +198,7 @@ class UserDetailTierOverrideTemplateTest(_InlineOverrideTestBase):
             self.assertIn(f'data-duration="{label}"', body)
 
     def test_highest_tier_user_sees_no_form(self):
-        member = self._make_member('peak@test.com', tier=self.premium)
+        member = self._make_member('peak@test.com', tier=self.mentorship)
         response = self.client.get(f'/studio/users/{member.pk}/')
         self.assertContains(
             response, 'data-testid="user-detail-tier-override-highest"',

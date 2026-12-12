@@ -359,7 +359,7 @@ class TestScenario6FreeUserGatedWorkshopUpgradeCTA:
         gated_card.click()
         cta = gated_card.locator(".gated-cta")
         cta.wait_for(state="visible", timeout=3000)
-        assert "Upgrade to Basic to access this resource" in cta.inner_text()
+        assert "Upgrade to Main to access this resource" in cta.inner_text()
 
         # `View membership tiers` link (renamed from `View Plans`, commit
         # bc89c683) still lands on /membership.

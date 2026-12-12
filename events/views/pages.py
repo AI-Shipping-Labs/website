@@ -70,6 +70,8 @@ from events.services.display_time import (
 )
 from events.services.event_join import user_can_join_event
 from events.services.freestyle_evidence import build_freestyle_evidence
+from events.services.post_event_attendees import can_watch_event_recording
+from events.services.post_event_mail import published_event_has_protected_recording
 from events.services.series_entitlement import is_entitled_for_series
 from events.services.series_registration import _eligible_occurrences
 from events.services.time_windows import past_public_events_queryset
@@ -203,6 +205,22 @@ def _build_event_relationships(event):
         })
 
     return relationships
+
+
+def _event_recording_player_context(request, event):
+    """Offer the protected stream or a sign-in link on the canonical page."""
+    if not published_event_has_protected_recording(event):
+        return {}
+    workshop = getattr(event, 'workshop', None)
+    if workshop is not None and workshop.status != 'published':
+        return {}
+    if not can_watch_event_recording(event, request.user):
+        return {'event_recording_needs_login': not request.user.is_authenticated}
+    stream = reverse(
+        'event_recording_stream',
+        kwargs={'event_id': event.pk, 'slug': event.slug},
+    )
+    return {'event_recording_player_url': request.build_absolute_uri(stream)}
 
 
 def _build_event_post_resources(event, *, has_access):
@@ -967,6 +985,7 @@ def event_detail(request, event_id, slug):
         ),
     }
     context.update(gating)
+    context.update(_event_recording_player_context(request, event))
     return render(request, 'events/event_detail.html', context)
 
 

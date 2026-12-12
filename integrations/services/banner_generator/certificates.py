@@ -24,13 +24,21 @@ from integrations.services.banner_generator.tasks import cdn_url_for_key
 
 logger = logging.getLogger(__name__)
 
-CERTIFICATE_TEMPLATE = 'ai-buildcamp-certificate'
 CERTIFICATE_SIZE = 'certificate'
 CERTIFICATE_FORMAT = 'pdf'
 CERTIFICATE_CONTENT_TYPE = 'application/pdf'
 BUILDCAMP_SLUG = 'ai-buildcamp'
 BUILDCAMP_SUBTITLE = ': From RAG to Agents'
 BUILDCAMP_COURSE_URL = 'https://maven.com/alexey-grigorev/from-rag-to-agents'
+
+
+def course_certificate_template(course):
+    """Return the explicitly assigned published PDF template for this course."""
+    extension = getattr(course, 'aisl_extension', None)
+    template = getattr(extension, 'certificate_template', '')
+    if not template:
+        raise BannerGeneratorError(f'No certificate template is configured for course {course.slug}.')
+    return template
 
 
 def certificate_s3_key(course_slug, certificate_id):
@@ -97,7 +105,7 @@ def build_certificate_payload(
     }
     if qr:
         payload['qr'] = str(qr)
-    elif course.slug == BUILDCAMP_SLUG:
+    else:
         payload['qr'] = _verification_qr_data_uri(payload['certificate_url'])
     return payload
 
@@ -109,10 +117,10 @@ def _recipient_name(user):
     return str(user.email or '').strip()
 
 
-def _render_to_s3_with_timeout_retry(*, data, s3_key):
+def _render_to_s3_with_timeout_retry(*, template, data, s3_key):
     def _call():
         return render_to_s3(
-            template=CERTIFICATE_TEMPLATE,
+            template=template,
             size=CERTIFICATE_SIZE,
             fmt=CERTIFICATE_FORMAT,
             data=data,
@@ -142,7 +150,7 @@ def render_certificate_pdf_to_s3(certificate, *, course):
         certificate_url=cert_url,
         issued_at=certificate.issued_at,
     )
-    _render_to_s3_with_timeout_retry(data=data, s3_key=s3_key)
+    _render_to_s3_with_timeout_retry(template=course_certificate_template(course), data=data, s3_key=s3_key)
     cdn_url = cdn_url_for_key(s3_key)
     if not cdn_url:
         raise BannerGeneratorError(
@@ -227,7 +235,7 @@ def render_certificate_preview_pdf(*, recipient_name, course, issued_at=None):
         issued_at=issued_at,
     )
     pdf_bytes = render_direct_pdf_bytes(
-        template=CERTIFICATE_TEMPLATE,
+        template=course_certificate_template(course),
         size=CERTIFICATE_SIZE,
         data=data,
     )

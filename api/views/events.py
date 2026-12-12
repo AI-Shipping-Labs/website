@@ -70,6 +70,7 @@ from events.services.recording_transcript import (
     transcript_status,
 )
 from events.services.recording_upload import (
+    RECORDING_UPLOAD_STATUS_EDITED,
     RECORDING_UPLOAD_STATUS_IDLE,
     RECORDING_UPLOAD_STATUS_IN_PROGRESS,
     RECORDING_UPLOAD_STATUS_UPLOADED,
@@ -299,6 +300,7 @@ _EVENT_EXAMPLE = {
     "recording_s3_url": "",
     "recording_upload_enqueued_at": None,
     "recording_upload_status": "idle",
+    "recording_edited_at": None,
     "transcript_url": "",
     "transcript_text": "",
     "transcript_s3_url": "",
@@ -419,6 +421,7 @@ def serialize_event(event, banner_status=None):
         "recording_s3_url": event.recording_s3_url or "",
         "recording_upload_enqueued_at": isoformat_or_none(event.recording_upload_enqueued_at),
         "recording_upload_status": recording_upload_status(event),
+        "recording_edited_at": isoformat_or_none(event.recording_edited_at),
         # Issue #1597: transcript ingestion state. ``transcript_status`` is
         # derived: stored / waiting / unavailable / none.
         "transcript_url": event.transcript_url or "",
@@ -1716,7 +1719,10 @@ def event_sync_zoom(request, slug):
                 401: {"description": "Missing, invalid, or non-staff token."},
                 404: {"description": "Event not found."},
                 409: {
-                    "description": "Already uploaded or upload already running.",
+                    "description": (
+                        "Already uploaded, upload already running, or an "
+                        "edited recording is attached."
+                    ),
                 },
                 422: {"description": "No stored Zoom download URL."},
             },
@@ -1741,6 +1747,12 @@ def event_retry_recording_upload(request, slug):
         return JsonResponse(
             {"recording_upload_status": RECORDING_UPLOAD_STATUS_IN_PROGRESS},
             status=200,
+        )
+    if result == RECORDING_UPLOAD_STATUS_EDITED:
+        return error_response(
+            "An edited recording is attached; the Zoom original is not re-uploaded.",
+            "recording_edited",
+            status=409,
         )
     if result == RECORDING_UPLOAD_STATUS_UPLOADED:
         return error_response(

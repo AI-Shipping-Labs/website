@@ -13,7 +13,10 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from events.models import Event
-from events.services import dataops_queue
+from events.services import (
+    dataops_queue,
+    post_event_transitions,  # noqa: F401 - register follow-up signals
+)
 from events.services.event_recap_notification import (
     is_recap_ready,
     maybe_enqueue_recap_auto_notify,

@@ -386,10 +386,6 @@ def _resolve_workshop_announcement_context(delivery, context):
     passed to the template.
     """
 
-    from notifications.services.notification_service import (  # noqa: PLC0415
-        _get_body,
-    )
-
     if delivery.related_object_type != "content.workshop":
         raise PermanentJobError("workshop_announcement_content_missing")
     from content.models import Workshop  # noqa: PLC0415
@@ -399,6 +395,21 @@ def _resolve_workshop_announcement_context(delivery, context):
     )
     if workshop is None:
         raise PermanentJobError("workshop_announcement_content_missing")
+    context.update(workshop_announcement_context(workshop))
+
+
+def workshop_announcement_context(workshop):
+    """Scalar ``workshop_announcement`` context shared by every send path.
+
+    Used by the package-mail worker above and by the publication-triggered
+    Relay campaign (events/services/workshop_announcement.py).
+    """
+
+    from notifications.services.notification_service import (  # noqa: PLC0415
+        _get_body,
+    )
+
+    context = {}
     context["workshop_title"] = workshop.title
     context["workshop_slug"] = workshop.slug
     # Participant announcements link only to the canonical event page
@@ -410,6 +421,7 @@ def _resolve_workshop_announcement_context(delivery, context):
     event_path = event.get_absolute_url() if event is not None else ""
     context["workshop_url"] = event_path or workshop.get_absolute_url()
     context["event_url"] = event_path
+    return context
 
 
 def _resolve_plan_shared_context(delivery, context):

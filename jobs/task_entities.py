@@ -30,6 +30,7 @@ EVENT_FUNCS = {
     "events.tasks.send_post_event_followup.send_post_event_followup_fanout",
     "events.tasks.send_post_event_followup.send_post_event_followup_one",
     "events.tasks.notify_recap_auto.send_recap_auto_notify",
+    "events.services.workshop_announcement.run_workshop_announcement",
 }
 CAMPAIGN_FUNCS = {
     "email_app.tasks.send_campaign.send_campaign",

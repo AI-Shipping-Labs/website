@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from content.models import Workshop
 from events.models import Event, EventRegistration
+from events.services.workshop_announcement import AUTO_ANNOUNCE_START
 from events.tasks.send_post_event_followup import send_post_event_followup_fanout
 from events.tests.test_send_post_event_followup import accepted_batch
 
@@ -21,11 +22,14 @@ SUBMIT = "events.tasks.send_post_event_followup.submit_transient_list"
 class AttendeePublicationTransitionTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        now = timezone.now()
+        # Occurrences from AUTO_ANNOUNCE_START on use the checklist-gated
+        # announcement (events/tests/test_workshop_announcement.py); this
+        # file covers the attendee follow-up path for earlier ones.
+        start = AUTO_ANNOUNCE_START - timedelta(days=2)
         cls.event = Event.objects.create(
             title="Test event", slug="test-occurrence", published=True,
-            status="completed", start_datetime=now - timedelta(hours=4),
-            end_datetime=now - timedelta(hours=3), required_level=0,
+            status="completed", start_datetime=start,
+            end_datetime=start + timedelta(hours=1), required_level=0,
         )
         cls.registrant = get_user_model().objects.create_user(email="member@example.test")
         EventRegistration.objects.create(event=cls.event, user=cls.registrant)

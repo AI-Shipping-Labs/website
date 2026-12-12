@@ -39,6 +39,15 @@ def enqueue_post_event_followup(event_id):
 
 def send_post_event_followup_fanout(event_id):
     """Submit all eligible post-event follow-ups as one transactional Relay batch."""
+    from events.services.workshop_announcement import (  # noqa: PLC0415
+        is_gated_workshop_release,
+        run_workshop_announcement,
+    )
+
+    event = Event.objects.filter(pk=event_id).first()
+    if event is not None and is_gated_workshop_release(event):
+        # The checklist-gated release announcement is this event's one mail.
+        return run_workshop_announcement(event_id)
     with transaction.atomic():
         event = Event.objects.select_for_update().filter(pk=event_id).first()
         if event is None:

@@ -338,6 +338,7 @@ class SetupSchedulesCommandTest(TestCase):
             'retry-maven-enrollment-steps',
             'retry-stuck-recording-uploads',
             'recording-pipeline-watch',
+            'workshop-announcement-sweep',
             'purge-user-activity',
             'purge-plan-sprints-raw-text',
             'event-reminders',

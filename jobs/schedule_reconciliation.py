@@ -125,6 +125,12 @@ SCHEDULE_DEFINITIONS = (
         description="every minute: check recording phase deadlines and queue provider reconciliation",
     ),
     ScheduleDefinition(
+        "workshop-announcement-sweep",
+        "events.services.workshop_announcement.sweep_workshop_announcements",
+        "*/5 * * * *",
+        description="every 5 min: send checklist-gated workshop release announcements once",
+    ),
+    ScheduleDefinition(
         "purge-user-activity", "analytics.tasks.purge_old_user_activity", "30 3 * * *", description="daily at 03:30 UTC"
     ),
     ScheduleDefinition(

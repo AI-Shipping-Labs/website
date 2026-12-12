@@ -537,6 +537,13 @@ def _dataops_queue_setting(name, environ=None):
 
 DATAOPS_QUEUE_URL = _dataops_queue_setting('DATAOPS_QUEUE_URL')
 DATAOPS_QUEUE_TOKEN = _dataops_queue_setting('DATAOPS_QUEUE_TOKEN')
+# Read the workshop release checklist and write announcement evidence
+# (events/services/dataops_release.py). Needs a DataOps API token with the
+# ``cards:write`` scope; without it every workshop announcement is held.
+DATAOPS_API_URL = _dataops_queue_setting('DATAOPS_API_URL') or (
+    'https://ops.dtcdev.click' if _dataops_queue_setting('DATAOPS_API_TOKEN') else ''
+)
+DATAOPS_API_TOKEN = _dataops_queue_setting('DATAOPS_API_TOKEN')
 SITE_DESCRIPTION = 'An invite-only community for action-oriented builders who want to turn AI ideas into real projects.'
 
 # Stripe payment links

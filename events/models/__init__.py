@@ -6,3 +6,4 @@ from .recording_intake_receipt import *
 from .recording_preparation import *
 from .recording_revision import *
 from .registration import *
+from .workshop_announcement import *

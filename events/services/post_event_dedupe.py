@@ -7,7 +7,11 @@ from email_app.models import EmailLog
 from notifications.models import EventReminderLog
 
 FOLLOWUP_INTERVALS = ("followup", "recap_email", "workshop_ready")
-FOLLOWUP_EMAIL_TYPES = ("post_event_followup", "event_recap_ready", "event_workshop_ready")
+# ``workshop_announcement`` is the checklist-gated release mail that replaces the
+# follow-up for new workshop occurrences (events/services/workshop_announcement.py).
+FOLLOWUP_EMAIL_TYPES = (
+    "post_event_followup", "event_recap_ready", "event_workshop_ready", "workshop_announcement",
+)
 
 
 def delivered_followup_recipients(event_id):

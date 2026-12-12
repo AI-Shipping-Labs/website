@@ -7,6 +7,10 @@ from django.dispatch import receiver
 from content.models import Workshop
 from events.models import Event
 from events.services.post_event_mail import followup_readiness_error
+from events.services.workshop_announcement import (
+    enqueue_workshop_announcement,
+    is_gated_workshop_release,
+)
 from events.tasks.send_post_event_followup import enqueue_post_event_followup
 
 _EVENT_FIELDS = {
@@ -22,7 +26,11 @@ def maybe_enqueue_ready_followup(event_id):
     """Read fresh committed data, including writes from the other asset path."""
     event = Event.objects.select_related("workshop").filter(pk=event_id).first()
     if event is not None and followup_readiness_error(event) is None:
-        enqueue_post_event_followup(event_id)
+        if is_gated_workshop_release(event):
+            # New workshop releases announce once, after the DataOps checklist.
+            enqueue_workshop_announcement(event_id)
+        else:
+            enqueue_post_event_followup(event_id)
 
 
 def schedule_followup_check(event_id):

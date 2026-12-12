@@ -61,10 +61,7 @@ class SitemapCanonicalOriginTest(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/xml')
-        self.assertEqual(
-            response['X-Robots-Tag'],
-            'noindex, noodp, noarchive',
-        )
+        self.assertNotIn('X-Robots-Tag', response)
         locations = _locations(response)
         self.assertTrue(locations)
         self.assertTrue(

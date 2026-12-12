@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-from django.contrib.sitemaps.views import _get_latest_lastmod, x_robots_tag
+from django.contrib.sitemaps.views import _get_latest_lastmod
 from django.core.exceptions import ImproperlyConfigured
 from django.core.paginator import EmptyPage, PageNotAnInteger
 from django.http import Http404
@@ -36,7 +36,6 @@ def _canonical_site(request):
 
 
 @cache_anonymous_page(timeout=3600)
-@x_robots_tag
 def sitemap(
     request,
     sitemaps,
@@ -48,8 +47,12 @@ def sitemap(
 
     This intentionally mirrors Django's stock sitemap view. The only changed
     inputs are the protocol and domain passed to ``Sitemap.get_urls()``; item
-    membership, paths, pagination, metadata, templates, and response headers
-    retain Django's existing behavior.
+    membership, paths, pagination, metadata and templates retain Django's
+    existing behavior. Unlike Django's stock view, the production sitemap is
+    served without the ``X-Robots-Tag: noindex`` header so the canonical
+    domain's sitemap, homepage and robots.txt all stay plainly indexable;
+    non-production hosts still get noindex from
+    ``SearchIndexingPolicyMiddleware``.
     """
     protocol, canonical_site = _canonical_site(request)
 

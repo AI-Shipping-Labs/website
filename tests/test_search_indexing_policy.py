@@ -273,7 +273,7 @@ class ProductionSearchIndexingTest(TestCase):
         response = self.client.get('/sitemap.xml')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response['X-Robots-Tag'], 'noindex, noodp, noarchive')
+        self.assertNotIn('X-Robots-Tag', response)
         locations = _sitemap_locations(response)
         self.assertTrue(locations)
         self.assertTrue(

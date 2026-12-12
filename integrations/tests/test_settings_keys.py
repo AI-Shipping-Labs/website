@@ -82,7 +82,7 @@ def _project_email_cleanup(groups):
 
 
 def _project_recording_preparation(group):
-    """Issue #2137 adds the Hub producer route without changing the donor."""
+    """Project the site's workshop pipeline settings onto the donor inventory."""
     group["keys"].extend([
         {
             "key": "RECORDING_PREPARATION_HUB_URL", "is_secret": False,
@@ -93,6 +93,17 @@ def _project_recording_preparation(group):
             "key": "RECORDING_PREPARATION_HUB_TOKEN", "is_secret": True,
             "optional": True, "docs_url": "_docs/integrations/s3_recordings.md#workshop-preparation",
             "description": "Producer secret for the Hub recording workshop-preparation webhook and its delivery status endpoint.",
+        },
+        {
+            "key": "DATAOPS_COMPLETION_URL", "is_secret": False,
+            "optional": True, "docs_url": "_docs/integrations/s3_recordings.md#workshop-preparation",
+            "description": "HTTPS origin of the DataOps work API for workshop recording stage evidence.",
+            "default": "https://ops.dtcdev.click",
+        },
+        {
+            "key": "DATAOPS_COMPLETION_TOKEN", "is_secret": True,
+            "optional": True, "docs_url": "_docs/integrations/s3_recordings.md#workshop-preparation",
+            "description": "Scoped DataOps work API token with cards:write. Leave blank to disable workshop recording callbacks.",
         },
     ])
 
@@ -270,7 +281,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 184)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 186)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

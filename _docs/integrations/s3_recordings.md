@@ -17,8 +17,11 @@ player, which redirects to a short-lived presigned S3 URL. The flow is:
      (`events/services/recording_pipeline_watch.py`);
    - Zoom posts `recording.completed` or `recording.transcript_completed`
      to dapier (the platform has no Zoom webhook, issue #1913). The
-     `aisl-recording-agent` workflow drives
-     `POST /api/recording-intake`.
+     `aisl-recording-agent` workflow is meant to drive
+     `POST /api/recording-intake`. **Status (2026-12-12):** the live
+     published workflow is still v10; the updated version that posts to
+     `/api/recording-intake` is an unpublished draft, so today only the
+     one-minute watch above is the deployed path.
    Both paths call `refresh_transcript_from_zoom`, which stores the MP4
    download URL, stamps `Event.recording_zoom_available_at`, and enqueues
    the upload. Neither waits for the transcript.

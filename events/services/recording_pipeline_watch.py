@@ -87,7 +87,7 @@ def poll_candidates(now):
             start_datetime__lte=now - RECORDING_POLL_START_DELAY,
             start_datetime__gte=now - RECORDING_POLL_LOOKBACK,
         )
-        .filter(Q(recording_s3_url='') | Q(transcript_text=''))
+        .filter(Q(recording_s3_url='') | Q(recording_no_transcript=False, transcript_text=''))
         .order_by('-start_datetime', 'id')
     )
 
@@ -267,13 +267,23 @@ def refresh_host_notice(event_id):
 
 
 def _discover_transcript(event):
-    from events.models import RecordingPreparation
+    from django.db import transaction
+
+    from events.models import Event, RecordingPreparation
+    from events.services.recording_intake import mark_preparation_ready
     from events.services.recording_transcript import enqueue_recording_transcript_task
 
-    if not event.transcript_url or event.transcript_text:
+    if not event.recording_no_transcript and (not event.transcript_url or event.transcript_text):
         return
-    preparation, created = RecordingPreparation.objects.get_or_create(
-        event=event, defaults={'ready_at': timezone.now()},
-    )
-    if created:
-        enqueue_recording_transcript_task(event, source='Zoom transcript reconciliation')
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event.pk)
+        if event.recording_no_transcript:
+            if event.recording_zoom_available_at and event.recording_zoom_uuid:
+                # The video poll can complete discovery after an opt-out arrived on the transcript phase.
+                mark_preparation_ready(event, event.recording_zoom_available_at, event.recording_zoom_uuid)
+            return
+        _, created = RecordingPreparation.objects.get_or_create(
+            event=event, defaults={'ready_at': timezone.now()},
+        )
+        if created:
+            enqueue_recording_transcript_task(event, source='Zoom transcript reconciliation')

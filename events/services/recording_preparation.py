@@ -10,7 +10,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from events.models import RecordingPreparation
+from events.models import Event, RecordingPreparation
 from events.services.recording_processing_started import queue_processing_started_notice
 from integrations.config import get_config, site_base_url
 
@@ -60,13 +60,19 @@ def _alert_misconfigured(preparation, code):
 
 def _payload(preparation):
     event = preparation.event
+    ready_field = 'transcript_ready_at'
+    if event.recording_no_transcript:
+        ready_field = 'recording_available_at'
     return {
         'schema': 'aisl.recording-preparation.v1',
         'event_id': event.pk,
         'event_slug': event.slug,
         'event_title': event.title,
         'recording_uuid': preparation.recording_uuid,
-        'transcript_ready_at': preparation.ready_at.isoformat(),
+        'no_transcript': event.recording_no_transcript,
+        'task_id': event.recording_task_id,
+        'edit_instructions_path': event.recording_edit_instructions_path,
+        ready_field: preparation.ready_at.isoformat(),
         'source_url': f'{site_base_url()}/api/events/{event.slug}/preparation-source',
         'draft_only': True,
         'outputs': ['video_chapters', 'workshops_raw_summary'],
@@ -84,7 +90,9 @@ def dispatch_preparation(event_id):
             _alert_misconfigured(pending, str(exc))
             raise
     with transaction.atomic():
-        preparation = RecordingPreparation.objects.select_for_update().select_related('event').get(event_id=event_id)
+        # Intake also takes these locks in Event, then RecordingPreparation order.
+        event = Event.objects.select_for_update().get(pk=event_id)
+        preparation = RecordingPreparation.objects.select_for_update().get(event=event)
         if preparation.delivery_id:
             return preparation.delivery_id
         url, headers = _connection()

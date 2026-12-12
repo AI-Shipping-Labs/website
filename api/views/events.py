@@ -64,6 +64,7 @@ from events.services.occurrence_publication import (
     run_occurrence_publication_lifecycle,
 )
 from events.services.recording_transcript import (
+    RecordingTranscriptDisabled,
     attach_transcript_vtt,
     enqueue_recording_transcript_task,
     refresh_transcript_from_zoom,
@@ -2432,7 +2433,8 @@ def event_sync_transcript(request, slug):
             event, source="API sync", redraft=redraft,
         )
         transcript_queued = task_id is not None
-        recap_queued = True if redraft else None
+        if redraft:
+            recap_queued = transcript_queued
 
     return JsonResponse(
         {
@@ -2539,6 +2541,8 @@ def event_attach_transcript(request, slug):
 
     try:
         attached = attach_transcript_vtt(event, vtt)
+    except RecordingTranscriptDisabled as exc:
+        return error_response(str(exc), 'no_transcript', status=422)
     except ValueError:
         return error_response(
             "The supplied VTT parses to empty text.",

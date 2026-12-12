@@ -25,10 +25,16 @@ def _json_auth_error(message, code, details=None):
     return JsonResponse(body, status=401)
 
 
-def _authenticate_request(request, token):
-    """Bump ``last_used_at`` and attach the staff token owner to ``request``."""
+def record_token_use(token):
+    """Update usage without saving unrelated credential fields."""
     token.last_used_at = timezone.now()
     Token.objects.filter(pk=token.pk).update(last_used_at=token.last_used_at)
+
+
+def _authenticate_request(request, token, *, track_usage=True):
+    """Attach the staff token owner and optionally record its use."""
+    if track_usage:
+        record_token_use(token)
 
     request.user = token.user
     # Issue #764: stash the token on the request so audit-logging views
@@ -38,13 +44,16 @@ def _authenticate_request(request, token):
     request.auth_token = token
 
 
-def token_required(view_func=None, *, structured_errors=False):
+def token_required(view_func=None, *, structured_errors=False, read_only=False):
     """Require a valid ``Authorization: Token <key>`` header.
 
     On success: sets ``request.user`` to the token's owner and updates
     ``last_used_at`` via ``update_fields=['last_used_at']`` to avoid touching
     unrelated columns (and to skip the User.save() free-tier branch on every
     API call).
+
+    ``read_only`` skips the usage update and reads throttle settings without
+    the database cache, which can delete expired entries on a cache read.
 
     The token owner must still be staff. Non-staff tokens intentionally return
     the same invalid-token shape as unknown tokens so callers cannot discover
@@ -84,13 +93,13 @@ def token_required(view_func=None, *, structured_errors=False):
             # Admission is keyed by a one-way digest of the complete submitted
             # credential. This rejects repeated parallel work before the
             # expensive password-hash verifier while retaining no raw secret.
-            with staff_api_slot(key) as rejection:
+            with staff_api_slot(key, use_config_cache=not read_only) as rejection:
                 if rejection is not None:
                     return rejection
                 token = Token.authenticate(key)
                 if token is None or not is_staff_user(token.user):
                     return auth_error("Invalid token", "invalid_token")
-                _authenticate_request(request, token)
+                _authenticate_request(request, token, track_usage=not read_only)
                 return view_func(request, *args, **kwargs)
 
         return wrapper

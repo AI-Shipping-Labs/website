@@ -15,6 +15,10 @@ skipped. A later ``recording.transcript.completed`` webhook clears the
 marker, so a transcript that shows up late is still captured.
 """
 
+from django.db import transaction
+
+from events.models import Event
+
 TRANSCRIPT_STATUS_NONE = 'none'
 TRANSCRIPT_STATUS_WAITING = 'waiting'
 TRANSCRIPT_STATUS_STORED = 'stored'
@@ -30,6 +34,10 @@ TRANSCRIPT_MAX_ATTEMPTS = TRANSCRIPT_MAX_RETRIES + 1
 # contract stays uniform.
 TRANSCRIPT_TASK_TIMEOUT_SECONDS = 300
 TRANSCRIPT_TASK_RETRY_SECONDS = 900
+
+
+class RecordingTranscriptDisabled(ValueError):
+    """The occurrence has an explicit instruction to omit transcripts."""
 
 
 def transcript_status(event):
@@ -59,7 +67,8 @@ def transcript_capture_needed(event):
     marked unavailable.
     """
     return bool(
-        event.transcript_url
+        not event.recording_no_transcript
+        and event.transcript_url
         and not event.transcript_text
         and event.transcript_unavailable_at is None
     )
@@ -102,6 +111,9 @@ def enqueue_recording_transcript_task(event, *, source, redraft=False):
     re-enqueue never needs the original queue args. Returns the django-q
     task id.
     """
+    if event.recording_no_transcript:
+        return None
+
     from jobs.tasks import async_task, build_task_name
     from jobs.tasks.recording_transcript import (
         TRANSCRIPT_MAX_RETRIES,
@@ -123,6 +135,7 @@ def enqueue_recording_transcript_task(event, *, source, redraft=False):
     )
 
 
+@transaction.atomic
 def attach_transcript_vtt(event, raw_vtt):
     """Archive an operator-supplied VTT and attach its parsed text to event.
 
@@ -136,6 +149,9 @@ def attach_transcript_vtt(event, raw_vtt):
         parse_vtt_to_text,
     )
 
+    locked = Event.objects.select_for_update().get(pk=event.pk)
+    if locked.recording_no_transcript:
+        raise RecordingTranscriptDisabled('Transcripts are disabled for this recording occurrence.')
     transcript_text = parse_vtt_to_text(raw_vtt)
     if not transcript_text:
         raise ValueError('The supplied VTT parses to empty text.')
@@ -172,7 +188,7 @@ def refresh_transcript_from_zoom(event, *, source='Transcript sync', data=None):
     if data is None:
         data = get_meeting_recordings(event)
     files = data.get('recording_files', [])
-    transcript_changed = _store_transcript_url(event, _extract_transcript_url(files))
+    transcript_changed = _refresh_transcript_url(event, files)
     video_changed, queued = _store_video_url(
         event, _extract_video_download_url(files), source,
     )
@@ -180,6 +196,20 @@ def refresh_transcript_from_zoom(event, *, source='Transcript sync', data=None):
         'refreshed': True, 'transcript_url': transcript_changed,
         'recording_download_url': video_changed, 'upload_queued': queued,
     }
+
+
+@transaction.atomic
+def _refresh_transcript_url(event, files):
+    locked = Event.objects.select_for_update().get(pk=event.pk)
+    event.recording_no_transcript = locked.recording_no_transcript
+    if locked.recording_no_transcript:
+        return False
+    changed = _store_transcript_url(locked, _extract_transcript_url(files))
+    event.transcript_url = locked.transcript_url
+    event.transcript_text = locked.transcript_text
+    event.transcript_unavailable_at = locked.transcript_unavailable_at
+    event.transcript_fetch_attempts = locked.transcript_fetch_attempts
+    return changed
 
 
 def _store_transcript_url(event, url):
@@ -197,10 +227,8 @@ def _store_transcript_url(event, url):
 
 
 def _store_video_url(event, url, source):
-    from django.db import transaction
     from django.utils import timezone
 
-    from events.models import Event
     from events.services.recording_upload import claim_and_enqueue_recording_upload
 
     if not url or event.recording_s3_url or event.recording_edited_at is not None:

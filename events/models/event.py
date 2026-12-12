@@ -332,6 +332,12 @@ class Event(
         max_length=255, blank=True, default='', db_default='', editable=False,
         help_text='Canonical Zoom recording occurrence identity; conflicting identities require operator review.',
     )
+    # Occurrence policy is read alongside Event by intake, polling and queued workers.
+    recording_no_transcript = models.BooleanField(default=False, db_default=False, editable=False)
+    recording_task_id = models.CharField(max_length=255, blank=True, default='', db_default='', editable=False)
+    recording_edit_instructions_path = models.CharField(
+        max_length=1024, blank=True, default='', db_default='', editable=False,
+    )
     recording_zoom_available_at = models.DateTimeField(
         null=True,
         blank=True,
@@ -807,7 +813,23 @@ class Event(
                     update_field_names.update({'ics_sequence', 'updated_at'})
                     kwargs['update_fields'] = update_field_names
 
+        if update_fields is None and not self._state.adding and not kwargs.get('force_insert'):
+            kwargs['update_fields'] = self._event_update_fields()
         super().save(*args, **kwargs)
+
+    def _event_update_fields(self):
+        """Prevent stale Event instances from overwriting receipt-owned fields."""
+        receipt_fields = {
+            'recording_zoom_uuid', 'recording_no_transcript',
+            'recording_task_id', 'recording_edit_instructions_path',
+        }
+        fields = set()
+        for field in self._meta.concrete_fields:
+            if field.primary_key or field.generated or field.attname in receipt_fields:
+                continue
+            if field.attname in self.__dict__:
+                fields.add(field.attname)
+        return fields
 
     @property
     def ordered_instructors(self):

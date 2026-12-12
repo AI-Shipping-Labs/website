@@ -7,6 +7,7 @@ Explicit operator redraft requests retain their legacy recap behavior.
 import logging
 
 import requests
+from django.db import transaction
 
 from jobs.tasks.recording_vtt import parse_vtt_to_text as parse_vtt_to_text
 from jobs.tasks.recordings_s3 import (
@@ -139,15 +140,29 @@ def transcribe_recording(event_id, redraft=False):
     """Archive a transcript, then prepare review drafts through Hub."""
     from events.models import Event
 
-    try:
-        event = Event.objects.get(id=event_id)
-    except Event.DoesNotExist:
-        return {'status': 'error', 'message': f'Event {event_id} not found'}
+    retry = None
+    with transaction.atomic():
+        try:
+            event = Event.objects.select_for_update().get(id=event_id)
+        except Event.DoesNotExist:
+            return {'status': 'error', 'message': f'Event {event_id} not found'}
+        if event.recording_no_transcript:
+            return {'status': 'skipped', 'reason': 'no_transcript', 'event_id': event_id}
+        try:
+            result = _archive_zoom_transcript(event)
+        except (TranscriptNotReady, TranscriptArchiveNotReady, TranscriptArchiveError) as exc:
+            # Keep the attempt count and parsed text across normal capture retries.
+            retry = exc
+    if retry is not None:
+        raise retry
+    if result['status'] in {'ok', 'already_stored'}:
+        result['recap'] = _after_transcript(event, redraft)
+    return result
+
+
+def _archive_zoom_transcript(event):
     if event.transcript_text and event.transcript_s3_url:
-        return {
-            'status': 'already_stored', 'event_id': event_id,
-            'recap': _after_transcript(event, redraft),
-        }
+        return {'status': 'already_stored', 'event_id': event.pk}
     _refresh_transcript_source(event)
     raw_vtt, parsed, terminal = _capture_transcript(event)
     if terminal is not None:
@@ -156,9 +171,8 @@ def transcribe_recording(event_id, redraft=False):
     _store_transcript_text(event, transcript_text)
     _archive_captured_transcript(event, raw_vtt, transcript_text)
     return {
-        'status': 'ok', 'event_id': event_id,
+        'status': 'ok', 'event_id': event.pk,
         'characters': len(transcript_text),
-        'recap': _after_transcript(event, redraft),
     }
 
 
@@ -252,6 +266,9 @@ def _after_transcript(event, redraft):
     from events.models import RecordingPreparation
     from events.services.recording_preparation import dispatch_preparation
 
+    event.refresh_from_db(fields=['recording_no_transcript'])
+    if event.recording_no_transcript:
+        return {'status': 'skipped', 'reason': 'no_transcript'}
     if redraft:
         return _draft_recap(event, redraft)
     RecordingPreparation.objects.get_or_create(

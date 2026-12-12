@@ -60,11 +60,11 @@ _buckets = {}
 _in_flight = {}
 
 
-def _resolve_limit(key, default):
+def _resolve_limit(key, default, *, use_config_cache):
     """Return a non-negative int config value; ``0`` disables the limit."""
     if getattr(settings, "TESTING", False):
         default = 0
-    raw = get_config(key, str(default))
+    raw = get_config(key, str(default), use_cache=use_config_cache)
     try:
         value = int(str(raw).strip())
     except (TypeError, ValueError):
@@ -138,10 +138,10 @@ def _throttled(code, retry_after):
     return response
 
 
-def _admit(credential_key):
+def _admit(credential_key, *, use_config_cache):
     """Return ``(rejection_response_or_None, counted_in_flight)``."""
-    max_concurrent = _resolve_limit(CONCURRENCY_KEY, DEFAULT_MAX_CONCURRENT)
-    rate_per_minute = _resolve_limit(RATE_KEY, DEFAULT_RATE_PER_MINUTE)
+    max_concurrent = _resolve_limit(CONCURRENCY_KEY, DEFAULT_MAX_CONCURRENT, use_config_cache=use_config_cache)
+    rate_per_minute = _resolve_limit(RATE_KEY, DEFAULT_RATE_PER_MINUTE, use_config_cache=use_config_cache)
     with _lock:
         now = time.monotonic()
         _prune_rate_buckets(now, rate_per_minute)
@@ -170,10 +170,10 @@ def _release(credential_key):
 
 
 @contextmanager
-def staff_api_slot(credential):
+def staff_api_slot(credential, *, use_config_cache=True):
     """Hold a pre-auth slot keyed by a digest of ``credential``."""
     credential_key = _credential_digest(credential)
-    rejection, counted = _admit(credential_key)
+    rejection, counted = _admit(credential_key, use_config_cache=use_config_cache)
     try:
         yield rejection
     finally:

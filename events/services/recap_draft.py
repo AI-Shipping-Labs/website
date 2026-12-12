@@ -85,16 +85,19 @@ RECAP_DRAFT_SKIP_LLM_DISABLED = 'llm_not_configured'
 RECAP_DRAFT_SKIP_MISSING_TRANSCRIPT = 'missing_transcript'
 RECAP_DRAFT_SKIP_AUTO_DRAFT_DISABLED = 'recap_auto_draft_disabled'
 RECAP_DRAFT_SKIP_NOTES_EXIST = 'recap_notes_exist'
+RECAP_DRAFT_SKIP_TRANSCRIPT_DISABLED = 'no_transcript'
 
 
 def recap_draft_gate(event, force=False):
     """Return ``(allowed, reason)`` for recap drafting.
 
     ``reason`` is a stable skip code when not allowed:
-    ``llm_not_configured``, ``missing_transcript``,
+    ``no_transcript``, ``llm_not_configured``, ``missing_transcript``,
     ``recap_auto_draft_disabled`` (automatic path only),
     ``recap_notes_exist`` (automatic path only).
     """
+    if event.recording_no_transcript:
+        return False, RECAP_DRAFT_SKIP_TRANSCRIPT_DISABLED
     if not llm.is_enabled():
         return False, RECAP_DRAFT_SKIP_LLM_DISABLED
     if not event.transcript_text:
@@ -173,6 +176,8 @@ def draft_event_recap(event, force=False):
     # redrafts intentionally bypass this final guard.
     with transaction.atomic():
         current_event = type(event).objects.select_for_update().get(pk=event.pk)
+        if current_event.recording_no_transcript:
+            return {'status': 'skipped', 'reason': RECAP_DRAFT_SKIP_TRANSCRIPT_DISABLED, 'event_id': event.pk}
         if not force and (current_event.recap_notes or '').strip():
             logger.info(
                 'Recap draft skipped after generation for event "%s" '

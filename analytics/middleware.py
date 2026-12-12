@@ -28,6 +28,7 @@ from analytics.request_context import (
     set_current_request,
 )
 from website.request_ip import client_ip_from_request
+from website.request_paths import is_recording_intake_post
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +217,8 @@ class CampaignTrackingMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if is_recording_intake_post(request):
+            return self.get_response(request)
         # Stash the request on a thread-local so downstream code (e.g. the
         # `User` post_save signal that creates a UserAttribution row) can
         # read cookies/session/path without them being threaded through

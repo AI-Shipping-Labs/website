@@ -19,9 +19,22 @@ from jobs.tasks.recordings_s3 import (
 
 @token_required
 @require_methods('GET')
-@openapi_spec(tag='Events', methods={'GET': {'summary': 'Read timestamped transcript for a draft workshop job'}})
+@openapi_spec(tag='Events', methods={'GET': {'summary': 'Read workshop preparation source subject to occurrence transcript policy'}})
 def recording_preparation_source(request, slug):
     event = get_object_or_404(Event, slug=slug)
+    source = {
+        'event_id': event.pk, 'title': event.title,
+        'start_datetime': event.start_datetime.isoformat(), 'description': event.description,
+        'no_transcript': event.recording_no_transcript, 'draft_only': True,
+    }
+    if event.recording_no_transcript:
+        source['task_id'] = event.recording_task_id
+        source['edit_instructions_path'] = event.recording_edit_instructions_path
+        return JsonResponse(source)
+    return _transcript_source(event, source)
+
+
+def _transcript_source(event, source):
     if not event.transcript_s3_url or not event.transcript_text:
         return error_response('Transcript capture has not finished', 'transcript_not_ready', status=409)
     config = get_recordings_s3_config()
@@ -35,13 +48,7 @@ def recording_preparation_source(request, slug):
         transcript = raw.decode('utf-8-sig')
     except (BotoCoreError, ClientError, UnicodeError):
         return error_response('Transcript source is temporarily unavailable', 'transcript_unavailable', status=503)
-    return JsonResponse({
-        'event_id': event.pk, 'title': event.title,
-        'start_datetime': event.start_datetime.isoformat(),
-        'description': event.description,
-        'transcript_vtt': transcript, 'transcript_text': event.transcript_text,
-        'draft_only': True,
-    })
+    return JsonResponse({**source, 'transcript_vtt': transcript, 'transcript_text': event.transcript_text})
 
 
 @token_required

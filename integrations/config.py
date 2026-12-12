@@ -94,19 +94,20 @@ _cache_populated = False
 _cache_stamp = None
 
 
-def get_config(key, default="", *, use_settings=True):
+def get_config(key, default="", *, use_settings=True, use_cache=True):
     """Get config value: DB first, then Django settings, then env var, then default.
 
     Args:
         key: The setting key (e.g. 'ZOOM_CLIENT_ID').
         default: Default value if not found anywhere.
         use_settings: When False, skip the Django settings layer.
+        use_cache: When False, avoid shared-cache writes and expiry cleanup.
 
     Returns:
         str: The setting value.
     """
     global _cache, _cache_populated, _cache_stamp
-    if running_in_worker_process():
+    if not use_cache or running_in_worker_process():
         return _get_config_uncached(key, default, use_settings=use_settings)
 
     if not _cache_populated:

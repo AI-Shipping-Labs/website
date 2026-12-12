@@ -9,6 +9,7 @@ from integrations.shared_cache import (
     get_shared_cache,
     set_shared_cache,
 )
+from website.request_paths import is_recording_intake_post
 
 
 class RemoveTrailingSlashMiddleware:
@@ -141,6 +142,8 @@ class RedirectMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if is_recording_intake_post(request):
+            return self.get_response(request)
         path = request.path
         redirects = get_active_redirects()
 

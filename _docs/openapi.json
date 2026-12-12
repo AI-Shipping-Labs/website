@@ -11093,7 +11093,7 @@
             "description": "Success"
           }
         },
-        "summary": "Read timestamped transcript for a draft workshop job",
+        "summary": "Read workshop preparation source subject to occurrence transcript policy",
         "tags": [
           "Events"
         ]
@@ -19535,12 +19535,22 @@
                     "format": "date-time",
                     "type": "string"
                   },
+                  "edit_instructions_path": {
+                    "maxLength": 1024,
+                    "type": "string"
+                  },
                   "event": {
                     "enum": [
                       "recording.completed",
+                      "recording.match",
                       "recording.transcript_completed"
                     ],
                     "type": "string"
+                  },
+                  "event_id": {
+                    "description": "Previously matched occurrence.",
+                    "minimum": 1,
+                    "type": "integer"
                   },
                   "meeting_id": {
                     "oneOf": [
@@ -19552,11 +19562,19 @@
                       }
                     ]
                   },
+                  "no_transcript": {
+                    "description": "Persistent transcript opt-out for this recording occurrence.",
+                    "type": "boolean"
+                  },
                   "recording_uuid": {
                     "type": "string"
                   },
                   "start_time": {
                     "format": "date-time",
+                    "type": "string"
+                  },
+                  "task_id": {
+                    "maxLength": 255,
                     "type": "string"
                   }
                 },
@@ -19575,10 +19593,10 @@
         },
         "responses": {
           "200": {
-            "description": "Non-AISL meeting; no action performed."
+            "description": "Read-only match result or unmatched meeting."
           },
           "202": {
-            "description": "Matched occurrence receipt durably queued."
+            "description": "Matched occurrence receipt accepted. Any new phase work is durably queued."
           },
           "409": {
             "description": "Ambiguous occurrence or conflicting recording UUID."

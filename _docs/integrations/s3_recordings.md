@@ -231,11 +231,19 @@ integration setting. Both are editable through Studio settings or the staff
 integration settings API without redeployment. A missing configuration raises
 an operational alert; it does not silently disable required preparation.
 
-Dapier calls staff-authenticated `POST /api/recording-intake` deterministically
-before any agent classification. The body includes `event`, `meeting_id`,
-`recording_uuid`, `start_time`, and `available_at`. Supported events are
-`recording.completed` and `recording.transcript_completed`. The website matches
+Dapier calls staff-authenticated `POST /api/recording-intake` with `event`,
+`meeting_id`, `recording_uuid`, `start_time` and `available_at`. The website matches
 one event occurrence, rejects ambiguous matches, and ignores non-AISL meetings.
+`recording.match` returns the phase, `matched`, and the numeric `event_id` on a
+match. It performs no database writes and queues no work.
+
+`recording.completed` and `recording.transcript_completed` also accept the
+matched `event_id`, the private DataOps `task_id` and Dropbox
+`edit_instructions_path`, and the boolean `no_transcript`. On a match, their
+response includes the effective `no_transcript` policy. A receipt and its
+queue entries commit in one transaction per recording UUID and phase. A
+stored opt-out remains active for later deliveries and Zoom polling.
+
 The producer must supply the original provider readiness timestamp in
 `available_at`; missing, null, malformed, naive and future values return `422`
 without queuing work. Local queue receipt time is never substituted by this API.
@@ -243,6 +251,9 @@ Availability is stored before downstream work is queued. Replays preserve the
 earliest receipt time. A delayed webhook can correct a later poll observation.
 
 The transcript phase creates one durable `RecordingPreparation` per event.
+For an opted-out occurrence, MP4 availability starts preparation. The job
+receives `no_transcript` and the instruction references, and the authenticated
+source omits the transcript.
 The website sends `X-Delivery-Id: aisl-recording-preparation-<event ID>` to Hub;
 retries, including ambiguous HTTP timeouts, use that same key. Hub receives only
 an authenticated source reference, not a private storage URL. Its Hetzner job
@@ -255,7 +266,7 @@ Automatic transcript processing always uses this draft job. The legacy recap
 publishing path is reserved for explicit operator `redraft=True` requests.
 No attendee email or content publication is part of preparation.
 
-Hub must report running within 5 minutes of transcript readiness, and finished
+Hub must report running within 5 minutes of preparation readiness, and finished
 with artifact proof within 60 minutes. A queued HTTP receipt is not completion.
 The status endpoint `/api/events/<slug>/preparation` exposes the durable delivery
 identity, ready/start/finish timestamps, artifact references and safe error code.

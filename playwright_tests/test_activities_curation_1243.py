@@ -11,6 +11,7 @@ from playwright_tests.conftest import (
     auth_context as _auth_context,
 )
 from playwright_tests.conftest import (
+    ensure_mentorship_tier,
     ensure_site_config_tiers,
     ensure_tiers,
 )
@@ -29,6 +30,7 @@ EXPLAINED_BENEFITS = [
     "Personalized onboarding plan",
     "Topic voting",
     "Courses",
+    "Monthly private review with Alexey",
 ]
 
 
@@ -40,6 +42,7 @@ def _seed_membership(previews=True):
     from plans.models import Sprint
 
     ensure_tiers()
+    ensure_mentorship_tier()
     ensure_site_config_tiers()
     Workshop.objects.all().delete()
     Event.objects.all().delete()
@@ -115,15 +118,19 @@ def test_plans_lead_into_shared_benefit_records_and_canonical_previews(
 
     titles = page.get_by_test_id("membership-benefit-title").all_inner_texts()
     assert titles == EXPLAINED_BENEFITS
-    assert page.get_by_test_id("membership-benefit-row").count() == 8
+    assert page.get_by_test_id("membership-benefit-row").count() == 9
+    # Basic (level 10) is retired (#2161): its benefits now start at Main.
     assert page.locator(
         '[data-testid="membership-benefit-tier-badge"][data-required-level="10"]'
-    ).count() == 2
+    ).count() == 0
     assert page.locator(
         '[data-testid="membership-benefit-tier-badge"][data-required-level="20"]'
-    ).count() == 5
+    ).count() == 7
     assert page.locator(
         '[data-testid="membership-benefit-tier-badge"][data-required-level="30"]'
+    ).count() == 1
+    assert page.locator(
+        '[data-testid="membership-benefit-tier-badge"][data-required-level="40"]'
     ).count() == 1
 
     assert page.get_by_test_id("membership-sprint-card").count() == 1
@@ -154,15 +161,18 @@ def test_plan_bullets_inherit_without_repeating_plan_descriptions(
 
     page.goto(f"{django_server}/membership", wait_until="domcontentloaded")
 
-    basic = page.locator('[data-tier-card="basic"]')
     main = page.locator('[data-tier-card="main"]')
     premium = page.locator('[data-tier-card="premium"]')
-    basic_bullets = basic.locator("li span").all_inner_texts()
+    mentorship = page.locator('[data-tier-card="mentorship"]')
     main_bullets = main.locator("li span").all_inner_texts()
     premium_bullets = premium.locator("li span").all_inner_texts()
+    mentorship_bullets = mentorship.locator("li span").all_inner_texts()
 
-    assert basic_bullets == ["Exclusive written content", "Workshop content"]
-    assert main_bullets[0] == "Everything in Basic"
+    # Basic is retired (#2161), so Main is the entry plan and lists its own
+    # benefits instead of inheriting "Everything in Basic".
+    expect(page.locator('[data-tier-card="basic"]')).to_have_count(0)
+    assert main_bullets[:2] == ["Exclusive written content", "Workshop content"]
+    assert "Everything in Basic" not in main_bullets
     assert main_bullets[-1] == "Topic voting"
     assert premium_bullets == [
         "Everything in Main",
@@ -170,7 +180,8 @@ def test_plan_bullets_inherit_without_repeating_plan_descriptions(
         "Resume and LinkedIn teardown",
         "GitHub feedback",
     ]
-    assert "Everything in Basic" not in main.locator("p").first.inner_text()
+    assert mentorship_bullets[0] == "Everything in Premium"
+    assert "Monthly private review with Alexey" in mentorship_bullets
     assert "Everything in Main" not in premium.locator("p").first.inner_text()
 
     body = benefits_text = page.get_by_test_id("membership-benefits-list").inner_text()
@@ -187,7 +198,7 @@ def test_benefit_rows_keep_one_action_or_are_intentionally_static(
     page.goto(f"{django_server}/membership#activities", wait_until="domcontentloaded")
     rows = page.get_by_test_id("membership-benefit-row")
 
-    assert rows.count() == 8
+    assert rows.count() == 9
     assert rows.locator("a").count() == 6
     for title in ("Private Slack community", "Personalized onboarding plan"):
         row = rows.filter(has_text=title)

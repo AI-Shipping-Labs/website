@@ -242,9 +242,11 @@ def test_pricing_mobile_carousel_preserves_current_plan_state(
         expect(page.locator('[data-tier-card="premium"]')).to_contain_text(
             "Manage Subscription"
         )
-        expect(page.locator('[data-tier-card="mentorship"]')).to_contain_text(
-            "Upgrade"
-        )
+        # #2161: an active paid subscription cannot be upgraded in place to
+        # Mentorship; the card routes the member through the portal instead.
+        mentorship = page.locator('[data-tier-card="mentorship"]')
+        expect(mentorship).to_contain_text("Manage Subscription")
+        expect(mentorship).to_contain_text("Cancel in Manage Subscription first")
         _screenshot(page, '[data-testid="pricing-tier-carousel"]', "pricing-mobile-member")
     finally:
         context.close()

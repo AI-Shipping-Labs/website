@@ -259,8 +259,9 @@ def test_home_and_pricing_use_matching_billing_toggle_dimensions(
     _goto_pricing(page, django_server, width=width, height=height)
     pricing = _billing_control_metrics(page)
 
+    # Both surfaces default to monthly billing since the #2161 CRO pass.
     assert home["pressed"] == "false"
-    assert pricing["pressed"] == "true"
+    assert pricing["pressed"] == "false"
     assert pricing["toggle_box"]["width"] == home["toggle_box"]["width"]
     assert pricing["toggle_box"]["height"] == home["toggle_box"]["height"]
     assert pricing["dot_box"]["width"] == home["dot_box"]["width"]

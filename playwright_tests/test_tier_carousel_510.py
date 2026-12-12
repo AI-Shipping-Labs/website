@@ -47,29 +47,14 @@ PRICING_TIERS = [
         ],
     },
     {
-        "slug": "basic",
-        "name": "Basic",
-        "level": 10,
-        "price_eur_month": 20,
-        "price_eur_year": 200,
-        "description": "Access curated educational content, tutorials, and research.",
-        "features": [
-            "Exclusive articles",
-            "Tutorials with code examples",
-            "Behind-the-scenes research",
-            "Curated social posts",
-            "Slack-free study materials",
-        ],
-    },
-    {
         "slug": "main",
         "name": "Main",
         "level": 20,
         "price_eur_month": 50,
         "price_eur_year": 500,
-        "description": "Everything in Basic, plus structure and peer support.",
+        "description": "Structure, accountability, and peer support.",
         "features": [
-            "Everything in Basic",
+            "Exclusive articles",
             "Slack community access",
             "Group coding sessions",
             "Project-based learning",
@@ -91,7 +76,24 @@ PRICING_TIERS = [
             "1:1 office hours",
         ],
     },
+    # Issue #2161: Project Mentorship replaced Basic as a public paid peer.
+    {
+        "slug": "mentorship",
+        "name": "Project Mentorship",
+        "level": 40,
+        "price_eur_month": 300,
+        "price_eur_year": 3000,
+        "description": "Monthly private project review with Alexey.",
+        "features": [
+            "Everything in Premium",
+            "Monthly private review",
+            "Only 5 places",
+        ],
+    },
 ]
+
+# Non-highlighted paid peers of Main on both / and /membership (#2161).
+PAID_PEERS = ("premium", "mentorship")
 
 
 def _ensure_pricing_tiers():
@@ -196,16 +198,17 @@ def _carousel_centering_metrics(page, selector):
     )
 
 
-def _wait_for_recommended_tier_centered(page, selector, max_delta):
+def _wait_for_recommended_tier_centered(
+    page, selector, max_delta, require_scroll=True
+):
     page.wait_for_function(
-        """({selector, maxDelta}) => {
+        """({selector, maxDelta, requireScroll}) => {
             const el = document.querySelector(selector);
             if (!el) return false;
             const main = el.querySelector('[data-tier-card="main"]');
             if (!main) return false;
-            if (el.scrollWidth <= el.clientWidth || el.scrollLeft <= 0) {
-                return false;
-            }
+            if (el.scrollWidth <= el.clientWidth) return false;
+            if (requireScroll && el.scrollLeft <= 0) return false;
             const er = el.getBoundingClientRect();
             const mr = main.getBoundingClientRect();
             const delta = Math.abs(
@@ -213,7 +216,11 @@ def _wait_for_recommended_tier_centered(page, selector, max_delta):
             );
             return delta < maxDelta;
         }""",
-        arg={"selector": selector, "maxDelta": max_delta},
+        arg={
+            "selector": selector,
+            "maxDelta": max_delta,
+            "requireScroll": require_scroll,
+        },
         timeout=SETTLE_TIMEOUT_MS,
     )
 
@@ -299,7 +306,7 @@ def test_home_main_dominant_and_badge_visible_on_mobile(django_server, page):
 
     # Main is taller than peers on mobile (>= 1.20x).
     main_h = _get_card_height(page, "main")
-    basic_h = _get_card_height(page, "basic")
+    mentorship_h = _get_card_height(page, "mentorship")
     premium_h = _get_card_height(page, "premium")
     section_h = page.evaluate(
         "() => document.getElementById('tiers').getBoundingClientRect().height"
@@ -316,12 +323,15 @@ def test_home_main_dominant_and_badge_visible_on_mobile(django_server, page):
     print(
         f"\n[issue-510] home #tiers section={section_h:.0f}px "
         f"carousel={carousel_h:.0f}px head={carousel_top - section_top:.0f}px "
-        f"main={main_h:.0f}px basic={basic_h:.0f}px premium={premium_h:.0f}px"
+        f"main={main_h:.0f}px premium={premium_h:.0f}px "
+        f"mentorship={mentorship_h:.0f}px"
     )
     assert main_h > 0, "Main card not found"
-    assert basic_h > 0 and premium_h > 0, "Peer cards not found"
-    assert main_h >= 1.20 * basic_h, (
-        f"Main ({main_h}px) must be >=1.20x Basic ({basic_h}px) on mobile"
+    assert premium_h > 0 and mentorship_h > 0, "Peer cards not found"
+    assert _get_card_height(page, "basic") == 0, "Retired Basic card rendered"
+    assert main_h >= 1.20 * mentorship_h, (
+        f"Main ({main_h}px) must be >=1.20x Project Mentorship "
+        f"({mentorship_h}px) on mobile"
     )
     assert main_h >= 1.20 * premium_h, (
         f"Main ({main_h}px) must be >=1.20x Premium ({premium_h}px) on mobile"
@@ -369,7 +379,7 @@ def test_home_peer_tiers_reachable_via_swipe(django_server, page):
     _wait_for_tier_layout(page)
 
     # Each peer card must contain its own CTA button with min-height 44px.
-    for slug in ("basic", "premium"):
+    for slug in PAID_PEERS:
         cta_height = page.evaluate(
             """slug => {
                 const card = document.querySelector(`[data-tier-card="${slug}"]`);
@@ -392,7 +402,7 @@ def test_home_peer_tiers_reachable_via_swipe(django_server, page):
     )
     _wait_for_carousel_settle(page, "[data-tier-carousel]")
 
-    # Scroll back two card widths to the left to reach Basic.
+    # Scroll back two card widths to the left to return to Main.
     page.evaluate(
         """() => {
             const c = document.querySelector('[data-tier-carousel]');
@@ -422,17 +432,19 @@ def test_pricing_main_dominant_and_badge_visible_on_mobile(django_server, page):
 
     main_h = _get_card_height(page, "main")
     free_h = _get_card_height(page, "free")
-    basic_h = _get_card_height(page, "basic")
     premium_h = _get_card_height(page, "premium")
+    mentorship_h = _get_card_height(page, "mentorship")
     assert main_h > 0
+    assert _get_card_height(page, "basic") == 0, "Retired Basic card rendered"
     # Issue #652 replaced the Free tier's "Create an account" button
     # with an inline registration form (email + password + OAuth +
     # legal). The Free card is now intentionally taller than the
     # paid-tier cards because it renders a full form, not a CTA. The
     # "Main is dominant" check therefore only compares against the
-    # paid peers (Basic, Premium) whose shape Main is meant to outsize.
+    # paid peers (Premium, Project Mentorship) whose shape Main is meant
+    # to outsize.
     assert free_h > 0, "free card not found"
-    for slug, h in (("basic", basic_h), ("premium", premium_h)):
+    for slug, h in (("premium", premium_h), ("mentorship", mentorship_h)):
         assert h > 0, f"{slug} card not found"
         assert main_h >= 1.20 * h, (
             f"Main ({main_h}px) must be >=1.20x {slug} ({h}px) on mobile"
@@ -482,16 +494,22 @@ def test_pricing_logged_in_main_member_account_states(
         expect(page.locator('[data-tier-card="main"]')).to_contain_text(
             "Current plan"
         )
-        expect(page.locator('[data-tier-card="basic"]')).to_contain_text(
+        expect(page.locator('[data-tier-card="free"]')).to_contain_text(
             "Downgrade"
         )
         expect(page.locator('[data-tier-card="premium"]')).to_contain_text(
             "Manage Subscription"
         )
+        # #2161: no in-place upgrade to Mentorship for active subscribers.
+        expect(page.locator('[data-tier-card="mentorship"]')).to_contain_text(
+            "Manage Subscription"
+        )
 
-        # Main is still dominant.
+        # Main is still dominant over the compact peers. Mentorship is
+        # excluded here because it intentionally carries the portal-switch
+        # note for paid members (#2161).
         main_h = _get_card_height(page, "main")
-        for slug in ("free", "basic", "premium"):
+        for slug in ("free", "premium"):
             peer_h = _get_card_height(page, slug)
             assert main_h >= 1.10 * peer_h, (
                 f"Main ({main_h}px) must dominate {slug} ({peer_h}px) "
@@ -554,10 +572,11 @@ def test_home_tiers_section_height_under_threshold(django_server, page):
     )
 
     # All three paid membership paths still present.
-    for slug in ("basic", "main", "premium"):
+    for slug in ("main", "premium", "mentorship"):
         assert page.locator(
             f'[data-testid="home-tier-carousel"] [data-tier-card="{slug}"]'
         ).count() == 1
+    assert page.locator('[data-tier-card="basic"]').count() == 0
     assert page.locator('[data-tier-card="free"]').count() == 0
     assert page.locator("#join-free [data-testid='signup-actions']").count() == 1
 
@@ -619,12 +638,11 @@ def test_desktop_layout_unchanged(django_server, page):
         f"Expected lg:scale-105 transform on Main, got: {main_transform}"
     )
 
-    # Every configured Basic feature remains visible on desktop. The current
-    # homepage configuration intentionally has two concise benefits; this
-    # guards against applying the mobile-only condensation to either one.
-    basic_features = page.evaluate(
+    # Every configured Premium feature remains visible on desktop, including
+    # the fourth one that the mobile-only condensation hides (max-lg:hidden).
+    premium_features = page.evaluate(
         """() => {
-            const card = document.querySelector('[data-tier-card="basic"]');
+            const card = document.querySelector('[data-tier-card="premium"]');
             if (!card) return {all: [], visible: []};
             const items = Array.from(card.querySelectorAll('ul li'));
             return {
@@ -635,12 +653,14 @@ def test_desktop_layout_unchanged(django_server, page):
             };
         }"""
     )
-    expected_basic_features = [
-        "Exclusive written content",
-        "Workshop content",
+    expected_premium_features = [
+        "Everything in Main",
+        "Courses",
+        "Resume and LinkedIn teardown",
+        "GitHub feedback",
     ]
-    assert basic_features["all"] == expected_basic_features
-    assert basic_features["visible"] == expected_basic_features
+    assert premium_features["all"] == expected_premium_features
+    assert premium_features["visible"] == expected_premium_features
 
     _screenshot(page, "home_tiers_desktop_unchanged")
 
@@ -668,16 +688,21 @@ def test_main_auto_centered_on_mobile_load(django_server, page):
     _ensure_pricing_tiers()
     page.set_viewport_size(PIXEL_7)
 
-    for path, selector in (
-        ("/", '[data-testid="home-tier-carousel"]'),
-        ("/membership", '[data-testid="pricing-tier-carousel"]'),
+    # Main is the first homepage card since Basic was retired (#2161), so
+    # it already sits in the centered band at scrollLeft 0; on /membership
+    # Free precedes Main and the script must scroll to center it.
+    for path, selector, require_scroll in (
+        ("/", '[data-testid="home-tier-carousel"]', False),
+        ("/membership", '[data-testid="pricing-tier-carousel"]', True),
     ):
         page.goto(f"{django_server}{path}", wait_until="networkidle")
         max_delta = 60
-        _wait_for_recommended_tier_centered(page, selector, max_delta)
+        _wait_for_recommended_tier_centered(
+            page, selector, max_delta, require_scroll=require_scroll
+        )
         metrics = _carousel_centering_metrics(page, selector)
         assert metrics is not None, f"Tier carousel not found on {path}"
-        assert metrics["scrollLeft"] > 0, (
+        assert not require_scroll or metrics["scrollLeft"] > 0, (
             f"Recommended-tier auto-centering must set scrollLeft > 0 on "
             f"{path}, got {metrics['scrollLeft']}"
         )

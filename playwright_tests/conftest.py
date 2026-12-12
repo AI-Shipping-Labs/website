@@ -879,6 +879,40 @@ def ensure_tiers():
     connection.close()
 
 
+def ensure_mentorship_tier():
+    """Ensure the Project Mentorship tier row exists (issue #2161).
+
+    Production gets this row from ``payments/migrations/0022``, but a
+    transactional Playwright test flushes migration data, so pricing tests
+    that assert the public card set (Free, Main, Premium, Project
+    Mentorship) seed it explicitly. Basic stays in ``ensure_tiers`` for
+    legacy members but is no longer rendered on public pricing.
+    """
+    from django.db import connection
+
+    from payments.models import Tier
+
+    Tier.objects.update_or_create(
+        slug="mentorship",
+        defaults={
+            "name": "Project Mentorship",
+            "level": 40,
+            "price_eur_month": 300,
+            "price_eur_year": 3000,
+            "description": (
+                "Monthly private project review with Alexey for one active AI "
+                "project. Limited to 5 places across monthly and annual plans."
+            ),
+            "features": [
+                "Everything in Premium",
+                "Monthly private review with Alexey",
+                "Limited to 5 places across monthly and annual plans",
+            ],
+        },
+    )
+    connection.close()
+
+
 def ensure_site_config_tiers():
     """Seed the SiteConfig 'tiers' entry from the tiers.yaml fixture.
 

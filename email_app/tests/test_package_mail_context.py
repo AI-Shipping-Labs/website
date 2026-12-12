@@ -433,6 +433,36 @@ class NotificationWorkerMintTest(TestCase):
         delivery.refresh_from_db()
         self.assertEqual(delivery.context_data, {})
 
+    def test_workshop_announcement_links_only_to_event_page(self):
+        from datetime import date
+
+        from django.utils import timezone
+
+        from content.models import Workshop
+        from events.models import Event
+
+        event = Event.objects.create(
+            title="Linked Event", slug="linked-event",
+            start_datetime=timezone.now(), status="completed",
+        )
+        workshop = Workshop.objects.create(
+            title="Linked Workshop", slug="linked-workshop",
+            date=date(2026, 1, 1), status="published",
+            description=(
+                "Code at [repo](https://github.com/AI-Shipping-Labs/"
+                "workshops-x) and https://aishippinglabs.com/workshops/x"
+            ),
+            landing_required_level=0, event=event,
+        )
+        delivery = self._send("workshop_announcement", workshop)
+
+        (context,) = _drain([delivery])
+        self.assertEqual(context["workshop_url"], event.get_absolute_url())
+        self.assertEqual(context["event_url"], event.get_absolute_url())
+        self.assertNotIn("/workshops/", context["workshop_url"])
+        self.assertNotIn("http", context["workshop_description"])
+        self.assertNotIn("github", context["workshop_description"].lower())
+
     def test_course_announcement_worker_mints_context_from_related_row(self):
         from django.urls import reverse
 

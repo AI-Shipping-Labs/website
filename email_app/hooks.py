@@ -8,6 +8,7 @@ verification behavior at the site boundary. Relay owns source and rendering.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 
 from community_base.jobs.runner import PermanentJobError
@@ -365,6 +366,17 @@ def _resolve_course_announcement_context(delivery, context):
     )
 
 
+_MD_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_BARE_URL_RE = re.compile(r"(?:https?://|www\.)\S+")
+
+
+def _strip_links(text):
+    """Drop markdown links (keeping the label) and bare URLs from copy."""
+
+    text = _MD_LINK_RE.sub(r"\1", text or "")
+    return _BARE_URL_RE.sub("", text).strip()
+
+
 def _resolve_workshop_announcement_context(delivery, context):
     """Mint the whole workshop-announcement context from the Workshop.
 
@@ -389,9 +401,15 @@ def _resolve_workshop_announcement_context(delivery, context):
         raise PermanentJobError("workshop_announcement_content_missing")
     context["workshop_title"] = workshop.title
     context["workshop_slug"] = workshop.slug
-    context["workshop_description"] = _get_body(workshop)
+    # Participant announcements link only to the canonical event page
+    # (intake 1f596393 AC17/AC23): no workshop landing page, no GitHub
+    # repo link and no URLs smuggled in through the description.
+    context["workshop_description"] = _strip_links(_get_body(workshop))
     # The template prepends the render-only ``site_url``.
-    context["workshop_url"] = workshop.get_absolute_url()
+    event = workshop.event if workshop.event_id else None
+    event_path = event.get_absolute_url() if event is not None else ""
+    context["workshop_url"] = event_path or workshop.get_absolute_url()
+    context["event_url"] = event_path
 
 
 def _resolve_plan_shared_context(delivery, context):

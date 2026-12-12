@@ -69,6 +69,6 @@ def _publish_copy(event, is_available_to_watch):
     return (
         "Ready for review/publishing",
         "The event is not public yet. Next step: review the upload in Studio, "
-        "publish the event when it is ready for members, and send the "
+        "make the event public once the page is ready, and send the "
         "attendee follow-up separately when the recap and notes are ready.",
     )

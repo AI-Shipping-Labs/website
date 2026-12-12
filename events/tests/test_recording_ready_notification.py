@@ -299,6 +299,8 @@ class RecordingAvailableToWatchCopyTest(TestCase):
         self.assertEqual(subject, 'Relay recording review audit subject')
         self.assertEqual(context['publish_state'], 'Ready for review/publishing')
         self.assertNotIn('available to watch', context['publish_copy'].lower())
+        self.assertNotIn('publish it when', context['publish_copy'].lower())
+        self.assertNotIn('publish the event when', context['publish_copy'].lower())
         # Falls back to the Studio review link, not a watch link.
         self.assertIn(f'/studio/events/{event.pk}/edit', context['studio_event_url'])
         self.assertFalse(context['is_available_to_watch'])
@@ -318,5 +320,7 @@ class RecordingAvailableToWatchCopyTest(TestCase):
 
         context = mock_send.call_args.kwargs['context']
         self.assertNotIn('available to watch', context['publish_copy'].lower())
+        self.assertNotIn('publish it when', context['publish_copy'].lower())
+        self.assertNotIn('not public yet', context['publish_copy'].lower())
         self.assertIn(f'/studio/events/{event.pk}/edit', context['studio_event_url'])
         self.assertEqual(context['watch_url'], '')

@@ -1,0 +1,15 @@
+{
+  "name": "Workshop processing started",
+  "description": "Sent to event hosts when Hub confirms that recording preparation started.",
+  "category": "transactional",
+  "subject": "Recording preparation started for {{ event_title|truncatechars:221 }}",
+  "html_body": "<p>Hub started preparing the workshop materials for <strong>{{ event_title|escape }}</strong>.</p><p>Zoom recording: {{ zoom_recording|escape }}<br>Started: {{ started_at_berlin|escape }}</p><p><a href=\"{{ studio_url|escape }}\">Open the event in Studio</a></p>",
+  "text_body": "Hub started preparing the workshop materials for {{ event_title }}.\n\nZoom recording: {{ zoom_recording }}\nStarted: {{ started_at_berlin }}\n\nOpen the event in Studio: {{ studio_url }}",
+  "required_context": ["event_title", "zoom_recording", "started_at_berlin", "studio_url"],
+  "example_context": {
+    "event_title": "Workshop fixture",
+    "zoom_recording": "fixture-zoom-recording",
+    "started_at_berlin": "2026-06-12 16:27:37 CEST (Europe/Berlin)",
+    "studio_url": "https://aishippinglabs.com/studio/events/42/edit"
+  }
+}

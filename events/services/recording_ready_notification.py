@@ -33,7 +33,7 @@ class RecordingReadyRecipient:
     user: object | None = None
 
 
-def resolve_recording_ready_recipients(event):
+def resolve_recording_ready_recipients(event, *, include_staff_fallback=True):
     """Return one host/operator recipient per person, in issue-defined order.
 
     Order: ``event.host_email``, then active Host profile emails by
@@ -53,7 +53,7 @@ def resolve_recording_ready_recipients(event):
     links = event.event_host_links.select_related("host").filter(host__is_active=True).order_by("position")
     for link in links:
         _add_recipient(recipients, seen, link.host.email, "event.hosts")
-    if not recipients:
+    if not recipients and include_staff_fallback:
         fallback = (get_config("STAFF_SIGNUP_NOTIFY_EMAIL", "") or "").strip()
         _add_recipient(recipients, seen, fallback, "staff_fallback")
     return recipients
@@ -109,7 +109,7 @@ def _submit_recording_ready_batch(event, pending, results):
         user = _render_user(recipient)
         ctx = recipient_template_context(user, base_context)
         subjects.append(relay_template_subject(EMAIL_TYPE, ctx))
-        members.append(build_relay_recipient(recipient.email, _recipient_identity(recipient), ctx))
+        members.append(build_relay_recipient(recipient.email, recording_recipient_identity(recipient), ctx))
 
     external_key = f"event-recording-ready-{event.pk}"
     try:
@@ -173,7 +173,7 @@ def _build_summary(results, email_log_ids):
 def _record_sent(event, recipient, subject, external_key):
     from email_app.models import EmailLog
 
-    dedupe_key = f"{EMAIL_TYPE}:{event.pk}:{_recipient_identity(recipient)}"
+    dedupe_key = f"{EMAIL_TYPE}:{event.pk}:{recording_recipient_identity(recipient)}"
     with transaction.atomic():
         existing = _existing_log(event, recipient, for_update=True)
         if existing is not None:
@@ -201,7 +201,7 @@ def _already_sent_result(recipient, email_log):
     }
 
 
-def _recipient_identity(recipient):
+def recording_recipient_identity(recipient):
     if recipient.user is not None:
         return f"user-{recipient.user.pk}"
     digest = sha256(recipient.email.strip().lower().encode("utf-8")).hexdigest()

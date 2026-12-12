@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from events.models import RecordingPreparation
+from events.services.recording_processing_started import queue_processing_started_notice
 from integrations.config import get_config, site_base_url
 
 logger = logging.getLogger(__name__)
@@ -123,10 +124,13 @@ def refresh_preparation(preparation):
     )
     if response.status_code != 200:
         raise PreparationError(f'hub_status_http_{response.status_code}')
-    _store_receipt(preparation, response.json())
+    _store_receipt(preparation.pk, response.json())
+    preparation.refresh_from_db()
 
 
-def _store_receipt(preparation, receipt):
+@transaction.atomic
+def _store_receipt(preparation_id, receipt):
+    preparation = RecordingPreparation.objects.select_for_update().get(pk=preparation_id)
     status = receipt.get('status')
     if status not in {'pending', 'queued', 'running', 'finished', 'failed'}:
         raise PreparationError('hub_invalid_status')
@@ -134,8 +138,15 @@ def _store_receipt(preparation, receipt):
     finished = _timestamp(receipt.get('finished_at'))
     artifacts = receipt.get('artifacts')
     _validate_finish(preparation, receipt, status, started, finished, artifacts)
+    if preparation.status == 'finished' or (preparation.started_at and status in {'pending', 'queued'}):
+        return
+    first_start = bool(
+        preparation.delivery_id and started and not preparation.started_at
+        and status in {'running', 'finished', 'failed'}
+    )
     preparation.status = status
-    preparation.started_at = started
+    if first_start:
+        preparation.started_at = started
     preparation.finished_at = finished
     if isinstance(artifacts, list):
         preparation.artifacts = artifacts
@@ -143,6 +154,8 @@ def _store_receipt(preparation, receipt):
     if status == 'failed':
         preparation.error_code = 'hub_job_failed'
     preparation.save()
+    if first_start:
+        queue_processing_started_notice(preparation)
 
 
 def preparation_candidates():

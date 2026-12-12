@@ -71,6 +71,7 @@ TRANSACTIONAL_EMAIL_TYPES = {
     # Issue #1075: internal host/operator heads-up that a Zoom recording
     # has been uploaded and is ready for Studio review.
     "event_recording_ready",
+    "workshop_processing_started",
     # Issue #1118: event-specific workshop-ready broadcast. Transactional
     # because the recipient explicitly registered for this event.
     "event_workshop_ready",

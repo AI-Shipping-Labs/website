@@ -84,6 +84,7 @@ class EntrypointRegistersSchedulesTest(TestCase):
             'coursework-form-pooled-batches',
             'coursework-expire-pooled-reviews',
             'reconcile-schedules',
+            'recording-pipeline-watch',
             'relay-campaign-watchdog',
         }
         self.assertEqual(names, expected)

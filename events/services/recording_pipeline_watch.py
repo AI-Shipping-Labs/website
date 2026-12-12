@@ -230,18 +230,22 @@ def stall_alert_text(event, now):
 
 
 
-def _host_campaign_completed(event):
+def _host_campaign_completion(event):
     from email_app.services.relay_campaigns import RelayCampaignError, get_native_campaign_stats
     from events.services.recording_ready_notification import resolve_recording_ready_recipients
 
+    delivery_id = f'event-recording-ready-{event.pk}'
     try:
-        stats = get_native_campaign_stats(f'event-recording-ready-{event.pk}', allow_not_found=True)
+        stats = get_native_campaign_stats(delivery_id, allow_not_found=True)
     except RelayCampaignError:
-        return False
+        return None
     if not stats:
-        return False
+        return None
     expected = len(resolve_recording_ready_recipients(event))
-    return expected > 0 and stats.get('sent_count', 0) >= expected and stats.get('pending_count', 0) == 0
+    sent_count = stats.get('sent_count', 0)
+    if expected > 0 and sent_count >= expected and stats.get('pending_count', 0) == 0:
+        return delivery_id, {'recording_s3_url': event.recording_s3_url, 'host_email_sent_count': sent_count}
+    return None
 
 
 def _deliver_stall_alert(event, now):
@@ -252,18 +256,29 @@ def _deliver_stall_alert(event, now):
 
 
 def refresh_host_notice(event_id):
+    from django.db import transaction
+
     from email_app.models import EmailLog
     from events.models import Event
+    from events.services.dataops_completion import RECORDING_READY, enqueue_completion
     from events.services.recording_ready_notification import notify_recording_ready
 
     event = Event.objects.get(pk=event_id)
-    if not event.recording_s3_url:
+    if not event.recording_s3_url or event.recording_ready_completed_at:
         return
     if not EmailLog.objects.filter(event=event, email_type=RECORDING_READY_EMAIL_TYPE).exists():
         notify_recording_ready(event)
-    if _host_campaign_completed(event):
-        event.recording_ready_completed_at = timezone.now()
-        event.save(update_fields=['recording_ready_completed_at', 'updated_at'])
+    completion = _host_campaign_completion(event)
+    if completion is None:
+        return
+    delivery_id, manifest = completion
+    now = timezone.now()
+    with transaction.atomic():
+        changed = Event.objects.filter(
+            pk=event_id, recording_ready_completed_at__isnull=True, recording_s3_url=event.recording_s3_url,
+        ).update(recording_ready_completed_at=now, updated_at=now)
+        if changed:
+            enqueue_completion(event, RECORDING_READY, delivery_id, manifest)
 
 
 def _discover_transcript(event):

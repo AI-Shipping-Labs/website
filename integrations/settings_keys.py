@@ -165,6 +165,7 @@ _KEY_ORDER = {
         "RECORDING_TRANSCRIPT_INGEST_ENABLED",
         "RECORDING_RECAP_AUTO_DRAFT_ENABLED",
         "RECORDING_PREPARATION_HUB_URL", "RECORDING_PREPARATION_HUB_TOKEN",
+        "DATAOPS_COMPLETION_URL", "DATAOPS_COMPLETION_TOKEN",
     ),
     "ses": ("SES_WEBHOOK_VALIDATION_ENABLED", "SES_WEBHOOK_SHARED_SECRET"),
     "relay": (
@@ -2384,6 +2385,18 @@ RECORDING_PREPARATION_HUB_TOKEN = declare(
     key="RECORDING_PREPARATION_HUB_TOKEN", group="s3_recordings",
     label="Hub workshop preparation token", value_type="str", default="",
     description="Producer secret for the Hub recording workshop-preparation webhook and its delivery status endpoint.",
+    secret=True, optional=True, docs_url="_docs/integrations/s3_recordings.md#workshop-preparation",
+)
+DATAOPS_COMPLETION_URL = declare(
+    key="DATAOPS_COMPLETION_URL", group="s3_recordings",
+    label="DataOps completion API", value_type="str", default="https://ops.dtcdev.click",
+    description="HTTPS origin of the DataOps work API for workshop recording stage evidence.",
+    secret=False, optional=True, docs_url="_docs/integrations/s3_recordings.md#workshop-preparation",
+)
+DATAOPS_COMPLETION_TOKEN = declare(
+    key="DATAOPS_COMPLETION_TOKEN", group="s3_recordings",
+    label="DataOps completion token", value_type="str", default="",
+    description="Scoped DataOps work API token with cards:write. Leave blank to disable workshop recording callbacks.",
     secret=True, optional=True, docs_url="_docs/integrations/s3_recordings.md#workshop-preparation",
 )
 

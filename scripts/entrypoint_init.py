@@ -81,6 +81,7 @@ from scripts.gunicorn_runtime import (
     apply_web_statement_timeout,
     gunicorn_argv,
     gunicorn_thread_count,
+    warm_url_resolver,
     web_statement_timeout_ms,
 )
 from scripts.gunicorn_runtime import gunicorn_worker_count as _gunicorn_worker_count
@@ -136,6 +137,9 @@ def _start_gunicorn(workers):
     cold-start gain carries across all workers.
     """
     print("Starting server", flush=True)
+    # A fresh rolling replica must not spend its first public requests
+    # importing every URLconf and view; see ``warm_url_resolver``.
+    _timed("warm_url_resolver", warm_url_resolver)
     # Issue #1854: only this serving process caps SQL statements; migrate
     # (already finished above on the legacy path), qcluster and management
     # commands never reach this function.

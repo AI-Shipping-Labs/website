@@ -11,6 +11,7 @@ from unittest import mock
 
 from django.db.utils import ConnectionHandler
 from django.test import SimpleTestCase
+from django.urls import clear_url_caches, get_resolver
 
 import scripts.entrypoint_init as entry
 from scripts import gunicorn_runtime
@@ -87,6 +88,10 @@ class StartGunicornTest(SimpleTestCase):
         try:
             with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(
                 entry,
+                "warm_url_resolver",
+                side_effect=lambda: order.append(("warm",)),
+            ), mock.patch.object(
+                entry,
                 "apply_web_statement_timeout",
                 side_effect=lambda ms: order.append(("timeout", ms)),
             ), mock.patch(
@@ -137,8 +142,14 @@ class StartGunicornTest(SimpleTestCase):
     def test_statement_timeout_is_applied_before_gunicorn_starts(self):
         order = self._start({"WEB_DB_STATEMENT_TIMEOUT_MS": "7000"})
 
-        self.assertEqual(order[0], ("timeout", 7000))
-        self.assertEqual(order[1][0], "gunicorn")
+        self.assertEqual(order[1], ("timeout", 7000))
+        self.assertEqual(order[2][0], "gunicorn")
+
+    def test_url_resolver_is_warmed_before_gunicorn_forks_workers(self):
+        order = self._start({})
+
+        self.assertEqual(order[0], ("warm",))
+        self.assertEqual(order[-1][0], "gunicorn")
 
     def test_worker_handoff_does_not_cap_statements(self):
         with mock.patch.object(entry, "apply_web_statement_timeout") as apply_, \
@@ -147,6 +158,30 @@ class StartGunicornTest(SimpleTestCase):
             entry._start_qcluster()
 
         apply_.assert_not_called()
+
+
+class WarmUrlResolverTest(SimpleTestCase):
+    def setUp(self):
+        clear_url_caches()
+        self.addCleanup(clear_url_caches)
+
+    def test_populates_resolver_and_closes_connections(self):
+        handler = mock.Mock()
+
+        self.assertTrue(gunicorn_runtime.warm_url_resolver(handler))
+
+        self.assertTrue(get_resolver()._populated)
+        handler.close_all.assert_called_once_with()
+
+    def test_failure_is_logged_and_does_not_stop_boot(self):
+        handler = mock.Mock()
+        with mock.patch(
+            "django.urls.get_resolver", side_effect=ImportError("broken urls"),
+        ), self.assertLogs(RUNTIME_LOGGER, level="ERROR") as cm:
+            self.assertFalse(gunicorn_runtime.warm_url_resolver(handler))
+
+        self.assertIn("URL resolver warm-up failed", cm.output[0])
+        handler.close_all.assert_called_once_with()
 
 
 def _handler(pg_options=None):

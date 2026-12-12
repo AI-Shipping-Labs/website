@@ -111,6 +111,41 @@ def gunicorn_argv(workers, threads):
     ]
 
 
+def warm_url_resolver(connection_handler=connections):
+    """Build Django's URL resolver in the gunicorn master before it forks.
+
+    Django imports the root URLconf, every included URLconf and every view
+    module on the first request a process serves. With ``--preload`` the
+    master never serves a request, so each forked worker paid that cost on
+    its first public request. On 2026-12-12 21:25 UTC a fresh rolling replica
+    took ~2.2 s for its first anonymous requests while
+    ``AnonymousRequestLoadShedMiddleware`` (two anonymous slots per worker)
+    rejected the rest of a crawler burst with 23 ``503 Temporarily busy``
+    responses; every public replica boot since 2026-12-10 shows the same
+    burst. Populating the resolver here lets every worker inherit it warm.
+
+    Best effort: a failure is logged and the server still starts, so the
+    behavior falls back to the previous lazy first-request build. Any database
+    connection opened while importing is closed so no socket crosses the
+    fork. Returns ``True`` when the resolver was populated.
+    """
+    from django.urls import get_resolver
+
+    try:
+        resolver = get_resolver()
+        # Public properties that run ``_populate()``: imports every URLconf
+        # and view module and fills the reverse/namespace/app lookups.
+        resolver.reverse_dict
+        resolver.namespace_dict
+        resolver.app_dict
+        return True
+    except Exception:
+        logger.exception("URL resolver warm-up failed; workers build it lazily")
+        return False
+    finally:
+        connection_handler.close_all()
+
+
 def statement_timeout_option(timeout_ms):
     """Return the libpq ``options`` flag for ``timeout_ms`` milliseconds."""
     return f"-c statement_timeout={int(timeout_ms)}"

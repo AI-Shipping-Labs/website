@@ -33,6 +33,7 @@ from datetime import UTC, datetime, timedelta
 
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from email_app.relay_transactional import recipient_template_context
@@ -44,6 +45,7 @@ from events.services.relay_event_notice import (
     build_relay_recipient,
     submit_event_notice_campaign,
 )
+from events.services.workshop_announcement_evidence import write_dataops_evidence
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +98,8 @@ def sweep_workshop_announcements(now=None):
     now = now or timezone.now()
     finished = (
         WorkshopAnnouncement.objects
-        .filter(kind=KIND, status=WorkshopAnnouncement.STATUS_SENT, dataops_evidence_at__isnull=False)
+        .filter(kind=KIND, status=WorkshopAnnouncement.STATUS_SENT)
+        .filter(Q(dataops_evidence_at__isnull=False) | Q(recipients_count=0))
         .values_list('event_id', flat=True)
     )
     candidates = (
@@ -290,49 +293,6 @@ def announcement_context(event):
     context = workshop_announcement_context(_linked_workshop(event))
     context['site_url'] = site_base_url().rstrip('/')
     return context
-
-
-# ---------------------------------------------------------------- evidence
-
-def evidence_note(row):
-    sent_at = row.sent_at.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S UTC') if row.sent_at else 'unknown'
-    campaign = row.external_key or 'none (no eligible recipients)'
-    return (
-        f'AISL automatic workshop announcement sent. Campaign: {campaign}. '
-        f'Recipients: {row.recipients_count}. Sent at: {sent_at}. '
-        f'AISL event {row.event_id}, template {TEMPLATE_KEY}, ledger row {row.pk}. '
-        'Exactly once per event; retries replay the same campaign.'
-    )
-
-
-def write_dataops_evidence(announcement_id):
-    """Write the delivery receipt to the announce-published-workshop Task once.
-
-    The row lock makes concurrent callers (racing workers, the sweep) write
-    the note at most once.
-    """
-    with transaction.atomic():
-        row = WorkshopAnnouncement.objects.select_for_update().filter(pk=announcement_id).first()
-        if row is None or row.status != WorkshopAnnouncement.STATUS_SENT or row.dataops_evidence_at:
-            return False
-        try:
-            if not row.dataops_task_id:
-                raise dataops_release.DataOpsUnavailable('no announce-published-workshop Task on the Card')
-            dataops_release.add_task_note(row.dataops_task_id, evidence_note(row))
-        except Exception as exc:  # noqa: BLE001 - alert once, the sweep retries
-            logger.warning('DataOps evidence write failed for announcement %s: %s', row.pk, exc)
-            if row.alerted_reason != 'evidence_failed':
-                row.alerted_reason = 'evidence_failed'
-                row.save(update_fields=['alerted_reason', 'updated_at'])
-                _alert(
-                    f'AISL workshop announcement evidence NOT written for event {row.event_id}',
-                    f'{evidence_note(row)}\nerror: {type(exc).__name__}: {exc}\n'
-                    'Add this receipt to the announce-published-workshop Task by hand if it persists.',
-                )
-            return False
-        row.dataops_evidence_at = timezone.now()
-        row.save(update_fields=['dataops_evidence_at', 'updated_at'])
-        return True
 
 
 # ---------------------------------------------------------------- alerts

@@ -21,6 +21,7 @@ from email_app import testing_relay_transactional as relay_stub
 from email_app.models import EmailLog
 from events.models import Event, EventRegistration, WorkshopAnnouncement
 from events.services import dataops_release, workshop_announcement
+from events.services.dataops_completion_client import CompletionError
 from events.services.dataops_release import DataOpsUnavailable, GateResult
 from events.services.post_event_transitions import maybe_enqueue_ready_followup
 from events.services.workshop_announcement import (
@@ -32,7 +33,8 @@ from events.tasks.send_post_event_followup import send_post_event_followup_fanou
 
 RECORDING = 'https://recordings-bucket.s3.eu-west-1.amazonaws.com/events/w/test.mp4'
 NOTES = 'Code at [repo](https://github.com/AI-Shipping-Labs/x) and https://s3.example/x.mp4'
-EVIDENCE = 'events.services.dataops_release.add_task_note'
+EVIDENCE = 'events.services.workshop_announcement_evidence._record_relay_receipt'
+RECORDED = {'task_id': 'task-announce'}
 
 
 def gate_passed(event):
@@ -68,6 +70,10 @@ class FreshRelayStub:
 
     def submits(self):
         return [c for c in self.stub.calls if c['method'] == 'POST' and c['url'].endswith('/submit')]
+
+    def confirm_sends(self, count):
+        for campaign in self.stub._campaigns.values():
+            campaign.update(sent_count=count, pending_count=0)
 
 
 def make_release(test_prefix, *, recording_level=0, start=None):
@@ -140,8 +146,10 @@ class WorkshopAnnouncementTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     def test_gate_passed_sends_once_links_event_page_and_writes_evidence(self, followup, announce):
-        with FreshRelayStub() as relay, patch(EVIDENCE) as evidence:
+        with FreshRelayStub() as relay, patch(EVIDENCE, return_value=RECORDED) as evidence:
             first = run_workshop_announcement(self.event.pk, gate_check=gate_passed)
+            evidence.assert_not_called()
+            relay.confirm_sends(2)
             retry = run_workshop_announcement(self.event.pk, gate_check=gate_passed)
             resync = send_post_event_followup_fanout(self.event.pk)
         self.assertEqual(first['status'], 'sent')
@@ -163,13 +171,10 @@ class WorkshopAnnouncementTests(TestCase):
         logs = EmailLog.objects.filter(event=self.event, email_type='workshop_announcement')
         self.assertEqual(logs.count(), 2)
         self.assertEqual(set(logs.values_list('ses_message_id', flat=True)), {f'workshop-announcement-{self.event.pk}'})
-        evidence.assert_called_once()
-        task_id, note = evidence.call_args.args
-        self.assertEqual(task_id, 'task-announce')
-        self.assertIn(f'Campaign: workshop-announcement-{self.event.pk}', note)
-        self.assertIn('Recipients: 2', note)
-        self.assertIn('Sent at: ', note)
         row = WorkshopAnnouncement.objects.get(event=self.event)
+        evidence.assert_called_once_with(row, 2)
+        self.assertEqual(row.dataops_task_id, 'task-announce')
+        self.assertEqual(row.external_key, f'workshop-announcement-{self.event.pk}')
         self.assertEqual((row.status, row.recipients_count, row.attempts), ('sent', 2, 1))
         self.assertIsNotNone(row.dataops_evidence_at)
         self.assertEqual(len(mail.outbox), 0)
@@ -241,16 +246,19 @@ class WorkshopAnnouncementTests(TestCase):
         self.assertEqual(len(relay.stub._campaigns), 1)
 
     def test_evidence_failure_alerts_and_sweep_retries(self, followup, announce):
-        with FreshRelayStub(), patch(EVIDENCE, side_effect=DataOpsUnavailable('answered 503')):
+        with FreshRelayStub() as relay:
             run_workshop_announcement(self.event.pk, gate_check=gate_passed)
-            sweep_workshop_announcements()
+            relay.confirm_sends(2)
+            with patch(EVIDENCE, side_effect=CompletionError('answered 503')):
+                sweep_workshop_announcements()
+            with patch(EVIDENCE, return_value=RECORDED) as evidence:
+                sweep_workshop_announcements()
+                sweep_workshop_announcements()
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('evidence NOT written', mail.outbox[0].subject)
-        with patch(EVIDENCE) as evidence:
-            sweep_workshop_announcements()
-            sweep_workshop_announcements()
-        evidence.assert_called_once()
-        self.assertIsNotNone(WorkshopAnnouncement.objects.get(event=self.event).dataops_evidence_at)
+        row = WorkshopAnnouncement.objects.get(event=self.event)
+        evidence.assert_called_once_with(row, 2)
+        self.assertIsNotNone(row.dataops_evidence_at)
 
 
 class FakeResponse:
@@ -264,26 +272,19 @@ class FakeResponse:
 
 
 class FakeDataOps:
-    def __init__(self, cards, tasks, note_conflicts=0):
+    def __init__(self, cards, tasks):
         self.cards = cards
         self.tasks = tasks
-        self.note_conflicts = note_conflicts
         self.calls = []
 
-    def request(self, method, url, *, params=None, json=None, headers=None, timeout=None):
-        self.calls.append((method, url, params, json))
+    def request(self, method, url, *, params=None, headers=None, timeout=None, allow_redirects=True):
+        self.calls.append((method, url, params))
         assert headers == {'Authorization': 'Bearer synthetic-token'}
+        assert allow_redirects is False
         if url.endswith('/api/cards'):
             return FakeResponse({'cards': {'items': self.cards}})
         if url.endswith('/api/tasks'):
             return FakeResponse({'tasks': self.tasks})
-        if url.endswith('/actions/add-note'):
-            if self.note_conflicts:
-                self.note_conflicts -= 1
-                return FakeResponse({'error': 'version_conflict'}, 409)
-            return FakeResponse({'id': 't-announce', 'version': 8})
-        if '/api/tasks/' in url:
-            return FakeResponse({'id': 't-announce', 'version': 7})
         return FakeResponse({'error': 'not_found'}, 404)
 
 
@@ -314,7 +315,7 @@ class DataOpsReleaseGateTests(TestCase):
         result = dataops_release.check_release_gate(self.event, session=session)
         self.assertTrue(result.passed)
         self.assertEqual((result.card_id, result.announce_task_id), ('card-1', 't-announce'))
-        self.assertIn(('GET', 'https://dataops.test/api/tasks', {'cardId': 'card-1'}, None), session.calls)
+        self.assertIn(('GET', 'https://dataops.test/api/tasks', {'cardId': 'card-1'}), session.calls)
 
     def test_incomplete_or_skipped_checklist_holds(self):
         for status in ('todo', 'waiting', 'skipped'):
@@ -332,13 +333,6 @@ class DataOpsReleaseGateTests(TestCase):
     def test_other_site_links_do_not_match(self):
         session = FakeDataOps([workshop_card(self.event.pk, site='https://datatalks.club')], [])
         self.assertEqual(dataops_release.check_release_gate(self.event, session=session).reason, 'dataops_card_not_found')
-
-    def test_note_retries_once_on_version_conflict(self):
-        session = FakeDataOps([], [], note_conflicts=1)
-        dataops_release.add_task_note('t-announce', 'receipt', session=session)
-        notes = [c for c in session.calls if c[1].endswith('/actions/add-note')]
-        self.assertEqual(len(notes), 2)
-        self.assertEqual(notes[-1][3], {'expectedVersion': 7, 'note': 'receipt'})
 
     @override_settings(DATAOPS_API_URL='', DATAOPS_API_TOKEN='')
     def test_unconfigured_dataops_fails_closed(self):

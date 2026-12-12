@@ -10,10 +10,9 @@ receipt is written as a note on the ``announce-published-workshop`` Task.
 The Card is matched through its links: one of them ("Event page" or
 "Recording") points at ``/events/<event id>/...`` on this site.
 
-Configuration: ``DATAOPS_API_URL`` (portal base, e.g.
-``https://ops.dtcdev.click``) and ``DATAOPS_API_TOKEN`` (a DataOps API token
-with the ``cards:write`` scope). The ad-hoc queue token cannot read Cards.
-Without both values the gate fails closed: nothing is sent.
+The gate and evidence writer share the recording pipeline's DataOps credential.
+Existing deployments can continue to use ``DATAOPS_API_URL`` and
+``DATAOPS_API_TOKEN`` until the integration setting is configured.
 """
 
 from __future__ import annotations
@@ -26,6 +25,9 @@ from urllib.parse import urlparse
 import requests
 from django.conf import settings
 
+from events.services.dataops_completion import DEFAULT_URL, TOKEN_KEY, URL_KEY
+from integrations.config import get_config
+
 logger = logging.getLogger(__name__)
 
 WORKSHOP_TEMPLATE_TYPE = 'aishl-workshop'
@@ -34,7 +36,6 @@ RELEASE_GATE_STEPS = ('prepare-workshop-draft',)
 ANNOUNCE_STEP = 'announce-published-workshop'
 REQUEST_TIMEOUT_SECONDS = 10
 MAX_CARD_PAGES = 20
-NOTE_MAX_CHARS = 500
 
 
 class DataOpsUnavailable(RuntimeError):
@@ -60,40 +61,41 @@ class GateResult:
 
 
 def is_configured():
-    return bool(_base_url() and _token())
+    return all(connection_config())
 
 
-def _base_url():
-    return (getattr(settings, 'DATAOPS_API_URL', '') or '').rstrip('/')
+def connection_config():
+    token = get_config(TOKEN_KEY)
+    if token:
+        return get_config(URL_KEY, DEFAULT_URL).rstrip('/'), token
+    return (
+        (getattr(settings, 'DATAOPS_API_URL', '') or '').rstrip('/'),
+        getattr(settings, 'DATAOPS_API_TOKEN', '') or '',
+    )
 
 
-def _token():
-    return getattr(settings, 'DATAOPS_API_TOKEN', '') or ''
-
-
-def _request(method, path, *, params=None, payload=None, session=None):
-    if not is_configured():
-        raise DataOpsUnavailable('DATAOPS_API_URL / DATAOPS_API_TOKEN are not configured')
+def _get(path, *, params=None, session=None):
+    url, token = connection_config()
+    if not url or not token:
+        raise DataOpsUnavailable('DataOps work API is not configured')
     client = session or requests
     try:
         response = client.request(
-            method,
-            f'{_base_url()}{path}',
+            'GET',
+            f'{url}{path}',
             params=params,
-            json=payload,
-            headers={'Authorization': f'Bearer {_token()}'},
+            headers={'Authorization': f'Bearer {token}'},
             timeout=REQUEST_TIMEOUT_SECONDS,
+            allow_redirects=False,
         )
     except requests.RequestException as exc:
         raise DataOpsUnavailable(f'{type(exc).__name__}: {exc}') from exc
-    if response.status_code >= 400:
-        raise DataOpsUnavailable(
-            f'DataOps {method} {path} answered {response.status_code}: {response.text[:200]}'
-        )
+    if response.status_code != 200:
+        raise DataOpsUnavailable(f'DataOps GET {path} answered {response.status_code}')
     try:
         return response.json()
     except ValueError as exc:
-        raise DataOpsUnavailable(f'DataOps {method} {path} returned non-JSON') from exc
+        raise DataOpsUnavailable(f'DataOps GET {path} returned non-JSON') from exc
 
 
 def _event_path_re(event_id):
@@ -134,7 +136,7 @@ def find_workshop_cards(event_id, *, session=None):
         params = {'limit': 100}
         if cursor:
             params['cursor'] = cursor
-        page = _request('GET', '/api/cards', params=params, session=session)
+        page = _get('/api/cards', params=params, session=session)
         cards = (page or {}).get('cards') or {}
         for card in cards.get('items') or []:
             if card.get('status') == 'archived':
@@ -148,7 +150,7 @@ def find_workshop_cards(event_id, *, session=None):
 
 
 def card_tasks(card_id, *, session=None):
-    data = _request('GET', '/api/tasks', params={'cardId': card_id}, session=session)
+    data = _get('/api/tasks', params={'cardId': card_id}, session=session)
     return (data or {}).get('tasks') or []
 
 
@@ -179,24 +181,3 @@ def check_release_gate(event, *, session=None):
         pending = ', '.join(f'{ref}={status}' for ref, status in steps.items() if status != 'done')
         result.reason = f'release_checklist_incomplete: {pending}'
     return result
-
-
-def add_task_note(task_id, text, *, session=None):
-    """Append ``text`` to a Task's notes log, retrying once on a version race."""
-    note = text[:NOTE_MAX_CHARS]
-    last_error = None
-    for _ in range(2):
-        task = _request('GET', f'/api/tasks/{task_id}', session=session)
-        task = (task or {}).get('task', task) or {}
-        try:
-            return _request(
-                'POST',
-                f'/api/tasks/{task_id}/actions/add-note',
-                payload={'expectedVersion': task.get('version'), 'note': note},
-                session=session,
-            )
-        except DataOpsUnavailable as exc:
-            last_error = exc
-            if 'answered 409' not in str(exc):
-                raise
-    raise last_error

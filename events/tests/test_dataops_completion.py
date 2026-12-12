@@ -117,6 +117,12 @@ class DataOpsCompletionTests(SimpleTestCase):
         self.assertEqual(len(task['notesLog']), 1)
         self.assertEqual(self.client.writes, [(7, True)])
 
+    def test_announcement_note_preserves_confirmed_delivery_details(self):
+        task = self.client.add_task('announce-published-workshop')
+        details = 'Sent recipients: 2\nRelay confirmation checked at: 2026-12-12T18:00:00+00:00'
+        self.complete(ANNOUNCEMENT_SENT, receipt_details=details)
+        self.assertIn(details, task['notesLog'][0]['text'])
+
     def test_conflict_reloads_the_task_version_and_distinct_delivery_gets_a_note(self):
         task = self.client.add_task('upload-video')
         self.client.failure = 'conflict'

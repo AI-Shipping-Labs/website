@@ -142,7 +142,7 @@ def _record_note(client, target, card_id, marker, note, allow_close):
 
 
 def record_completion(
-    client, *, base_url, event_id, stage, delivery_id, commit_sha, manifest_hash, fixture_card_id=None,
+    client, *, base_url, event_id, stage, delivery_id, commit_sha, manifest_hash, fixture_card_id=None, receipt_details='',
 ):
     if stage not in REVIEW_REFS or not re.fullmatch(r'[\x21-\x7e]{1,255}', delivery_id):
         raise CompletionError('DataOps completion requires a known stage and a valid delivery ID')
@@ -155,6 +155,8 @@ def record_completion(
         f'{marker}\nStage: {stage}\nCommit SHA: {commit_sha}\n'
         f'Delivery ID: {delivery_id}\nArtifact manifest SHA-256: {manifest_hash}'
     )
+    if receipt_details:
+        note = f'{note}\n{receipt_details}'
     allow_close = task['templateTaskRef'] == AUTOMATION_REFS[stage]
     _record_note(client, task, card['id'], marker, note, allow_close)
     return {'card_id': card['id'], 'task_id': task['id'], 'stage': stage, 'manifest_hash': manifest_hash}

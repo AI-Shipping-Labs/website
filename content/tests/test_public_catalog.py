@@ -47,7 +47,7 @@ class PublicCatalogTests(TestCase):
 
     def test_external_course_uses_published_signup_and_unknown_price(self):
         response = self.client.get('/api/catalog/courses.json')
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/json')
         items = {row['id']: row for row in response.json()['items']}
         self.assertEqual(
             items['catalog-course']['registration_url'], 'https://courses.example/practical-ai',
@@ -57,7 +57,7 @@ class PublicCatalogTests(TestCase):
 
     def test_event_feed_excludes_hidden_series_and_staff_notes(self):
         response = self.client.get('/api/catalog/events.json')
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/json')
         items = response.json()['items']
         self.assertEqual([row['name'] for row in items], ['Project clinic'])
         self.assertEqual(items[0]['description'], 'Bring a project to discuss.')

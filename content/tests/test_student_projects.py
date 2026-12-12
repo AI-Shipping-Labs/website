@@ -8,7 +8,6 @@ from content.student_projects import STUDENT_PROJECTS
 class StudentProjectPagesTest(TestCase):
     def test_list_links_every_project(self):
         response = self.client.get('/student-projects')
-        self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-testid="student-project-card"', count=5)
         for project in STUDENT_PROJECTS:
             self.assertContains(response, project.get_absolute_url())
@@ -17,7 +16,6 @@ class StudentProjectPagesTest(TestCase):
         for project in STUDENT_PROJECTS:
             with self.subTest(slug=project.slug):
                 response = self.client.get(project.get_absolute_url())
-                self.assertEqual(response.status_code, 200)
                 self.assertContains(response, project.problem)
                 self.assertContains(response, project.repo_url)
                 self.assertContains(response, 'href="/courses/ai-buildcamp"')

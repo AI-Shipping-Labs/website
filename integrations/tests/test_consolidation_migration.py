@@ -22,27 +22,12 @@ from django.test import TransactionTestCase
 PRE_MIGRATION = ('integrations', '0020_alter_contentsource_unique_together')
 POST_MIGRATION = ('integrations', '0021_consolidate_content_source')
 
-# Latest content/events migrations needed so historical Article / Course /
-# Workshop / Event models exist when we seed legacy data. We use the
-# migration leaves so the historical schema matches the current source_path
-# columns the migration rewrites.
-CONTENT_LATEST = None  # filled in lazily — see _content_leaf() below.
-EVENTS_LATEST = None
-
-
-def _content_leaf():
-    """Content schema that still owns Course/Module (pre-curriculum cutover)."""
-    return ('content', '0069_interviewcompany')
-
-
-def _events_leaf():
-    """Return the leaf migration node for the ``events`` app."""
-    executor = MigrationExecutor(connection)
-    executor.loader.build_graph()
-    for node in executor.loader.graph.leaf_nodes():
-        if node[0] == 'events':
-            return node
-    raise AssertionError('no events app leaf found')
+# Keep both targets compatible with the content schema that owns Course and
+# Module. Newer events migrations can require a post-cutover content schema.
+RELATED_MIGRATIONS = (
+    ('content', '0069_interviewcompany'),
+    ('events', '0060_recording_intake_policy'),
+)
 
 
 def _migrate_to(*targets):
@@ -79,7 +64,7 @@ class ContentSourceConsolidationMigrationTest(TransactionTestCase):
 
         Plus a handful of SyncLog rows per source so we can assert FKs survive.
         """
-        apps_pre = _migrate_to(PRE_MIGRATION, _content_leaf(), _events_leaf())
+        apps_pre = _migrate_to(PRE_MIGRATION, *RELATED_MIGRATIONS)
 
         ContentSource = apps_pre.get_model('integrations', 'ContentSource')
         SyncLog = apps_pre.get_model('integrations', 'SyncLog')
@@ -218,7 +203,7 @@ class ContentSourceConsolidationMigrationTest(TransactionTestCase):
         seeded = self._seed_legacy()
 
         # Sanity-check the pre-state.
-        apps_pre = _migrate_to(PRE_MIGRATION, _content_leaf(), _events_leaf())
+        apps_pre = _migrate_to(PRE_MIGRATION, *RELATED_MIGRATIONS)
         ContentSource = apps_pre.get_model('integrations', 'ContentSource')
         SyncLog = apps_pre.get_model('integrations', 'SyncLog')
         self.assertEqual(ContentSource.objects.count(), 7)
@@ -227,11 +212,7 @@ class ContentSourceConsolidationMigrationTest(TransactionTestCase):
             len(seeded['sync_log_ids']),
         )
 
-        # Apply 0021. Pass the content/events leaves as well so the post-
-        # state apps registry resolves Article/Course/Module/Project/Workshop.
-        apps_post = _migrate_to(
-            POST_MIGRATION, _content_leaf(), _events_leaf(),
-        )
+        apps_post = _migrate_to(POST_MIGRATION, *RELATED_MIGRATIONS)
         ContentSource = apps_post.get_model('integrations', 'ContentSource')
         SyncLog = apps_post.get_model('integrations', 'SyncLog')
         Article = apps_post.get_model('content', 'Article')
@@ -308,9 +289,7 @@ class ContentSourceConsolidationMigrationTest(TransactionTestCase):
         """Stronger assertion: every legacy SyncLog survives and resolves."""
         seeded = self._seed_legacy()
 
-        apps_post = _migrate_to(
-            POST_MIGRATION, _content_leaf(), _events_leaf(),
-        )
+        apps_post = _migrate_to(POST_MIGRATION, *RELATED_MIGRATIONS)
         ContentSource = apps_post.get_model('integrations', 'ContentSource')
         SyncLog = apps_post.get_model('integrations', 'SyncLog')
 

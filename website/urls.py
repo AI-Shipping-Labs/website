@@ -13,6 +13,7 @@ from accounts.urls import (
 from accounts.views.auth import signup_redirect_view
 from api.views.legacy_zoom_recovery import recover_legacy_zoom
 from api.views.runtime_settings import setting_detail_adapter, settings_list_adapter
+from content import public_catalog
 from content.sitemaps import sitemaps
 from content.views.marketing_pages import marketing_page_fallback
 from content.views.sitemap import sitemap
@@ -46,6 +47,7 @@ def _community_api_dispatch(route):
 handler404 = 'website.error_views.handler404'
 
 urlpatterns = [
+    *public_catalog.urlpatterns,
     # /ping is served by website.middleware.HealthCheckMiddleware so the
     # Internal proxy/container health checks don't trip ALLOWED_HOSTS.
     path('', include('integrations.urls')),

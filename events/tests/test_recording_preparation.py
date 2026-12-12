@@ -187,3 +187,30 @@ class RecordingPreparationTests(TestCase):
         alert.assert_called_once_with(
             self.event, f'Recording workshop preparation stalled (event {self.event.pk})', ANY,
         )
+
+
+class RecordingPreparationMisconfiguredTests(TestCase):
+    def setUp(self):
+        self.event = make_event()
+        self.preparation = RecordingPreparation.objects.create(
+            event=self.event, ready_at=timezone.now(),
+        )
+
+    @patch(ALERT, return_value=True)
+    @patch(f'{SERVICE}.get_config', return_value='')
+    def test_missing_hub_config_alerts_staff_immediately_once(self, _config, alert):
+        for _ in range(2):
+            with self.assertRaises(PreparationError):
+                dispatch_preparation(self.event.pk)
+        alert.assert_called_once()
+        self.assertIn('hub_url_not_configured', alert.call_args.args[2])
+        self.preparation.refresh_from_db()
+        self.assertEqual(self.preparation.error_code, 'hub_url_not_configured')
+
+    @patch(ALERT, return_value=False)
+    @patch(f'{SERVICE}.get_config', return_value='')
+    def test_failed_alert_route_retries_on_next_attempt(self, _config, alert):
+        for _ in range(2):
+            with self.assertRaises(PreparationError):
+                dispatch_preparation(self.event.pk)
+        self.assertEqual(alert.call_count, 2)

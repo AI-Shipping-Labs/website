@@ -34,6 +34,29 @@ def _connection():
     return url, {'X-Webhook-Token': token}
 
 
+def _alert_misconfigured(preparation, code):
+    """Loud staff alert (Slack, dev mailbox fallback) when the Hub job cannot start.
+
+    Fires once per distinct config error, not on every retry pass.
+    """
+    if preparation.error_code == code:
+        return
+    from events.services.recording_pipeline_alerts import deliver_pipeline_alert
+
+    event = preparation.event
+    subject = f'Recording workshop preparation cannot start (event {event.pk})'
+    body = (
+        f'Transcript is ready but the Hub job was not dispatched: {code}. '
+        'Set RECORDING_PREPARATION_HUB_URL (https Hub inbound webhook route) and '
+        'RECORDING_PREPARATION_HUB_TOKEN in Studio integration settings; the '
+        'reconcile task retries automatically. '
+        f'Studio: {site_base_url()}{event.get_studio_edit_url()}'
+    )
+    if deliver_pipeline_alert(event, subject, body):
+        preparation.error_code = code
+        preparation.save(update_fields=['error_code', 'updated_at'])
+
+
 def _payload(preparation):
     event = preparation.event
     return {
@@ -51,6 +74,14 @@ def _payload(preparation):
 
 def dispatch_preparation(event_id):
     """Replay-safe even after an ambiguous timeout; Hub owns idempotency."""
+    # Checked outside the transaction so the alert state survives the raise.
+    pending = RecordingPreparation.objects.select_related('event').get(event_id=event_id)
+    if not pending.delivery_id:
+        try:
+            _connection()
+        except PreparationError as exc:
+            _alert_misconfigured(pending, str(exc))
+            raise
     with transaction.atomic():
         preparation = RecordingPreparation.objects.select_for_update().select_related('event').get(event_id=event_id)
         if preparation.delivery_id:

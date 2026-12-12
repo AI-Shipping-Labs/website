@@ -250,6 +250,24 @@ def test_events_update_empty_event_series_detaches_via_null(monkeypatch):
     assert body["event_series"] is None
 
 
+def test_events_update_slug_option_reaches_patch_body(monkeypatch):
+    """Regression: the ``--slug`` option must not be swallowed by the
+    positional ``SLUG`` argument (click param name collision)."""
+    client = RecordingEventsClient()
+    monkeypatch.setattr(events_module, "get_client", lambda: client)
+
+    result = CliRunner().invoke(
+        cli,
+        ["events", "update", "old-slug", "--slug", "new-slug"],
+    )
+
+    assert result.exit_code == 0, result.output
+    method, path, body = client.calls[0]
+    assert method == "PATCH"
+    assert path == "/api/events/old-slug"
+    assert body == {"slug": "new-slug"}
+
+
 def test_events_update_recap_file_verifies_source_and_read_after_write(
     monkeypatch, tmp_path,
 ):
@@ -298,7 +316,6 @@ def test_events_update_recap_file_verifies_source_and_read_after_write(
     ]
     assert client.calls[1][2] == {
         "recap_notes": "## What we covered\n\nBatching.",
-        "slug": "recap-event",
     }
     assert '"verified": true' in result.output
 

@@ -53,3 +53,22 @@ def test_leaf_command_help_raises_no_user_warning(path, command):
         warnings.simplefilter("error", UserWarning)
         result = runner.invoke(cli, [*path, "--help"], catch_exceptions=False)
     assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize(("path", "command"), LEAF_COMMANDS, ids=LEAF_IDS)
+def test_no_leaf_command_reuses_a_param_name(path, command):
+    """Ratchet: an argument and an option must not share a param name.
+
+    Click maps both to the same ``ctx.params`` entry, so one silently
+    overwrites the other. This is what dropped ``--slug`` on
+    ``asl events update <SLUG> --slug <NEW>`` (the PATCH body kept the
+    old slug).
+    """
+    seen: dict[str, str] = {}
+    for param in command.params:
+        assert param.name not in seen, (
+            f"'asl {' '.join(path)}' uses {param.name!r} for both "
+            f"'{seen[param.name]}' and '{type(param).__name__}'; "
+            "Click keeps only one value"
+        )
+        seen[param.name] = type(param).__name__

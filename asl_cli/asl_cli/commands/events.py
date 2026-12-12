@@ -234,7 +234,7 @@ def events_create(fmt, **kwargs):
 
 
 @events.command("update")
-@click.argument("slug")
+@click.argument("event_slug", metavar="SLUG")
 @click.option(
     "--recap-notes-file",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
@@ -243,14 +243,14 @@ def events_create(fmt, **kwargs):
 )
 @apply_event_flags
 @format_option
-def events_update(slug, recap_notes_file, fmt, **kwargs):
+def events_update(event_slug, recap_notes_file, fmt, **kwargs):
     """Update an event. Only flags you pass are sent.
 
     ``--recap-notes-file`` performs GET-before, PATCH, and GET-after
     verification, and refuses to write GitHub-origin events.
     """
     ctx = click.get_current_context()
-    body = collect_flags(ctx, exclude={"recap_notes_file"})
+    body = collect_flags(ctx, exclude={"recap_notes_file", "event_slug"})
     direct_recap = body.get("recap_notes")
     if recap_notes_file is not None:
         if direct_recap is not None:
@@ -261,8 +261,8 @@ def events_update(slug, recap_notes_file, fmt, **kwargs):
         body["recap_notes"] = recap_notes
 
         client = get_client()
-        before = client.get(f"{API}/events/{slug}")
-        if before.get("slug") != slug:
+        before = client.get(f"{API}/events/{event_slug}")
+        if before.get("slug") != event_slug:
             raise click.ClickException(
                 "Event identity verification failed before recap write."
             )
@@ -271,10 +271,11 @@ def events_update(slug, recap_notes_file, fmt, **kwargs):
                 "GitHub-origin events are read-only; update the content repo recap instead."
             )
         before_id = before.get("id")
-        client.patch(f"{API}/events/{slug}", json_body=body)
-        after = client.get(f"{API}/events/{slug}")
+        client.patch(f"{API}/events/{event_slug}", json_body=body)
+        expected_slug = body.get("slug", event_slug)
+        after = client.get(f"{API}/events/{expected_slug}")
         if (
-            after.get("slug") != slug
+            after.get("slug") != expected_slug
             or (before_id is not None and after.get("id") != before_id)
             or not _recap_matches_after_terminal_newline(
                 recap_notes, after.get("recap_notes")
@@ -293,7 +294,7 @@ def events_update(slug, recap_notes_file, fmt, **kwargs):
         body["host_ids"] = _split_csv_int(body["host_ids"])
     _validate_timestamps_option(body)
     _normalize_event_series(body)
-    payload = get_client().patch(f"{API}/events/{slug}", json_body=body)
+    payload = get_client().patch(f"{API}/events/{event_slug}", json_body=body)
     warn_banner_result(payload)
     emit(payload, fmt)
 

@@ -11708,6 +11708,88 @@
         ]
       }
     },
+    "/api/events/{slug}/workshop-draft": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code_handoff": {
+                    "description": "Result of scripts/workshop_code_handoff.py; status blocked alerts staff.",
+                    "properties": {
+                      "detail": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "blocked",
+                          "no_code",
+                          "pushed"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "code_repo_url": {
+                    "description": "Review branch folder in AI-Shipping-Labs/workshops.",
+                    "type": "string"
+                  },
+                  "delivery_id": {
+                    "description": "Hub delivery id of the event preparation; idempotency key with the event.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "Markdown landing summary.",
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "delivery_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Replay: the existing linked workshop, unchanged unless it is this delivery draft."
+          },
+          "201": {
+            "description": "Unpublished Main-level draft created and linked to the event."
+          },
+          "409": {
+            "description": "No dispatched preparation, delivery mismatch, not a workshop or slug taken."
+          },
+          "422": {
+            "description": "Invalid field."
+          }
+        },
+        "summary": "Create the linked workshop review draft for a prepared recording",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
     "/api/hosts": {
       "get": {
         "responses": {

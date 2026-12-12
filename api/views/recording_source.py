@@ -3,12 +3,13 @@
 from botocore.exceptions import BotoCoreError, ClientError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.views.decorators.csrf import csrf_exempt
 
 from accounts.auth import token_required
 from api.openapi import openapi_spec
 from api.safety import error_response
 from api.serializers.datetime import isoformat_or_none
-from api.utils import require_methods
+from api.utils import parse_json_body, require_methods
 from events.models import Event
 from jobs.tasks.recordings_s3 import (
     build_transcript_s3_key,
@@ -71,3 +72,68 @@ def recording_preparation_status(request, slug):
         'error_code': preparation.error_code,
         'artifacts': preparation.artifacts,
     })
+
+
+_HANDOFF_STATUSES = {'pushed', 'blocked', 'no_code'}
+
+
+@csrf_exempt
+@token_required
+@require_methods('POST')
+@openapi_spec(
+    tag='Events', summary='Create the linked workshop review draft for a prepared recording',
+    methods={'POST': {
+        'summary': 'Create the linked workshop review draft for a prepared recording',
+        'request_body': {
+            'required': ['delivery_id'],
+            'properties': {
+                'delivery_id': {'type': 'string', 'description': 'Hub delivery id of the event preparation; idempotency key with the event.'},
+                'slug': {'type': 'string'}, 'title': {'type': 'string'},
+                'description': {'type': 'string', 'description': 'Markdown landing summary.'},
+                'code_repo_url': {'type': 'string', 'description': 'Review branch folder in AI-Shipping-Labs/workshops.'},
+                'code_handoff': {
+                    'type': 'object',
+                    'description': 'Result of scripts/workshop_code_handoff.py; status blocked alerts staff.',
+                    'properties': {
+                        'status': {'type': 'string', 'enum': sorted(_HANDOFF_STATUSES)},
+                        'detail': {'type': 'string'},
+                    },
+                },
+            },
+        },
+        'responses': {
+            201: {'description': 'Unpublished Main-level draft created and linked to the event.'},
+            200: {'description': 'Replay: the existing linked workshop, unchanged unless it is this delivery draft.'},
+            409: {'description': 'No dispatched preparation, delivery mismatch, not a workshop or slug taken.'},
+            422: {'description': 'Invalid field.'},
+        },
+    }},
+)
+def workshop_review_draft(request, slug):
+    from events.services.workshop_review_draft import (
+        ReviewDraftError,
+        alert_code_handoff_blocked,
+        describe,
+        ensure_review_draft,
+    )
+
+    data, error = parse_json_body(request)
+    if error is not None:
+        return error
+    if not isinstance(data, dict):
+        return error_response('JSON object required', 'invalid_body', status=422)
+    event = get_object_or_404(Event, slug=slug)
+    handoff = data.get('code_handoff')
+    if handoff is not None and (not isinstance(handoff, dict) or handoff.get('status') not in _HANDOFF_STATUSES):
+        return error_response('code_handoff.status must be pushed, blocked or no_code', 'invalid_code_handoff', status=422)
+    fields = {key: data[key] for key in ('slug', 'title', 'description', 'code_repo_url') if key in data}
+    try:
+        workshop, created, content_id = ensure_review_draft(event, data.get('delivery_id'), fields)
+    except ReviewDraftError as exc:
+        return error_response(str(exc), exc.code, status=exc.status)
+    body = describe(workshop, created=created, content_id=content_id)
+    body['event_id'] = event.pk
+    body['alerted'] = False
+    if handoff and handoff['status'] == 'blocked':
+        body['alerted'] = alert_code_handoff_blocked(event, data['delivery_id'], handoff.get('detail'))
+    return JsonResponse(body, status=201 if created else 200)

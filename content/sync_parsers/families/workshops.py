@@ -31,6 +31,7 @@ from content.sync_parsers.families.instructors import (
 from content.sync_parsers.families.workshop_recording import (
     link_preserved_workshop_event,
     read_workshop_recording,
+    release_review_draft_link,
 )
 from content.sync_parsers.families.workshop_recording import (
     resolve_explicit_workshop_event as _resolve_explicit_workshop_event,
@@ -816,6 +817,7 @@ def _link_or_create_workshop_event(
     # to a stale event row). Use update() to avoid re-running Workshop.save()
     # and the render pipeline.
     if workshop.event_id != event.pk:
+        release_review_draft_link(workshop, event)
         Workshop.objects.filter(pk=workshop.pk).update(event=event)
         workshop.event_id = event.pk
 

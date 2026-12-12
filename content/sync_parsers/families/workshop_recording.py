@@ -72,10 +72,23 @@ def read_workshop_recording(data, pages_level, valid_levels):
     return recording, url, level, event
 
 
+def release_review_draft_link(workshop, event):
+    """Free the event from a recording-preparation review draft (intake 2bbe5d11).
+
+    The reviewed workshop.yaml wins; the unpublished draft stays in Studio.
+    """
+    from content.models import Workshop
+
+    Workshop.objects.filter(
+        event=event, status='draft', source_path__startswith='review-draft/',
+    ).exclude(pk=workshop.pk).update(event=None)
+
+
 def link_preserved_workshop_event(workshop, event):
     """Link only: live event content and recording assets remain event-owned."""
     from content.models import Workshop
 
     if workshop.event_id != event.pk:
+        release_review_draft_link(workshop, event)
         Workshop.objects.filter(pk=workshop.pk).update(event=event)
         workshop.event_id = event.pk

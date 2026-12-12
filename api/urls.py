@@ -335,11 +335,16 @@ from api.views.workshop_previews import (
 register_converter(RelayTemplateKeyConverter, "relay_template_key")
 
 from api.views.recording_intake import recording_intake
-from api.views.recording_source import recording_preparation_source, recording_preparation_status
+from api.views.recording_source import (
+    recording_preparation_source,
+    recording_preparation_status,
+    workshop_review_draft,
+)
 
 urlpatterns = [
     path("events/<slug:slug>/preparation", recording_preparation_status, name="api_recording_preparation_status"),
     path("events/<slug:slug>/preparation-source", recording_preparation_source, name="api_recording_preparation_source"),
+    path("events/<slug:slug>/workshop-draft", workshop_review_draft, name="api_workshop_review_draft"),
     path("recording-intake", recording_intake, name="api_recording_intake"),
     path("courses/<slug:slug>/learning-activity", course_learning_history, name="api_course_learning_activity"),
     # ---- API documentation (issue #722) -------------------------------

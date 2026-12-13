@@ -19,6 +19,7 @@ import datetime
 import os
 
 import pytest
+from playwright.sync_api import expect
 
 from playwright_tests.conftest import (
     auth_context as _auth_context,
@@ -1202,24 +1203,16 @@ class TestWorkshopMaterialsUnification:
             ],
         )
 
-        page.goto(
-            f'{django_server}/workshops/override-workshop',
-            wait_until='domcontentloaded',
+        surfaces = (
+            ('/workshops/override-workshop', 'workshop-materials'),
+            ('/workshops/override-workshop/video', 'video-materials'),
         )
-        body = page.content()
-        assert 'NEW' in body
-        assert 'https://example.com/new' in body
-        assert 'OLD' not in body
-        assert 'https://example.com/old' not in body
-
-        page.goto(
-            f'{django_server}/workshops/override-workshop/video',
-            wait_until='domcontentloaded',
-        )
-        body = page.content()
-        assert 'NEW' in body
-        assert 'OLD' not in body
-        assert 'https://example.com/old' not in body
+        for path, test_id in surfaces:
+            page.goto(f'{django_server}{path}', wait_until='domcontentloaded')
+            materials = page.get_by_test_id(test_id)
+            expect(materials.get_by_role('link')).to_have_count(1)
+            workshop_link = materials.get_by_role('link', name='NEW', exact=True)
+            expect(workshop_link).to_have_attribute('href', 'https://example.com/new')
 
     @pytest.mark.core
     def test_free_visitor_paywalled_out_of_materials_behind_pages_gate(

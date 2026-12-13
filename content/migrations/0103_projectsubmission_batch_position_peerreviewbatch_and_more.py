@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('cb_curriculum', '0006_courseenrollment'),
-        ('content', '0101_projectsubmission_publish_consent'),
+        ('content', '0102_coursecertificate_recipient_name'),
     ]
 
     operations = [

@@ -1,7 +1,16 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from content.models import Cohort, Course, CourseCertificate, Module, ProjectSubmission, Unit
+from content.models import (
+    Cohort,
+    Course,
+    CourseCertificate,
+    CourseExtension,
+    CourseProject,
+    Module,
+    ProjectSubmission,
+    Unit,
+)
 from content.services.enrollment import is_enrolled
 
 
@@ -102,3 +111,14 @@ class AiHeroSelfPacedTest(TestCase):
     def test_legacy_certificate_link_leads_to_project_submission(self):
         response = self.client.get(f'{self.course_url}/certificate.html')
         self.assertRedirects(response, self.submit_url, fetch_redirect_response=False)
+
+    def test_explicit_peer_review_configuration_uses_the_project_attempt(self):
+        CourseExtension.objects.update_or_create(course=self.course, defaults={'peer_review_enabled': True})
+        cohort = Cohort.objects.create(course=self.course, name='Self-paced', mode='self_paced')
+        CourseProject.objects.create(course=self.course, cohort=cohort, slug='capstone', title='Capstone')
+        self.client.force_login(self.learner)
+
+        response = self.client.post(self.submit_url, self.project)
+
+        self.assertRedirects(response, f'{self.course_url}/home/projects', fetch_redirect_response=False)
+        self.assertFalse(CourseCertificate.objects.filter(course=self.course).exists())

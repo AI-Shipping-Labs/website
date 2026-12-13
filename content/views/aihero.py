@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 from content.access import can_access
 from content.models import Course, CourseCertificate, ProjectSubmission
 from content.services.aihero_certificates import AI_HERO_SLUG, submit_aihero_project
+from content.views.peer_review import project_submit
 
 INPUT_CLASSES = (
     'w-full min-h-[44px] rounded-md border border-border bg-background px-3 text-foreground '
@@ -40,6 +41,8 @@ class AiHeroProjectForm(forms.Form):
 @login_required(login_url='/accounts/login/')
 def aihero_project_submit(request):
     course = get_object_or_404(Course, slug=AI_HERO_SLUG, status='published')
+    if course.peer_review_enabled:
+        return project_submit(request, AI_HERO_SLUG)
     if not can_access(request.user, course):
         raise Http404
 

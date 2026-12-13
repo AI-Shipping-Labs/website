@@ -47,7 +47,11 @@
         {% if show_aihero_buildcamp_block %}
         <p class="mt-4 text-foreground" data-testid="aihero-self-paced">
           AI Hero is a free, self-paced course. Start any time, no cohort needed.
+          {% if course.peer_review_enabled %}
+          Work through all seven days at your own pace. Submit your project and complete peer review to earn your certificate.
+          {% else %}
           Work through all seven days at your own pace and get a completion certificate after you submit your project.
+          {% endif %}
         </p>
         {% endif %}
 
@@ -160,7 +164,7 @@
       </div>
       {% endif %}
 
-      {% if show_aihero_buildcamp_block and has_access and user_authenticated %}
+      {% if show_aihero_buildcamp_block and not course.peer_review_enabled and has_access and user_authenticated %}
       <div class="mb-8">
         {% include "content/peer_review/_aihero_submit_link.html" %}
       </div>

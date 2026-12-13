@@ -323,7 +323,6 @@ class SelfPacedMiniBatchFlowTest(TestCase):
     def test_course_detail_renders_guide_link_with_configured_projects(self):
         self.client.logout()
         resp = self.client.get(reverse('course_detail', kwargs={'slug': self.course.slug}))
-        self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, reverse('self_paced_peer_review_guide'))
         self.assertContains(resp, 'data-testid="course-self-paced-peer-review"')
         self.assertContains(

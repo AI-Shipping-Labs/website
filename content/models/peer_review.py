@@ -128,6 +128,15 @@ class CourseProject(models.Model):
         return not self.is_self_paced and self.state == ProjectState.COMPLETED
 
 
+class ProjectSubmissionQuerySet(models.QuerySet):
+    def publicly_publishable(self):
+        """Submissions whose learner opted in to public publishing.
+
+        Any public listing or page built from submissions must start here.
+        """
+        return self.filter(publish_consent=True, publish_consent_at__isnull=False)
+
+
 class ProjectSubmission(models.Model):
     """A student's submitted project for a course."""
 
@@ -203,6 +212,20 @@ class ProjectSubmission(models.Model):
     batch_assigned_at = models.DateTimeField(null=True, blank=True)
     review_deadline = models.DateTimeField(null=True, blank=True)
     certificate_issued_at = models.DateTimeField(null=True, blank=True)
+    # Explicit opt-in to publish the project on public pages. Default is
+    # private; only new submissions that tick the box become publishable.
+    publish_consent = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text='Learner agreed to publish this project publicly.',
+    )
+    publish_consent_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When the learner gave publish consent; empty when withdrawn.',
+    )
+
+    objects = ProjectSubmissionQuerySet.as_manager()
 
     class Meta:
         constraints = [

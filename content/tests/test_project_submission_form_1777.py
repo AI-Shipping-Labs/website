@@ -738,3 +738,48 @@ class CommitPinningTest(_SharedFormCourseTest):
         response = self._update()
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self._submission().commit_id, FULL_SHA)
+
+
+class PublishConsentTest(_SharedFormCourseTest):
+    """Explicit opt-in to publish a submission publicly."""
+
+    submit_url = '/courses/shared-form/projects/first/submit'
+
+    def _post(self, **extra):
+        return self.client.post(self.submit_url, {
+            'github_link': GITHUB_URL, **extra,
+        })
+
+    def test_form_shows_unchecked_consent_checkbox_with_copy(self):
+        content = self.client.get(self.submit_url).content.decode()
+        self.assertRegex(
+            content, r'<input type="checkbox" name="publish_consent"(?![^>]*checked)',
+        )
+        self.assertIn('I agree to publish my project publicly', content)
+        self.assertIn('you build in public and get feedback', content)
+
+    def test_unchecked_saves_private(self):
+        self._post()
+        submission = ProjectSubmission.objects.get(user=self.user)
+        self.assertFalse(submission.publish_consent)
+        self.assertIsNone(submission.publish_consent_at)
+        self.assertFalse(ProjectSubmission.objects.publicly_publishable().exists())
+
+    def test_checked_stores_consent_and_timestamp(self):
+        self._post(publish_consent='on')
+        submission = ProjectSubmission.objects.get(user=self.user)
+        self.assertTrue(submission.publish_consent)
+        self.assertIsNotNone(submission.publish_consent_at)
+        self.assertEqual(ProjectSubmission.objects.publicly_publishable().get(), submission)
+
+    def test_resave_keeps_timestamp_and_uncheck_withdraws(self):
+        self._post(publish_consent='on')
+        first = ProjectSubmission.objects.get(user=self.user).publish_consent_at
+        self._post(publish_consent='on')
+        self.assertEqual(
+            ProjectSubmission.objects.get(user=self.user).publish_consent_at, first,
+        )
+        self._post()
+        submission = ProjectSubmission.objects.get(user=self.user)
+        self.assertFalse(submission.publish_consent)
+        self.assertIsNone(submission.publish_consent_at)

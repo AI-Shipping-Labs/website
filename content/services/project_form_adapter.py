@@ -32,7 +32,9 @@ shadow field. The view resolves the AISL cohort; the form writes the name.
 from community_base.coursework.models import ProjectState
 from community_base.coursework.project_forms import ProjectSubmissionForm
 from community_base.curriculum.models import Enrollment as CurriculumEnrollment
+from django import forms
 from django.db import transaction
+from django.utils import timezone
 
 from content.models.cohort import CohortEnrollment
 from content.models.peer_review import CourseProject, ProjectSubmission
@@ -155,6 +157,14 @@ class AislProjectSubmissionForm(ProjectSubmissionForm):
             # failing the shared required check.
             self.fields.pop('commit_id', None)
 
+    extra_fields_template = 'content/peer_review/_publish_consent_field.html'
+
+    publish_consent = forms.BooleanField(
+        required=False,
+        label='I agree to publish my project publicly',
+        widget=forms.CheckboxInput(attrs={'class': 'h-4 w-4 mt-1 flex-shrink-0'}),
+    )
+
     def _initial_from(self, submission, enrollment) -> dict:
         """Prefill from the AISL submission row (``project_url`` holds the link)."""
         initial = {}
@@ -166,6 +176,7 @@ class AislProjectSubmissionForm(ProjectSubmissionForm):
                     submission.learning_in_public_links or []
                 ),
                 'time_spent': submission.time_spent,
+                'publish_consent': submission.publish_consent,
             }
         name = ''
         if enrollment is not None:
@@ -244,6 +255,18 @@ class AislProjectSubmissionForm(ProjectSubmissionForm):
             self._save_certificate_name()
         self.submission = submission
         return submission, created
+
+    def apply_extra_fields(self, submission) -> None:
+        if 'publish_consent' not in self.data and not hasattr(self.data, 'getlist'):
+            # JSON API clients that predate the field keep the stored consent;
+            # an HTML form always signals an unticked box by omission.
+            return
+        agreed = bool(self.cleaned_data.get('publish_consent'))
+        if agreed and not submission.publish_consent:
+            submission.publish_consent_at = timezone.now()
+        elif not agreed:
+            submission.publish_consent_at = None
+        submission.publish_consent = agreed
 
     def _save_certificate_name(self) -> None:
         certificate_name = (self.cleaned_data.get('certificate_name') or '').strip()

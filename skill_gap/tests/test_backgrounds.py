@@ -26,6 +26,7 @@ DETAIL_FIXTURES = {
     'courses': (Course, {'status': 'published'}, 'content/course_detail.html'),
     'workshops': (Workshop, {'status': 'published'}, 'content/workshop_detail.html'),
     'projects': (Project, {'published': True}, 'content/project_detail.html'),
+    'student-projects': (None, {}, 'content/student_project_detail.html'),
 }
 INDEX_TEMPLATES = {
     '/sprints': 'content/sprints_index.html',
@@ -85,6 +86,8 @@ class NextActionUrlsResolveTest(TestCase):
             if url in INDEX_TEMPLATES:
                 continue
             model, extra, _ = DETAIL_FIXTURES[parts[0]]
+            if model is None:
+                continue
             kwargs = {'title': action['title'], 'slug': parts[1], **extra}
             if model in (Workshop, Project):
                 kwargs['date'] = timezone.now().date()

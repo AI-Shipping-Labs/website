@@ -86,7 +86,7 @@ backgrounds:
         why: Learn the deployment side - take an agent from prototype to a running service.
       - title: User Satisfaction Analyst Agent
         type: project
-        url: /projects/user-satisfaction-analyst-agent
+        url: /student-projects/user-satisfaction-analyst-agent
         why: An evaluation-minded agent project that plays to your strengths.
 
   ml-engineer:
@@ -120,7 +120,7 @@ backgrounds:
         why: Extend your evaluation practice to generation quality with LLM-as-judge.
       - title: Cybersecurity Disclosure Agent
         type: project
-        url: /projects/cybersecurity-disclosure-agent
+        url: /student-projects/cybersecurity-disclosure-agent
         why: A production-style RAG agent with cost and context monitoring to model your portfolio piece on.
 
   backend-engineer:

@@ -23,6 +23,7 @@ from django.shortcuts import render
 from accounts.oauth_context import get_oauth_provider_context
 from content.access import LEVEL_REGISTERED, build_gated_access_copy
 from content.models import Course, Project, Workshop
+from content.student_projects import get_student_project
 
 from ..backgrounds import action_type_badge, all_backgrounds, get_background
 
@@ -100,11 +101,17 @@ def _access_levels(actions):
     entry, so its card renders no access badge rather than a wrong one.
     """
     slugs_by_kind = {}
+    levels = {}
     for action in actions:
-        target = _detail_target(action['url'])
+        url = action['url']
+        parts = [segment for segment in url.split('/') if segment]
+        if len(parts) == 2 and parts[0] == 'student-projects':
+            if get_student_project(parts[1]) is not None:
+                levels[url] = 0
+            continue
+        target = _detail_target(url)
         if target:
             slugs_by_kind.setdefault(target[0], set()).add(target[1])
-    levels = {}
     for kind, slugs in slugs_by_kind.items():
         model, field = ACCESS_LEVEL_SOURCES[kind]
         for slug, level in model.objects.filter(slug__in=slugs).values_list('slug', field):

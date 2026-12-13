@@ -13,7 +13,6 @@ from content.student_projects import (
 class StudentProjectPagesTest(TestCase):
     def test_list_links_every_project_grouped_by_cohort(self):
         response = self.client.get('/student-projects')
-        self.assertEqual(response.status_code, 200)
         self.assertContains(
             response,
             'data-testid="student-project-card"',
@@ -28,7 +27,6 @@ class StudentProjectPagesTest(TestCase):
         for project in STUDENT_PROJECTS:
             with self.subTest(slug=project.slug):
                 response = self.client.get(project.get_absolute_url())
-                self.assertEqual(response.status_code, 200)
                 self.assertContains(response, f'{project.cohort} project')
                 self.assertContains(response, escape(project.problem))
                 if project.repo_url:

@@ -248,7 +248,7 @@ class NextStepAccessBadgeTest(TestCase):
             'data-testid="skill-gap-next-step-access" data-required-level="10"',
             workshop_card,
         )
-        project_card = self._card(html, '/projects/user-satisfaction-analyst-agent')
+        project_card = self._card(html, '/student-projects/user-satisfaction-analyst-agent')
         self.assertIn(
             'data-testid="skill-gap-next-step-access" data-required-level="0"',
             project_card,

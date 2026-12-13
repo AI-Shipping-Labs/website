@@ -304,7 +304,6 @@ class SelfPacedMiniBatchFlowTest(TestCase):
             'slug': self.course.slug,
             'attempt_slug': self.project.slug,
         }))
-        self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Mini-batch (2/4)')
         self.assertContains(resp, 'Who to review')
         self.assertContains(resp, 'Who reviewed you')
@@ -317,7 +316,6 @@ class SelfPacedMiniBatchFlowTest(TestCase):
         # Public article page works anonymously
         self.client.logout()
         guide = self.client.get(guide_url)
-        self.assertEqual(guide.status_code, 200)
         self.assertContains(guide, 'data-testid="guide-title"')
         self.assertContains(guide, 'peer review works')
         self.assertContains(guide, 'Mini-batches of 4')

@@ -121,6 +121,11 @@ class AiHeroBuildcampBlockTests(TestCase):
     def test_course_detail_shows_block_for_anonymous_visitor_on_aihero_only(self):
         response = self.client.get('/courses/aihero')
         self._assert_block_present(response)
+        html = response.content.decode('utf-8')
+        self.assertLess(
+            html.index('data-testid="aihero-buildcamp-next-step"'),
+            html.index('id="syllabus"'),
+        )
 
         other_response = self.client.get('/courses/other-course')
         self.assertNotContains(other_response, 'data-testid="aihero-buildcamp-next-step"')

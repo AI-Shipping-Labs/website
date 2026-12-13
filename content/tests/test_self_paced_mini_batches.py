@@ -317,5 +317,5 @@ class SelfPacedMiniBatchFlowTest(TestCase):
         self.client.logout()
         guide = self.client.get('/how-self-paced-peer-review-works')
         self.assertEqual(guide.status_code, 200)
-        self.assertContains(guide, 'How self-paced peer review works')
+        self.assertContains(guide, 'data-testid="guide-title"')
         self.assertContains(guide, 'Mini-batches of 4')

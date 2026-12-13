@@ -150,12 +150,11 @@ def attempt_reviews_context(user, course, project, now):
         ]
     reviews_done = sum(1 for review in assigned if review.is_complete)
     reviewed_enough = bool(assigned) and reviews_done == len(assigned)
-    if project.is_self_paced and submission is not None:
+    no_review_strategy = 'median'
+    if project.is_self_paced and submission is not None and submission.review_batch_id:
         from content.services.self_paced_batches import required_reviews_for_batch
 
         reviewed_enough = reviews_done >= required_reviews_for_batch(submission.review_batch)
-    no_review_strategy = 'median'
-    if project.is_self_paced:
         no_review_strategy = 'max'
     result = None
     if submission is not None:

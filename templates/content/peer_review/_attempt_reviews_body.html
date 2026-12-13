@@ -41,7 +41,7 @@
 <p class="mt-8 rounded-md border border-border bg-secondary/50 px-3 py-2 text-sm text-foreground" data-testid="peer-review-completed-notice">Review completed. Thanks for reviewing. Your results appear once the course team closes peer review.</p>
 {% endif %}
 
-{% if evaluation_rows %}
+{% if evaluation_rows and phase.key != 'feedback' %}
   {% if phase.reviews_pending or mini_batch and mini_batch.reviews_remaining %}
 <section class="mt-8" aria-labelledby="peer-evaluations-title" data-testid="peer-evaluations">
   <h2 id="peer-evaluations-title" class="mb-3 text-lg font-semibold text-foreground">Who to review</h2>

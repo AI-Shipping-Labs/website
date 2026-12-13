@@ -203,7 +203,7 @@ class SelfPacedCertificateTest(TestCase):
 
     def _complete_review_rows(self):
         submissions = []
-        for number in range(3):
+        for number in range(2):
             peer = User.objects.create_user(email=f'peer-{number}@test.com')
             submission = ProjectSubmission.objects.create(
                 user=peer, course=self.course, cohort=self.cohort,
@@ -232,13 +232,17 @@ class SelfPacedCertificateTest(TestCase):
         self.assertIsNone(certificate)
 
     def test_final_received_review_issues_certificate_without_unit_progress(self):
-        # Under mini-batch rules, finishing all 3 assigned reviews issues the
-        # certificate immediately without waiting for unit progress or incoming reviews.
-        self.own.reviews.update(is_complete=False)
-        cert = PeerReviewService.check_certificate_eligibility(
+        final = self.own.reviews.order_by('pk').last()
+        final.is_complete = False
+        final.save(update_fields=['is_complete'])
+        self.assertIsNone(PeerReviewService.check_certificate_eligibility(
             self.user, self.course, course_project=self.project,
-        )
-        self.assertIsNotNone(cert)
+        ))
+
+        final.is_complete = True
+        final.save(update_fields=['is_complete'])
+        PeerReviewService.check_and_update_submission_status(self.own)
+
         self.assertEqual(CourseCertificate.objects.filter(user=self.user).count(), 1)
 
     def test_unit_completion_records_progress_without_issuing_certificate(self):

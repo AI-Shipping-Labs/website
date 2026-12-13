@@ -120,41 +120,32 @@ class AiHeroBuildcampBlockTests(TestCase):
 
     def test_course_detail_shows_block_for_anonymous_visitor_on_aihero_only(self):
         response = self.client.get('/courses/aihero')
-        self.assertEqual(response.status_code, 200)
         self._assert_block_present(response)
 
         other_response = self.client.get('/courses/other-course')
-        self.assertEqual(other_response.status_code, 200)
         self.assertNotContains(other_response, 'data-testid="aihero-buildcamp-next-step"')
 
     def test_day7_and_certificate_units_show_block_for_aihero_only(self):
         self.client.force_login(self.user)
 
         day7_resp = self.client.get(self.day7_unit.get_absolute_url())
-        self.assertEqual(day7_resp.status_code, 200)
         self._assert_block_present(day7_resp)
 
         cert_resp = self.client.get(self.cert_unit.get_absolute_url())
-        self.assertEqual(cert_resp.status_code, 200)
         self._assert_block_present(cert_resp)
 
         day1_resp = self.client.get(self.day1_unit.get_absolute_url())
-        self.assertEqual(day1_resp.status_code, 200)
         self.assertNotContains(day1_resp, 'data-testid="aihero-buildcamp-next-step"')
 
         other_resp = self.client.get(self.other_day7_unit.get_absolute_url())
-        self.assertEqual(other_resp.status_code, 200)
         self.assertNotContains(other_resp, 'data-testid="aihero-buildcamp-next-step"')
 
     def test_public_certificate_page_shows_block_for_active_aihero_cert_only(self):
         resp = self.client.get(f'/certificates/{self.aihero_cert.id}')
-        self.assertEqual(resp.status_code, 200)
         self._assert_block_present(resp)
 
         revoked_resp = self.client.get(f'/certificates/{self.revoked_aihero_cert.id}')
-        self.assertEqual(revoked_resp.status_code, 200)
         self.assertNotContains(revoked_resp, 'data-testid="aihero-buildcamp-next-step"')
 
         other_resp = self.client.get(f'/certificates/{self.other_cert.id}')
-        self.assertEqual(other_resp.status_code, 200)
         self.assertNotContains(other_resp, 'data-testid="aihero-buildcamp-next-step"')

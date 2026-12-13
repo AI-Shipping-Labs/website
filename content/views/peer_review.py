@@ -253,6 +253,9 @@ def certificate_page(request, certificate_id):
         'certificate': certificate,
         'user': certificate.user,
         'course': certificate.course,
+        'show_aihero_buildcamp_block': (
+            certificate.course.slug == 'aihero' and not certificate.is_revoked
+        ),
     }
     return render(request, 'content/peer_review/certificate.html', context)
 

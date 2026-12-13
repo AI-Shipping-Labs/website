@@ -192,6 +192,10 @@
 
       {% include "content/_course_syllabus.html" %}
 
+      {% if show_aihero_buildcamp_block %}
+      {% include "content/_aihero_buildcamp_next_step.html" %}
+      {% endif %}
+
       <!-- Testimonials -->
       {% if testimonials %}
       <div class="mb-12">

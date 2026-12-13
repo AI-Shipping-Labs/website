@@ -479,6 +479,7 @@ def course_detail(request, slug):
         'takes_course': takes_course,
         'next_unit_for_user': next_unit_for_user,
         'course_enrollment_count': active_enrollment_count(course),
+        'show_aihero_buildcamp_block': course.slug == 'aihero',
     }
     # Issue #652: free-anon course detail surfaces render the inline
     # register card instead of the legacy "Sign Up Free" button. Pass
@@ -1361,6 +1362,9 @@ def _render_course_unit_detail(request, course, module, unit, *, route_step=None
     context.update(course_unit_service.build_homework_submission_context(
         user, unit, cohort=owned_cohort,
     ))
+    context['show_aihero_buildcamp_block'] = (
+        course.slug == 'aihero' and module.slug in ('day-7', 'certificate')
+    )
     if use_homework_steps and user.is_authenticated:
         context['homework_stepper'] = True
         context['homework_save_urls'] = {

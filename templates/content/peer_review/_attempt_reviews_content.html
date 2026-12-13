@@ -6,7 +6,7 @@
 {% if phase.key == 'feedback' %}
 {% elif phase.reviews_assigned and not phase.reviews_pending %}
 {% elif self_paced_project %}
-<p class="mt-2 text-sm text-muted-foreground" data-testid="peer-review-meta">Reviews remain open until completed</p>
+<p class="mt-2 text-sm text-muted-foreground" data-testid="peer-review-meta">Self-paced mini-batches of 4 · <a href="{% url 'self_paced_peer_review_guide' %}" class="text-accent hover:underline" data-testid="self-paced-guide-link">How self-paced peer review works</a></p>
 {% elif phase.deadline %}
 <p class="mt-2 text-sm text-muted-foreground" data-testid="peer-review-meta">{% if phase.deadline_kind == 'submission' %}Submissions{% else %}Reviews{% endif %} due <time class="font-medium text-foreground" datetime="{{ phase.deadline|schedule_instant }}" data-schedule-instant>{{ phase.deadline|schedule_datetime_local:schedule_timezone }}</time> <span data-schedule-zone-label>{{ schedule_timezone }}</span>{% if phase.deadline_overdue %} · overdue, still open{% endif %}</p>
 {% include "includes/timezone_notice.html" with viewer=request.user display_timezone=schedule_timezone timezone_login_next=request.get_full_path timezone_notice_class="mt-1" timezone_notice_subject="Deadline times" timezone_notice_explicit=schedule_can_localize timezone_notice_live_zone=schedule_can_localize only %}

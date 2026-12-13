@@ -57,17 +57,19 @@ class SelfPacedReviewBatchTest(TestCase):
             self.project,
         )
 
-        self.assertEqual(result, {'batched': 6, 'reviews_assigned': 12})
-        for submission in submissions[:6]:
+        # First 4 form a closed mini-batch (12 reviews); remaining 3 form an open 3/4 batch (6 reviews).
+        self.assertEqual(result, {'batched': 7, 'reviews_assigned': 18})
+        for submission in submissions[:4]:
+            submission.refresh_from_db()
+            self.assertEqual(submission.status, 'in_review')
+            self.assertIsNotNone(submission.review_deadline)
+            self.assertEqual(submission.reviews.count(), 3)
+        for submission in submissions[4:]:
             submission.refresh_from_db()
             self.assertEqual(submission.status, 'in_review')
             self.assertIsNone(submission.review_deadline)
             self.assertEqual(submission.reviews.count(), 2)
-        submissions[-1].refresh_from_db()
-        self.assertEqual(submissions[-1].status, 'submitted')
-        bodies = Notification.objects.values_list('body', flat=True)
-        self.assertEqual(len(bodies), 6)
-        self.assertTrue(all('remain open until completed' in body for body in bodies))
+        self.assertEqual(Notification.objects.count(), 16)
 
     def test_project_pools_are_isolated_and_idempotent(self):
         second = CourseProject.objects.create(
@@ -81,8 +83,13 @@ class SelfPacedReviewBatchTest(TestCase):
 
         result = PeerReviewService.form_batches_for_course(self.course)
 
-        self.assertEqual(result, {'batched': 0, 'reviews_assigned': 0})
-        self.assertFalse(PeerReview.objects.exists())
+        # Each project forms its own isolated 2/4 open mini-batch (2 reviews each).
+        self.assertEqual(result, {'batched': 4, 'reviews_assigned': 4})
+        self.assertEqual(PeerReview.objects.count(), 4)
+        self.assertEqual(
+            PeerReviewService.form_batches_for_course(self.course),
+            {'batched': 0, 'reviews_assigned': 0},
+        )
 
     def test_started_lifecycle_is_never_rebatched_after_status_drift(self):
         now = timezone.now()
@@ -98,7 +105,8 @@ class SelfPacedReviewBatchTest(TestCase):
             self.project,
         )
 
-        self.assertEqual(result, {'batched': 0, 'reviews_assigned': 0})
+        # Submissions 1 & 2 are excluded; 3 & 4 enter a 2/4 open mini-batch.
+        self.assertEqual(result, {'batched': 2, 'reviews_assigned': 2})
         assigned.refresh_from_db()
         reviewed.refresh_from_db()
         self.assertEqual(assigned.status, 'submitted')
@@ -155,7 +163,10 @@ class SelfPacedReviewTaskTest(TestCase):
 
         result = form_self_paced_review_batches()
 
-        self.assertEqual(result, {'batched': 2, 'reviews_assigned': 2})
+        self.assertEqual(
+            result,
+            {'batched': 2, 'reviews_assigned': 2, 'reminded': 0, 'expired': 0},
+        )
         self.assertEqual(active.submissions.filter(status='in_review').count(), 2)
         self.assertEqual(inactive.submissions.filter(status='submitted').count(), 2)
         self.assertEqual(disabled.submissions.filter(status='submitted').count(), 2)
@@ -192,7 +203,7 @@ class SelfPacedCertificateTest(TestCase):
 
     def _complete_review_rows(self):
         submissions = []
-        for number in range(2):
+        for number in range(3):
             peer = User.objects.create_user(email=f'peer-{number}@test.com')
             submission = ProjectSubmission.objects.create(
                 user=peer, course=self.course, cohort=self.cohort,
@@ -221,17 +232,13 @@ class SelfPacedCertificateTest(TestCase):
         self.assertIsNone(certificate)
 
     def test_final_received_review_issues_certificate_without_unit_progress(self):
-        final = self.own.reviews.order_by('pk').last()
-        final.is_complete = False
-        final.save(update_fields=['is_complete'])
-        self.assertIsNone(PeerReviewService.check_certificate_eligibility(
+        # Under mini-batch rules, finishing all 3 assigned reviews issues the
+        # certificate immediately without waiting for unit progress or incoming reviews.
+        self.own.reviews.update(is_complete=False)
+        cert = PeerReviewService.check_certificate_eligibility(
             self.user, self.course, course_project=self.project,
-        ))
-
-        final.is_complete = True
-        final.save(update_fields=['is_complete'])
-        PeerReviewService.check_and_update_submission_status(self.own)
-
+        )
+        self.assertIsNotNone(cert)
         self.assertEqual(CourseCertificate.objects.filter(user=self.user).count(), 1)
 
     def test_unit_completion_records_progress_without_issuing_certificate(self):

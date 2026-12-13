@@ -210,6 +210,14 @@ class ProjectSubmission(models.Model):
     )
     on_behalf_note = models.TextField(blank=True, default='', db_default='')
     batch_assigned_at = models.DateTimeField(null=True, blank=True)
+    review_batch = models.ForeignKey(
+        'content.PeerReviewBatch',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='submissions',
+    )
+    batch_position = models.PositiveSmallIntegerField(null=True, blank=True)
     review_deadline = models.DateTimeField(null=True, blank=True)
     certificate_issued_at = models.DateTimeField(null=True, blank=True)
     # Explicit opt-in to publish the project on public pages. Default is

@@ -43,6 +43,7 @@ from content.services.project_form_adapter import (
 )
 from content.services.project_phase import attempt_phase
 from content.services.project_reader import project_reader_context
+from content.services.self_paced_batches import join_self_paced_batch
 from content.views.peer_review import _require_course_access
 from events.services.display_time import should_use_browser_timezone
 
@@ -172,6 +173,9 @@ def _handle_attempt_submit(
         submission, _created = form.save()
     except ProjectSubmissionClosed as error:
         return HttpResponseForbidden(str(error))
+    if project.is_self_paced:
+        join_self_paced_batch(submission)
+        submission.refresh_from_db()
     context['commit_notice'] = form.commit_notice
     reader = project_reader_context(
         request, course, project, nav_page=AttemptNavPage(SUBMIT_PAGE),
@@ -258,11 +262,28 @@ def attempt_review_form(request, slug, attempt_slug, submission_id):
     return render(request, 'content/peer_review/review_form.html', context)
 
 
+def _is_review_open_for_user(project, user, now):
+    if not project.is_review_open(now):
+        return False
+    if not project.is_self_paced:
+        return True
+    own_sub = ProjectSubmission.objects.filter(
+        user=user, course_project=project,
+    ).select_related('review_batch').first()
+    if own_sub is None:
+        return True
+    if own_sub.review_batch is not None:
+        return own_sub.review_batch.is_review_open(now)
+    if own_sub.review_deadline is not None:
+        return now <= own_sub.review_deadline
+    return True
+
+
 @transaction.atomic
 def _autosave_draft(request, project, review):
     """JSON autosave of the form state; a submitted review is not changed."""
     project = CourseProject.objects.select_for_update().get(pk=project.pk)
-    if not project.is_review_open(timezone.now()):
+    if not _is_review_open_for_user(project, request.user, timezone.now()):
         return JsonResponse({'saved': False, 'error': 'closed'}, status=403)
     review.refresh_from_db(from_queryset=PeerReview.objects.select_for_update())
     saved = save_draft(review, project.evaluation_criteria, request.POST)
@@ -272,7 +293,7 @@ def _autosave_draft(request, project, review):
 @transaction.atomic
 def _complete_attempt_review(request, project, submission, review, context):
     project = CourseProject.objects.select_for_update().get(pk=project.pk)
-    if not project.is_review_open(timezone.now()):
+    if not _is_review_open_for_user(project, request.user, timezone.now()):
         context['error'] = 'Peer review is not open for this project.'
         return render(request, 'content/peer_review/review_form.html', context, status=403)
     review.refresh_from_db(from_queryset=PeerReview.objects.select_for_update())

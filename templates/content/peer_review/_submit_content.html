@@ -18,7 +18,7 @@
   {% if not deadline_passed or review_open and course_project.review_due_at %}{% include "includes/timezone_notice.html" with viewer=request.user display_timezone=schedule_timezone timezone_login_next=request.get_full_path timezone_notice_class="mt-1" timezone_notice_subject="Deadline times" timezone_notice_explicit=schedule_can_localize timezone_notice_live_zone=schedule_can_localize only %}{% endif %}
 </div>
 {% elif course_project %}
-<p class="text-sm text-muted-foreground" data-testid="peer-review-meta">No fixed deadline. Peer review starts once enough learners have submitted.</p>
+<p class="text-sm text-muted-foreground" data-testid="peer-review-meta">Rolling mini-batches of 4 · 7-day review deadline after batch closes · <a href="{% url 'self_paced_peer_review_guide' %}" class="text-accent hover:underline" data-testid="self-paced-guide-link">How self-paced peer review works</a></p>
 {% endif %}
 </div>
 

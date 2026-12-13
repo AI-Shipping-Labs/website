@@ -59,6 +59,7 @@ from content.views.peer_review import (
     project_submit,
     review_dashboard,
     review_form,
+    self_paced_peer_review_guide,
 )
 from content.views.product_shipping import product_shipping_hub
 from content.views.project_criteria_page import course_project_criteria
@@ -103,6 +104,11 @@ urlpatterns = [
     path('request-a-call', request_a_call, name='request_a_call'),
     path('sprints', sprints_index, name='sprints_index'),
     path('faq', faq, name='faq'),
+    path(
+        'how-self-paced-peer-review-works',
+        cache_anonymous_page()(self_paced_peer_review_guide),
+        name='self_paced_peer_review_guide',
+    ),
     path('blog', blog_list, name='blog_list'),
     path('blog/preview/<uuid:preview_token>', blog_preview, name='blog_preview'),
     path(

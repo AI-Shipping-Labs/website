@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load accounts_extras layout_components %}
+
+{% block title %}How self-paced peer review works | AI Shipping Labs{% endblock %}
+
+{% block body %}
+{% include "includes/header.html" %}
+<main class="min-h-screen pt-20 sm:pt-24" id="main-content" data-testid="self-paced-peer-review-guide">
+  <div class="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-16 lg:px-8">
+    <nav class="mb-6 text-sm text-muted-foreground" aria-label="Breadcrumb">
+      <a href="/courses" class="hover:text-foreground">Courses</a>
+      <span class="mx-2" aria-hidden="true">/</span>
+      <span class="text-foreground">How self-paced peer review works</span>
+    </nav>
+
+    <h1 class="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl" data-testid="guide-title">
+      How self-paced peer review works
+    </h1>
+    <p class="mt-3 text-lg leading-relaxed text-muted-foreground">
+      Self-paced cohorts in AI Hero and AI Engineering Buildcamp use rolling mini-batches of 4 learners so you can start reviewing right away without waiting for a fixed cohort schedule.
+    </p>
+
+    <div class="prose mt-8 max-w-none">
+      <h2>Mini-batches of 4</h2>
+      <p>
+        To earn your course certificate, you need to review 3 peers' projects. Instead of waiting for a large cohort deadline, each self-paced submission joins an open mini-batch of 4 learners. Every member in the mini-batch reviews the other 3 members.
+      </p>
+
+      <h2>Progressive reviews as members arrive</h2>
+      <ul>
+        <li><strong>1st member:</strong> You are placed first in a new mini-batch (1/4) and wait for the next learner to join.</li>
+        <li><strong>2nd member:</strong> You can immediately review the 1st member's project, and the 1st member receives an email and sees your project in their review list.</li>
+        <li><strong>3rd member:</strong> You immediately see both existing projects to review, and the first two members are notified to review yours.</li>
+        <li><strong>4th member:</strong> The mini-batch is full (4/4) and closes. Everyone has <strong>7 days</strong> from batch close to finish all 3 reviews.</li>
+      </ul>
+
+      <h2>7-day deadline and certificates</h2>
+      <p>
+        Once the 4th learner joins and closes the mini-batch, a 7-day review deadline begins for all 4 members.
+      </p>
+      <ul>
+        <li><strong>Early certificate:</strong> As soon as you complete all 3 reviews and your scoring is settled, your certificate is issued right away without waiting for the rest of the week.</li>
+        <li><strong>Missed deadline:</strong> If you do not complete all 3 reviews within the 7-day window, you are not eligible for a certificate.</li>
+      </ul>
+
+      <h2>Scoring rules</h2>
+      <ul>
+        <li>Your project score is the <strong>median</strong> of the reviews you receive for each evaluation criterion.</li>
+        <li>If you complete all 3 of your assigned reviews before the deadline but nobody reviews your project, you receive the <strong>maximum score</strong>.</li>
+      </ul>
+
+      <h2>Airbnb-style feedback and reminders</h2>
+      <p>
+        Just like Airbnb reviews, feedback on your project stays locked until you complete your own 3 reviews (or until the 7-day deadline passes). You will receive email notifications when a new member joins your mini-batch, when the batch closes with your deadline, when a review is received (only if you still owe reviews), when your deadline is approaching, and when your certificate is issued. Members who have already finished all 3 reviews never receive reminder emails.
+      </p>
+    </div>
+
+    <div class="mt-10 flex flex-wrap gap-3 border-t border-border pt-6">
+      <a href="/courses/aihero" class="{% button_classes 'secondary' size='md' %}">AI Hero</a>
+      <a href="/courses/ai-buildcamp" class="{% button_classes 'secondary' size='md' %}">AI Engineering Buildcamp</a>
+    </div>
+  </div>
+</main>
+{% include "includes/footer.html" %}
+{% endblock %}

@@ -1,6 +1,20 @@
 {% load accounts_extras member_badges member_empty_state schedule_tags %}
-{% if phase.reviews_assigned and phase.reviews_pending and phase.key != 'feedback' %}
-<div class="mt-6 rounded-md border px-4 py-3 text-sm {% if phase.certificate_blocked %}border-yellow-500/30 bg-yellow-500/10{% else %}border-green-500/30 bg-green-500/10{% endif %}" data-testid="peer-review-certificate-requirement" data-blocked="{% if phase.certificate_blocked %}true{% else %}false{% endif %}">
+{% if mini_batch %}
+{% include "content/peer_review/_mini_batch_status.html" %}
+{% endif %}
+
+{% if mini_batch and mini_batch.deadline_missed %}
+<div class="mt-6 rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm" data-testid="peer-review-deadline-missed">
+  <p class="font-medium text-red-700 dark:text-red-400">Review deadline missed</p>
+  <p class="mt-1 text-foreground">The 7-day deadline passed. You completed {{ mini_batch.reviews_done }} of {{ mini_batch.required_reviews }} required reviews, so you are not eligible for a certificate.</p>
+</div>
+{% elif mini_batch and mini_batch.reviews_remaining %}
+<div class="mt-6 rounded-md border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm" data-testid="peer-review-certificate-requirement" data-blocked="true">
+  <p class="font-medium text-foreground">Complete {{ mini_batch.required_reviews }} peer reviews to earn your certificate.</p>
+  <p class="mt-1 text-muted-foreground" data-testid="peer-review-progress">{{ mini_batch.reviews_done }} of {{ mini_batch.required_reviews }} complete</p>
+</div>
+{% elif phase.reviews_assigned and phase.reviews_pending and phase.key != 'feedback' %}
+<div class="mt-6 rounded-md border {% if phase.certificate_blocked %}border-yellow-500/30 bg-yellow-500/10{% else %}border-green-500/30 bg-green-500/10{% endif %} px-4 py-3 text-sm" data-testid="peer-review-certificate-requirement" data-blocked="{% if phase.certificate_blocked %}true{% else %}false{% endif %}">
   <p class="font-medium text-foreground">Complete all {{ phase.reviews_assigned }} reviews to be eligible for your certificate.</p>
   <p class="mt-1 text-muted-foreground" data-testid="peer-review-progress">{{ phase.reviews_done }} of {{ phase.reviews_assigned }} complete</p>
 </div>
@@ -27,9 +41,10 @@
 <p class="mt-8 rounded-md border border-border bg-secondary/50 px-3 py-2 text-sm text-foreground" data-testid="peer-review-completed-notice">Review completed. Thanks for reviewing. Your results appear once the course team closes peer review.</p>
 {% endif %}
 
-{% if evaluation_rows and phase.reviews_pending and phase.key != 'feedback' %}
+{% if evaluation_rows %}
+  {% if phase.reviews_pending or mini_batch and mini_batch.reviews_remaining %}
 <section class="mt-8" aria-labelledby="peer-evaluations-title" data-testid="peer-evaluations">
-  <h2 id="peer-evaluations-title" class="mb-3 text-lg font-semibold text-foreground">Assigned reviews</h2>
+  <h2 id="peer-evaluations-title" class="mb-3 text-lg font-semibold text-foreground">Who to review</h2>
   <ul class="divide-y divide-border">
     {% for row in evaluation_rows %}
     <li>
@@ -43,8 +58,21 @@
   {% if not review_open %}<p class="mt-3 text-sm text-muted-foreground" data-testid="peer-review-form-closed">The peer review form is closed.</p>{% endif %}
   {% if review_open and phase.reviews_pending %}<a href="{{ next_pending_url }}" class="{% button_classes 'primary' extra='mt-4 w-full sm:w-auto' %}" data-testid="peer-review-continue">Continue reviews</a>{% endif %}
 </section>
+  {% endif %}
+{% endif %}
+
+{% if mini_batch %}
+<section class="mt-8" aria-labelledby="mini-batch-received-title" data-testid="mini-batch-received">
+  <h2 id="mini-batch-received-title" class="text-lg font-semibold text-foreground">Who reviewed you</h2>
+  <p class="mt-1 text-sm text-muted-foreground" data-testid="mini-batch-received-count">{{ mini_batch.received_count }} of {{ mini_batch.required_reviews }} peer review{{ mini_batch.required_reviews|pluralize }} received.</p>
+  {% if not mini_batch.feedback_unlocked %}
+  <p class="mt-3 rounded-md border border-border bg-secondary/50 px-3 py-2 text-sm text-foreground" data-testid="mini-batch-feedback-locked">Complete your {{ mini_batch.required_reviews }} peer reviews (or wait until the deadline) to unlock your feedback and scores.</p>
+  {% endif %}
+</section>
 {% endif %}
 
 {% if phase.key == 'feedback' %}
-{% include "content/peer_review/_attempt_results.html" %}
+  {% if not mini_batch or mini_batch.feedback_unlocked %}
+    {% include "content/peer_review/_attempt_results.html" %}
+  {% endif %}
 {% endif %}

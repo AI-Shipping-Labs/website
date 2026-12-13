@@ -84,6 +84,15 @@ def _phase_key(project, submission, done, assigned, now):
         return _dated_phase_key(project, submission, assigned)
     if submission is None:
         return SUBMIT
+    if getattr(submission, 'review_batch_id', None) is not None:
+        from content.services.self_paced_batches import required_reviews_for_batch
+
+        required = required_reviews_for_batch(submission.review_batch)
+        if done >= required or not submission.review_batch.is_review_open(now):
+            return FEEDBACK
+        if assigned:
+            return REVIEW
+        return WAITING
     if assigned:
         return REVIEW if done < assigned else FEEDBACK
     return WAITING
@@ -93,6 +102,13 @@ def _results_final(project, submission, done, assigned, now):
     if submission is None:
         return False
     if project.is_self_paced:
+        if getattr(submission, 'review_batch_id', None) is not None:
+            from content.services.self_paced_batches import required_reviews_for_batch
+
+            required = required_reviews_for_batch(submission.review_batch)
+            if not submission.review_batch.is_review_open(now):
+                return True
+            return done >= required and submission.status in FINAL_SUBMISSION_STATUSES
         return done == assigned and submission.status in FINAL_SUBMISSION_STATUSES
     return project.state == ProjectState.COMPLETED
 
@@ -123,8 +139,13 @@ def _badge(project, key, has_submission, done, assigned, final, result):
     return 'review', 'Review'
 
 
-def _deadline(project, key, now):
-    if project.is_self_paced or key == MISSED:
+def _deadline(project, key, now, submission=None):
+    if project.is_self_paced:
+        deadline = getattr(submission, 'review_deadline', None)
+        if deadline is not None:
+            return deadline, 'review'
+        return None, ''
+    if key == MISSED:
         return None, ''
     if key == SUBMIT:
         return project.submission_due_at, 'submission'
@@ -185,7 +206,7 @@ def attempt_phase(project, submission, assigned_reviews, now, result=None):
     final = _results_final(project, submission, done, assigned, now)
     has_submission = submission is not None
     badge_key, badge_label = _badge(project, key, has_submission, done, assigned, final, result)
-    deadline, deadline_kind = _deadline(project, key, now)
+    deadline, deadline_kind = _deadline(project, key, now, submission=submission)
     overdue = deadline is not None and deadline <= now
     action_url_name, action_label = _action(project, key, has_submission, done, assigned)
     return AttemptPhase(

@@ -1147,7 +1147,16 @@ def _resolve_onboarding_submitted_context(delivery, context):
     resolve_onboarding_submitted_context(delivery, context)
 
 
+def _resolve_raw_transactional_context(delivery, context):
+    from content.services.self_paced_notifications import (  # noqa: PLC0415
+        resolve_self_paced_mail_context,
+    )
+
+    resolve_self_paced_mail_context(delivery, context)
+
+
 _PURPOSE_CONTEXT_RESOLVERS = {
+    "raw_transactional": _resolve_raw_transactional_context,
     "account_email_change_confirm": _resolve_email_change_confirm,
     "account_email_changed_notice": _resolve_email_changed_notice,
     "account_deletion_request": _resolve_privacy_studio_url,

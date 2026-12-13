@@ -1,0 +1,39 @@
+{% load member_badges schedule_tags %}
+<section class="mt-6 rounded-lg border border-border bg-card p-4 sm:p-5" aria-labelledby="mini-batch-title" data-testid="mini-batch-status">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 id="mini-batch-title" class="text-base font-semibold text-foreground">Mini-batch ({{ mini_batch.member_count }}/{{ mini_batch.max_size }})</h2>
+    {% if mini_batch.is_expired %}
+      {% member_status_badge "Deadline passed" tone="muted" testid="mini-batch-state-badge" %}
+    {% elif mini_batch.is_closed %}
+      {% member_status_badge "Closed · 4/4" tone="info" testid="mini-batch-state-badge" %}
+    {% else %}
+      {% member_status_badge "Open · waiting for peers" tone="warning" testid="mini-batch-state-badge" %}
+    {% endif %}
+  </div>
+
+  {% if mini_batch.review_deadline %}
+  <p class="mt-2 text-sm text-muted-foreground" data-testid="mini-batch-deadline">
+    <span class="font-medium text-foreground">{{ mini_batch.deadline_countdown }}</span>
+    <span aria-hidden="true"> · </span>
+    Due <time datetime="{{ mini_batch.review_deadline|schedule_instant }}" data-schedule-instant>{{ mini_batch.review_deadline|schedule_datetime_local:schedule_timezone }}</time>
+    <span data-schedule-zone-label>{{ schedule_timezone }}</span>
+  </p>
+  {% else %}
+  <p class="mt-2 text-sm text-muted-foreground" data-testid="mini-batch-open-note">
+    Reviews open progressively as learners join. The 7-day deadline starts once the 4th learner joins.
+  </p>
+  {% endif %}
+
+  <ul class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="mini-batch-members">
+    {% for member in mini_batch.members %}
+    <li class="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm {% if not member.joined %}text-muted-foreground{% else %}text-foreground{% endif %}" data-testid="mini-batch-member">
+      <span class="min-w-0 truncate">{{ member.position }}. {{ member.label }}</span>
+      {% if member.joined %}
+        {% member_status_badge "Joined" tone="success" %}
+      {% else %}
+        {% member_status_badge "Open slot" tone="muted" %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>

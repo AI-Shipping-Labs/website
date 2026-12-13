@@ -14,6 +14,7 @@ from .interview_company import *
 from .marketing_page import *
 from .mixins import *
 from .peer_review import *
+from .peer_review_batch import *
 from .project import *
 from .site_config import *
 from .tag_rule import *

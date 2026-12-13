@@ -108,35 +108,11 @@ def _form_legacy_self_paced_batch(course, assign_reviews, summary):
         _add(summary, submissions, assign_reviews(course, submissions))
 
 
-def form_self_paced_project_batches(project, assign_reviews):
-    """Assign complete, oldest-first microbatches for one self-paced attempt."""
-    summary = {'batched': 0, 'reviews_assigned': 0}
-    if not project.course.peer_review_enabled:
-        return summary
-    configured_count = project.peer_review_count or project.course.peer_review_count
-    batch_size = configured_count + 1
-    with transaction.atomic():
-        waiting = list(
-            ProjectSubmission.objects.select_for_update(of=('self',)).filter(
-                course=project.course,
-                course_project=project,
-                cohort=project.cohort,
-                status='submitted',
-                batch_assigned_at__isnull=True,
-                reviews__isnull=True,
-                user__cohort_enrollments__cohort=project.cohort,
-            ).order_by('submitted_at', 'pk')
-        )
-        while len(waiting) >= batch_size:
-            submissions, waiting = waiting[:batch_size], waiting[batch_size:]
-            reviews = assign_reviews(
-                project.course,
-                submissions,
-                project=project,
-                no_deadline=True,
-            )
-            _add(summary, submissions, reviews)
-    return summary
+def form_self_paced_project_batches(project, assign_reviews=None):
+    """Assign unbatched submissions into progressive mini-batches of 4."""
+    from content.services.self_paced_batches import form_self_paced_mini_batches
+
+    return form_self_paced_mini_batches(project)
 
 
 def form_course_batches(course, assign_reviews, form_dated_batch):

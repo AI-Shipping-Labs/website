@@ -105,9 +105,28 @@ def _review_received_context(course, project):
     }
 
 
+def _author_owes_self_paced_reviews(submission):
+    """Airbnb-style gate: only remind self-paced authors who still owe reviews."""
+    project = submission.course_project
+    if project is None or not project.is_self_paced:
+        return True
+    from content.models import PeerReview
+    from content.services.self_paced_batches import required_reviews_for_batch
+
+    required = required_reviews_for_batch(submission.review_batch)
+    done = PeerReview.objects.filter(
+        reviewer=submission.user,
+        submission__course_project=project,
+        is_complete=True,
+    ).count()
+    return done < required
+
+
 def notify_review_received(review):
     """Queue the coursework.review_received email for the submission author."""
     submission = review.submission
+    if not _author_owes_self_paced_reviews(submission):
+        return None
     user = submission.user
     if not (getattr(user, 'email', '') or '').strip():
         return None

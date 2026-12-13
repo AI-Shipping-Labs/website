@@ -117,10 +117,12 @@ def _chosen(criterion, options, score, reviewers):
     return (max(matches, key=lambda i: options[i]['votes']),)
 
 
-def _criterion_result(criterion, score_dicts):
+def _criterion_result(criterion, score_dicts, no_review_strategy='median'):
     if score_dicts:
         points = [criterion_points(criterion, s) for s in score_dicts]
         score = math.ceil(statistics.median(points))
+    elif no_review_strategy == 'max':
+        score = max_points(criterion)
     else:
         score = default_criterion_score(criterion)
     options = _votes(criterion, score_dicts)
@@ -133,12 +135,21 @@ def _criterion_result(criterion, score_dicts):
     )
 
 
-def project_result(criteria, reviews, passing_score=0, reviewed_enough=True):
+def project_result(
+    criteria,
+    reviews,
+    passing_score=0,
+    reviewed_enough=True,
+    no_review_strategy='median',
+):
     """Score one submission from its complete reviews; None without criteria."""
     if not criteria:
         return None
     score_dicts = [review.criteria_scores or {} for review in reviews]
-    rows = tuple(_criterion_result(c, score_dicts) for c in criteria)
+    rows = tuple(
+        _criterion_result(c, score_dicts, no_review_strategy=no_review_strategy)
+        for c in criteria
+    )
     total = sum(row.score for row in rows)
     passed = None
     if passing_score > 0:

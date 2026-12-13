@@ -208,12 +208,12 @@ class PeerReviewService:
         )
 
     @staticmethod
-    def check_certificate_eligibility(user, course, course_project=None):
+    def check_certificate_eligibility(user, course, course_project=None, *, now=None):
         """Issue a certificate for completed project work in the review workflow."""
         if CourseCertificate.objects.filter(user=user, course=course).exists():
             return None
         submission = PeerReviewService._qualifying_submission(
-            user, course, course_project,
+            user, course, course_project, now=now,
         )
         if submission is None:
             return None
@@ -245,24 +245,30 @@ class PeerReviewService:
         except Exception:
             logger.exception('Failed to send certificate notification')
 
+        if submission.course_project and submission.course_project.is_self_paced:
+            from content.services.self_paced_notifications import (
+                notify_self_paced_certificate_issued,
+            )
+            notify_self_paced_certificate_issued(certificate, submission)
+
         return certificate
 
     @staticmethod
-    def _qualifying_submission(user, course, course_project):
+    def _qualifying_submission(user, course, course_project, *, now=None):
         submissions = ProjectSubmission.objects.filter(
             user=user, course=course,
-        ).select_related('course_project', 'course_project__cohort')
+        ).select_related('course_project', 'course_project__cohort', 'review_batch')
         if course_project is not None:
             submissions = submissions.filter(course_project=course_project)
         for submission in submissions.order_by('submitted_at', 'pk'):
             if _uses_attempt_certificate_issuance(course, submission.course_project):
                 continue
-            if PeerReviewService._reviews_complete(user, course, submission):
+            if PeerReviewService._reviews_complete(user, course, submission, now=now):
                 return submission
         return None
 
     @staticmethod
-    def _reviews_complete(user, course, submission):
+    def _reviews_complete(user, course, submission, *, now=None):
         assigned = PeerReview.objects.filter(
             reviewer=user,
             submission__course=course,
@@ -273,19 +279,45 @@ class PeerReviewService:
         criteria = _criteria(submission)
         assigned = settle_completion(assigned, criteria)
         received = settle_completion(received, criteria)
+        if project and project.is_self_paced:
+            return PeerReviewService._self_paced_reviews_complete(
+                course, submission, assigned, received, criteria, now=now,
+            )
         if not all(r.is_complete for r in assigned):
             return False
         if not received or not all(r.is_complete for r in received):
             return False
-        if not project or not project.is_self_paced:
-            return True
-        required = project.peer_review_count or course.peer_review_count
-        if len(assigned) < required or len(received) < required:
-            return False
-        if course.project_passing_score > 0:
-            result = project_result(criteria, received, course.project_passing_score)
-            return result is not None and result.passed is True
         return True
+
+    @staticmethod
+    def _self_paced_reviews_complete(
+        course, submission, assigned, received, criteria, *, now=None,
+    ):
+        from content.services.self_paced_batches import required_reviews_for_batch
+
+        required = required_reviews_for_batch(submission.review_batch)
+        done_reviews = [r for r in assigned if r.is_complete]
+        if len(done_reviews) < required:
+            return False
+        deadline = submission.review_deadline
+        if deadline is not None:
+            current = now or timezone.now()
+            for review in done_reviews[:required]:
+                finished_at = review.completed_at or current
+                if finished_at > deadline:
+                    return False
+        passing = course.project_passing_score or 0
+        if passing <= 0 or not criteria:
+            return True
+        batch = submission.review_batch
+        batch_expired = batch is not None and not batch.is_review_open(now)
+        completed_received = [r for r in received if r.is_complete]
+        if len(completed_received) < required and not batch_expired:
+            return False
+        result = project_result(
+            criteria, completed_received, passing, True, no_review_strategy='max',
+        )
+        return result is not None and result.passed is True
 
     @staticmethod
     def issue_certificates_for_course(course):

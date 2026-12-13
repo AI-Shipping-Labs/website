@@ -67,6 +67,9 @@
       {% endif %}
     {% elif section == 'projects' %}
       <h2 id="course-projects-heading" class="sr-only">Projects</h2>
+      {% if self_paced_view %}
+      <p class="mb-4 text-sm text-muted-foreground">Self-paced peer reviews use rolling mini-batches of 4 with a 7-day deadline once full. <a href="{% url 'self_paced_peer_review_guide' %}" class="text-accent hover:underline" data-testid="self-paced-guide-link">How self-paced peer review works</a></p>
+      {% endif %}
       {% if course.slug == 'aihero' %}
       <section class="{% include 'content/_info_card_classes.html' %} bg-card" aria-labelledby="aihero-project-heading">
         {% section_header 'AI Hero course project' level=3 heading_id='aihero-project-heading' subtitle='Submit your finished project any time to get your certificate.' extra='mb-4' %}

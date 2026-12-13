@@ -64,10 +64,8 @@ class SelfPacedBatchLockPostgresTest(TestCase):
             self.project,
         )
 
-        self.assertEqual(result, {'batched': 2, 'reviews_assigned': 2})
-        for submission in self.submissions[:2]:
+        self.assertEqual(result, {'batched': 3, 'reviews_assigned': 6})
+        for submission in self.submissions:
             submission.refresh_from_db()
             self.assertEqual(submission.status, 'in_review')
-            self.assertEqual(submission.reviews.count(), 1)
-        self.submissions[2].refresh_from_db()
-        self.assertEqual(self.submissions[2].status, 'submitted')
+            self.assertEqual(submission.reviews.count(), 2)

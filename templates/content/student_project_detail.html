@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load seo_tags %}
+{% load accounts_extras seo_tags static %}
 
 {% block title %}{{ project.title }} | Student projects | AI Shipping Labs{% endblock %}
 {% block meta_description %}{{ project.tagline }}{% endblock %}
@@ -24,22 +24,29 @@
         <div class="mt-6 flex flex-wrap gap-3">
           {% if project.demo_url %}
           <a href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer"
-             class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent/50 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+             class="{% button_classes 'primary' %}"
              data-testid="student-project-demo-link">
-            <i data-lucide="external-link" class="h-4 w-4"></i>
+            <i data-lucide="external-link" class="h-4 w-4" aria-hidden="true"></i>
             {{ project.demo_label }}
           </a>
           {% endif %}
           {% if project.repo_url %}
           <a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer"
-             class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent/50 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+             class="{% if project.demo_url %}{% button_classes 'secondary' %}{% else %}{% button_classes 'primary' %}{% endif %}"
              data-testid="student-project-repo-link">
-            <i data-lucide="code" class="h-4 w-4"></i>
+            <i data-lucide="code" class="h-4 w-4" aria-hidden="true"></i>
             Source code
           </a>
           {% endif %}
         </div>
       </header>
+
+      {% if project.screenshot %}
+      <img src="{% static project.screenshot_path %}" alt="{{ project.screenshot.alt }}"
+           width="{{ project.screenshot.width }}" height="{{ project.screenshot.height }}" decoding="async"
+           class="mb-12 h-auto w-full rounded-lg border border-border"
+           data-testid="student-project-screenshot">
+      {% endif %}
 
       <dl class="mb-12 grid grid-cols-3 gap-3 sm:gap-4" data-testid="student-project-facts">
         {% for fact in project.facts %}

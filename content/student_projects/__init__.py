@@ -6,7 +6,9 @@ from .cohort2_part2 import COHORT_2_PART_2
 from .cohort3_part1 import COHORT_3_PART_1
 from .cohort3_part2 import COHORT_3_PART_2
 from .cohort3_part3 import COHORT_3_PART_3
-from .cohort4 import COHORT_4_PROJECTS
+from .cohort4 import COHORT_4_PART_1
+from .cohort4_part2 import COHORT_4_PART_2
+from .cohort4_part3 import COHORT_4_PART_3
 from .models import (
     COHORT_NAME,
     COHORT_ORDER,
@@ -21,6 +23,7 @@ from .models import (
 COHORT_3_PROJECTS = COHORT_3_PART_1 + COHORT_3_PART_2 + COHORT_3_PART_3
 COHORT_2_PROJECTS = COHORT_2_PART_1 + COHORT_2_PART_2
 COHORT_1_PROJECTS = COHORT_1_PART_1 + COHORT_1_PART_2
+COHORT_4_PROJECTS = COHORT_4_PART_1 + COHORT_4_PART_2 + COHORT_4_PART_3
 
 STUDENT_PROJECTS = (
     COHORT_4_PROJECTS

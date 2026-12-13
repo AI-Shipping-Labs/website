@@ -4,13 +4,13 @@ Reusable course/workshop preview media.
 Expected context:
   preview_cover_url, preview_title, preview_label, preview_icon, preview_testid,
   preview_access_label, preview_instructor, preview_date, preview_tags,
-  preview_image_loading, preview_decorative_fallback
+  preview_image_alt, preview_image_loading, preview_decorative_fallback
 {% endcomment %}
 <div class="aspect-video w-full overflow-hidden bg-muted" data-testid="{{ preview_testid }}">
   {% if preview_cover_url %}
   <img
     src="{{ preview_cover_url }}"
-    alt="Cover image for {{ preview_title }}"
+    alt="{% if preview_image_alt %}{{ preview_image_alt }}{% else %}Cover image for {{ preview_title }}{% endif %}"
     loading="{{ preview_image_loading|default:'lazy' }}"
     decoding="async"
     class="h-full w-full object-cover transition-transform group-hover:scale-105"

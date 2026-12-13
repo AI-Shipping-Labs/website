@@ -1,9 +1,10 @@
 """AI Engineering Buildcamp Cohort 4 showcase projects."""
-from .models import Fact, StudentProject
+from .models import Fact, Screenshot, StudentProject
 
-COHORT_4_PROJECTS = (
+COHORT_4_PART_1 = (
     StudentProject(
         slug='ecofate',
+        screenshot=Screenshot(1440, 840, 'Exposure risk cards, a facility map, and an assessment summary for benzene near Houston'),
         title='EcoFate',
         tagline=(
             'Ask about a chemical, a place or a facility and get a '
@@ -53,6 +54,7 @@ COHORT_4_PROJECTS = (
     ),
     StudentProject(
         slug='blues-lick-finder',
+        screenshot=Screenshot(914, 980, 'Chat ranking three guitar lessons for Freddie King’s Hide Away'),
         title='Blues Lick Finder',
         tagline=(
             'An agent that finds well-taught blues guitar lessons and '
@@ -99,6 +101,7 @@ COHORT_4_PROJECTS = (
     ),
     StudentProject(
         slug='audio-angel',
+        screenshot=Screenshot(1440, 925, 'Flagged words with review controls above a timestamped audio transcript'),
         title='Audio Angel',
         tagline=(
             'Tell your music player what you want to avoid and it edits the '
@@ -148,6 +151,7 @@ COHORT_4_PROJECTS = (
     ),
     StudentProject(
         slug='safe-change-agent',
+        screenshot=Screenshot(1243, 980, 'Chat response tracing ClaimAccepted through the codebase with file and line references'),
         title='Safe Change Agent',
         tagline=(
             'Understand an unfamiliar AWS serverless codebase before you '
@@ -198,6 +202,7 @@ COHORT_4_PROJECTS = (
     ),
     StudentProject(
         slug='assay',
+        screenshot=Screenshot(1440, 970, 'Evaluation screen with a take-home pay breakdown and tool validation metrics'),
         title='Assay',
         tagline=(
             'A financial planning assistant where every figure is checked '

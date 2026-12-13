@@ -11,39 +11,24 @@
   <section class="py-8 sm:py-16 lg:py-24">
     <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
       <div class="mb-12 max-w-3xl">
-        <p class="text-sm font-medium uppercase tracking-widest text-accent">{{ course_name }} · Cohorts 1–4</p>
+        <p class="text-sm font-medium uppercase tracking-widest text-accent">{{ course_name }}</p>
         <h1 class="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl" style="text-wrap: balance;">Student projects</h1>
         <p class="mt-4 text-lg leading-relaxed text-muted-foreground">
-          Real AI agent applications built by learners as the capstone of the course. Each page shows the problem, what was built, how it works and where to find the code.
+          Explore the AI applications that learners built for their capstone projects.
         </p>
       </div>
 
-      <div class="space-y-14">
+      <div class="space-y-12">
         {% for cohort_label, cohort_projects in cohort_groups %}
-        <section aria-labelledby="cohort-{{ forloop.counter }}">
-          <div class="mb-6 flex items-baseline justify-between border-b border-border pb-3">
-            <h2 id="cohort-{{ forloop.counter }}" class="text-xl font-semibold tracking-tight text-foreground">{{ cohort_label }}</h2>
+        <section class="scroll-mt-24" aria-labelledby="{{ cohort_label|slugify }}" id="{{ cohort_label|slugify }}-projects">
+          <div class="mb-6 flex items-baseline justify-between gap-3">
+            <h2 id="{{ cohort_label|slugify }}" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ cohort_label }}</h2>
             <span class="text-sm text-muted-foreground">{{ cohort_projects|length }} project{{ cohort_projects|length|pluralize }}</span>
           </div>
-          <ul class="grid gap-6 md:grid-cols-2" data-testid="student-projects-grid">
+          <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="student-projects-grid">
             {% for project in cohort_projects %}
             <li>
-              <a href="{{ project.get_absolute_url }}"
-                 class="group flex h-full flex-col rounded-lg border border-border bg-card p-6 transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                 data-testid="student-project-card">
-                <h3 class="text-lg font-semibold text-foreground group-hover:text-accent">{{ project.title }}</h3>
-                <p class="mt-1 text-sm text-muted-foreground">by {{ project.author }}</p>
-                <p class="mt-3 text-base leading-relaxed text-muted-foreground">{{ project.tagline }}</p>
-                <ul class="mt-4 flex flex-wrap gap-2" aria-label="Stack">
-                  {% for item in project.stack|slice:":4" %}
-                  <li class="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">{{ item }}</li>
-                  {% endfor %}
-                </ul>
-                <span class="mt-5 inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-accent">
-                  Read the project
-                  <i data-lucide="arrow-right" class="h-4 w-4"></i>
-                </span>
-              </a>
+              {% include "content/_content_card.html" with project=project card_url=project.get_absolute_url card_testid="student-project-card-container" card_anchor_testid="student-project-card" card_body_template="content/_student_project_card_body.html" card_media_template="content/_student_project_card_media.html" only %}
             </li>
             {% endfor %}
           </ul>

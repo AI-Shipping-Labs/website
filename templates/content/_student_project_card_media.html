@@ -1,0 +1,5 @@
+{% load static %}
+{% if project.screenshot %}
+  {% static project.screenshot_path as screenshot_url %}
+  {% include "content/_content_preview.html" with preview_cover_url=screenshot_url preview_title=project.title preview_icon="rocket" preview_testid="student-project-preview" preview_image_alt=project.screenshot.alt preview_decorative_fallback=True only %}
+{% endif %}

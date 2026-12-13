@@ -34,6 +34,13 @@ class Fact:
 
 
 @dataclass(frozen=True)
+class Screenshot:
+    width: int
+    height: int
+    alt: str
+
+
+@dataclass(frozen=True)
 class StudentProject:
     slug: str
     title: str
@@ -51,6 +58,12 @@ class StudentProject:
     tags: tuple = field(default_factory=tuple)
     cohort: str = COHORT_NAME
     source: str = ''
+    screenshot: Screenshot | None = None
 
     def get_absolute_url(self):
         return f'/student-projects/{self.slug}'
+
+    @property
+    def screenshot_path(self):
+        cohort_directory = self.cohort.lower().replace(' ', '-')
+        return f'images/student-projects/{cohort_directory}/{self.slug}.webp'

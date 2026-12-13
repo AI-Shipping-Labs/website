@@ -442,6 +442,11 @@ def course_detail(request, slug):
             course, user, self_paced_view,
         )
 
+    has_self_paced_cohort = course.aisl_cohorts.filter(
+        mode='self_paced',
+        is_active=True,
+    ).exists()
+
     context = {
         'course': course,
         'modules': modules,
@@ -471,6 +476,7 @@ def course_detail(request, slug):
         'projects_by_module': projects_by_module,
         'preview_project_ids': preview_project_ids,
         'has_configured_projects': has_configured_projects,
+        'has_self_paced_cohort': has_self_paced_cohort,
         'buy_individual': buy_individual,
         'buy_individual_price': buy_individual_price,
         'testimonials': course.testimonials,

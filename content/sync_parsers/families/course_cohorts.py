@@ -5,7 +5,7 @@ import datetime
 from django.core.exceptions import ValidationError
 from django.utils.dateparse import parse_date
 
-from content.models.cohort import Cohort
+from content.models.cohort import COHORT_MODE_SELF_PACED, Cohort
 from content.services.course_cohorts import (
     cohort_requires_event_series,
     ensure_course_self_paced_cohort,
@@ -159,11 +159,20 @@ def _resolve_event_series(entry, key, rel_path):
 
 def _upsert_cohort(course, key, defaults, rel_path):
     cohort = Cohort.objects.filter(course=course, external_key=key).first()
+    changed_fields = []
+    if cohort is None and defaults.get('mode') == COHORT_MODE_SELF_PACED:
+        cohort = Cohort.objects.filter(
+            course=course,
+            external_key='',
+            mode=COHORT_MODE_SELF_PACED,
+        ).first()
+        if cohort is not None:
+            cohort.external_key = key
+            changed_fields.append('external_key')
     if cohort is None:
         cohort = Cohort(course=course, external_key=key, **defaults)
         _save_validated(cohort, key, rel_path)
         return
-    changed_fields = []
     for field, value in defaults.items():
         if getattr(cohort, field) != value:
             setattr(cohort, field, value)

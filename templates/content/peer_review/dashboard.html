@@ -12,7 +12,7 @@
   {% course_entry_url course as reader_course_url %}
   {% include "content/reader/_layout.html" with reader_content_template="content/peer_review/_attempt_reviews_content.html" reader_back_url=reader_course_url reader_back_title=course.title reader_sidebar_label="course navigation" reader_mobile_label="Course navigation" reader_nav_aria_label="Course navigation" reader_nav_kind="course" %}
   {% else %}
-  <section class="pt-16 pb-12 sm:pb-16">
+  <section class="pt-24 pb-12 sm:pt-16 sm:pb-16">
     <div class="mx-auto max-w-3xl px-4 pt-4 sm:px-6 sm:pt-10 lg:px-8">
       {% include "content/peer_review/_attempt_reviews_content.html" %}
     </div>
@@ -24,7 +24,7 @@
 <main class="min-h-screen">
   {% include "includes/header.html" with studio_obj=course %}
 
-  <section class="pt-16 pb-12 sm:pb-16">
+  <section class="pt-24 pb-12 sm:pt-16 sm:pb-16">
     <div class="mx-auto max-w-3xl px-4 pt-4 sm:px-6 sm:pt-10 lg:px-8">
 
   <a href="{% course_entry_url course cohort=request.GET.cohort section='projects' %}" class="mb-2 inline-flex min-h-[44px] max-w-full items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" data-testid="peer-review-back-link">

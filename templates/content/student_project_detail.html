@@ -30,12 +30,14 @@
             {{ project.demo_label }}
           </a>
           {% endif %}
+          {% if project.repo_url %}
           <a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer"
              class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent/50 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
              data-testid="student-project-repo-link">
             <i data-lucide="code" class="h-4 w-4"></i>
             Source code
           </a>
+          {% endif %}
         </div>
       </header>
 

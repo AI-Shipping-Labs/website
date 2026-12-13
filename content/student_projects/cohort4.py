@@ -1,46 +1,7 @@
-"""Public showcase of student capstone projects.
+"""AI Engineering Buildcamp Cohort 4 showcase projects."""
+from .models import Fact, StudentProject
 
-Each entry is built only from what the learner published: the public GitHub
-repository README, a public demo URL, and the name shown on their course
-submission. No emails, scores, or review text appear here. A showcase entry
-is removed by deleting its record from ``STUDENT_PROJECTS``.
-"""
-from dataclasses import dataclass, field
-
-COURSE_SLUG = 'ai-buildcamp'
-COURSE_NAME = 'AI Engineering Buildcamp'
-COHORT_NAME = 'Cohort 4'
-COURSE_URL = f'/courses/{COURSE_SLUG}'
-
-
-@dataclass(frozen=True)
-class Fact:
-    value: str
-    label: str
-
-
-@dataclass(frozen=True)
-class StudentProject:
-    slug: str
-    title: str
-    tagline: str
-    author: str
-    problem: str
-    built: tuple
-    how: tuple
-    stack: tuple
-    facts: tuple
-    standout: str
-    repo_url: str
-    demo_url: str = ''
-    demo_label: str = 'Live demo'
-    tags: tuple = field(default_factory=tuple)
-
-    def get_absolute_url(self):
-        return f'/student-projects/{self.slug}'
-
-
-STUDENT_PROJECTS = (
+COHORT_4_PROJECTS = (
     StudentProject(
         slug='ecofate',
         title='EcoFate',
@@ -87,6 +48,8 @@ STUDENT_PROJECTS = (
         repo_url='https://github.com/jodhernandezbe/EcoFate',
         demo_url='https://ecofate.org',
         tags=('agents', 'tools', 'deployed'),
+        cohort='Cohort 4',
+        source='AISL Cohort 4 submission; GitHub README',
     ),
     StudentProject(
         slug='blues-lick-finder',
@@ -131,6 +94,8 @@ STUDENT_PROJECTS = (
         ),
         repo_url='https://github.com/MuddyWires/blues-lick-finder',
         tags=('agents', 'rag', 'evaluation'),
+        cohort='Cohort 4',
+        source='AISL Cohort 4 submission; GitHub README',
     ),
     StudentProject(
         slug='audio-angel',
@@ -178,6 +143,8 @@ STUDENT_PROJECTS = (
         ),
         repo_url='https://github.com/micah-sircularity/audio-angel-capstone',
         tags=('agents', 'audio', 'accessibility'),
+        cohort='Cohort 4',
+        source='AISL Cohort 4 submission; GitHub README',
     ),
     StudentProject(
         slug='safe-change-agent',
@@ -226,6 +193,8 @@ STUDENT_PROJECTS = (
         ),
         repo_url='https://github.com/mahmoudchebbani/safe-change-agent',
         tags=('agents', 'aws', 'evaluation'),
+        cohort='Cohort 4',
+        source='AISL Cohort 4 submission; GitHub README',
     ),
     StudentProject(
         slug='assay',
@@ -272,12 +241,7 @@ STUDENT_PROJECTS = (
         ),
         repo_url='https://github.com/aybruhm/assay',
         tags=('agents', 'validation', 'finance'),
+        cohort='Cohort 4',
+        source='AISL Cohort 4 submission; GitHub README',
     ),
 )
-
-
-def get_student_project(slug):
-    for project in STUDENT_PROJECTS:
-        if project.slug == slug:
-            return project
-    return None

@@ -24,6 +24,7 @@ class PeerReviewPrompt:
     deadline: object
     deadline_label: str
     action_url: str
+    is_mini_batch: bool = False
 
     @property
     def project_title(self):
@@ -33,19 +34,22 @@ class PeerReviewPrompt:
 def _candidates(course, cohort, user, now):
     projects = list(cohort_projects(course, cohort).order_by('review_due_at', 'pk'))
     if not projects:
-        return [], {}, {}
+        return [], {}, {}, {}
     submissions = learner_submissions(user, projects)
     assigned = assigned_by_project(user, projects)
     phases = learner_attempt_phases(
         user, course, projects, now, submissions=submissions, assigned=assigned,
     )
-    return projects, phases, assigned
+    return projects, phases, assigned, submissions
 
 
-def _prompt(state, course, project, phase, assigned, timezone_name):
+def _prompt(state, course, project, phase, assigned, submission, timezone_name):
+    is_mini_batch = bool(project.is_self_paced and submission and submission.review_batch_id)
     deadline = project.review_due_at
     if project.is_self_paced:
         deadline = None
+    if is_mini_batch:
+        deadline = phase.deadline
     deadline_label = ''
     if deadline is not None:
         deadline_label = short_when_label(deadline, timezone_name)
@@ -54,6 +58,7 @@ def _prompt(state, course, project, phase, assigned, timezone_name):
         done=phase.reviews_done, total=phase.reviews_assigned,
         deadline=deadline, deadline_label=deadline_label,
         action_url=next_pending_url(course, project, assigned.get(project.pk, [])),
+        is_mini_batch=is_mini_batch,
     )
 
 
@@ -73,7 +78,7 @@ def peer_review_prompt(user, course, cohort, now, timezone_name):
     """The prompt for the most urgent attempt, or ``None``."""
     if not getattr(user, 'is_authenticated', False) or not course.peer_review_enabled:
         return None
-    projects, phases, assigned = _candidates(course, cohort, user, now)
+    projects, phases, assigned, submissions = _candidates(course, cohort, user, now)
     checks = (
         (PENDING, lambda p, ph: ph.key == REVIEW and ph.reviews_pending),
         (WAITING_STATE, lambda p, ph: ph.key == WAITING and _submissions_closed(p, now)),
@@ -82,6 +87,6 @@ def peer_review_prompt(user, course, cohort, now, timezone_name):
         project = _first(projects, phases, wanted)
         if project is not None:
             return _prompt(
-                state, course, project, phases[project.pk], assigned, timezone_name,
+                state, course, project, phases[project.pk], assigned, submissions.get(project.pk), timezone_name,
             )
     return None

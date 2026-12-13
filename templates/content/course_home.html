@@ -67,6 +67,12 @@
       {% endif %}
     {% elif section == 'projects' %}
       <h2 id="course-projects-heading" class="sr-only">Projects</h2>
+      {% if course.slug == 'aihero' %}
+      <section class="{% include 'content/_info_card_classes.html' %} bg-card" aria-labelledby="aihero-project-heading">
+        {% section_header 'AI Hero course project' level=3 heading_id='aihero-project-heading' subtitle='Submit your finished project any time to get your certificate.' extra='mb-4' %}
+        {% include "content/peer_review/_aihero_submit_link.html" %}
+      </section>
+      {% else %}
       {% if peer_review_prompt %}
       <div class="mb-6">{% include "content/course_home/_peer_review_prompt.html" with prompt=peer_review_prompt %}</div>
       {% endif %}
@@ -80,6 +86,7 @@
         <h2 id="course-peer-reviews-heading" class="text-lg font-semibold text-foreground">Peer reviews</h2>
         <ol class="mt-2 divide-y divide-border">{% for item in review_rows %}{% include "content/course_home/_deadline_row.html" with item=item hide_kind=True %}{% endfor %}</ol>
       </section>
+      {% endif %}
       {% endif %}
     {% endif %}
     {% if not self_paced_view %}

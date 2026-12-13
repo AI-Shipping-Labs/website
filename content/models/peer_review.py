@@ -304,6 +304,7 @@ class CourseCertificate(models.Model):
         related_name='certificates',
     )
     issued_at = models.DateTimeField(auto_now_add=True)
+    recipient_name = models.CharField(max_length=200, blank=True, default='', db_default='')
     submission = models.ForeignKey(
         ProjectSubmission,
         on_delete=models.SET_NULL,

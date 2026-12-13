@@ -24,7 +24,7 @@
 
     <p class="text-sm text-muted-foreground mb-2">
       Originally issued for {{ course.title }}
-      {% if user.get_full_name %}to {{ user.get_full_name }}{% else %}to {{ user.email }}{% endif %}.
+      to {{ recipient_name }}.
     </p>
     <p class="text-xs text-muted-foreground">
       Certificate ID: {{ certificate.id }}
@@ -39,7 +39,7 @@
 
     <p class="text-muted-foreground mb-4">This certifies that</p>
     <h2 class="text-2xl font-semibold text-foreground mb-4">
-      {% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.email }}{% endif %}
+      {{ recipient_name }}
     </h2>
 
     <p class="text-muted-foreground mb-4">has successfully completed</p>
@@ -62,6 +62,8 @@
         Download PDF
       </a>
     </div>
+    {% elif certificate.recipient_name %}
+    <p class="mt-6 text-sm text-muted-foreground no-print">Use your browser’s print dialog to save this certificate as a PDF.</p>
     {% endif %}
   </div>
   {% endif %}

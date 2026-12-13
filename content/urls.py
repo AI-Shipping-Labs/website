@@ -3,6 +3,7 @@ from django.views.generic import RedirectView
 
 from content.api_urls import api_urlpatterns
 from content.caching import cache_anonymous_page
+from content.views.aihero import aihero_project_submit
 from content.views.challenges import (
     challenge_detail,
     challenge_preview,
@@ -229,6 +230,8 @@ urlpatterns = [
     path('courses/<slug:slug>/enroll', enroll_course, name='enroll_course'),
     path('courses/<slug:slug>/unenroll', unenroll_course, name='unenroll_course'),
     # Peer review (must be before the catch-all slug-based unit URL)
+    path('courses/aihero/submit', aihero_project_submit, name='aihero_project_submit'),
+    path('courses/aihero/certificate.html', RedirectView.as_view(pattern_name='aihero_project_submit')),
     path('courses/<slug:slug>/project-criteria', course_project_criteria, name='course_project_criteria'),
     path('courses/<slug:slug>/projects/<slug:attempt_slug>/submit', attempt_submit, name='course_project_submit'),
     path('courses/<slug:slug>/projects/<slug:attempt_slug>/reviews', attempt_reviews, name='course_project_reviews'),

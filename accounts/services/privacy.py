@@ -840,7 +840,7 @@ def _learning_content(user):
         "course_certificates": _values(
             _model("content", "CourseCertificate"),
             Q(user=user),
-            ["id", "course_id", "issued_at", "submission_id", "revoked_at"],
+            ["id", "course_id", "issued_at", "submission_id", "revoked_at", "recipient_name"],
         ),
         "project_submissions": _values(
             _model("content", "ProjectSubmission"),

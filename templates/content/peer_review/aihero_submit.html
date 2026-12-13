@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load accounts_extras %}
+
+{% block title %}Submit project | {{ course.title }}{% endblock %}
+
+{% block body %}
+{% include "includes/header.html" %}
+<main class="min-h-screen pt-24" id="main-content">
+  <section class="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+    <a href="{% url 'course_detail' slug=course.slug %}" class="mb-6 inline-flex min-h-[44px] items-center rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Back to AI Hero</a>
+    <h1 class="text-3xl font-semibold tracking-tight">Submit your AI Hero project</h1>
+    {% if form %}
+    <p class="mt-3 text-muted-foreground">Submit a link to your finished project to get your certificate. Anyone with the certificate link can see the name you enter.</p>
+    <form method="post" class="mt-8 space-y-5">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-medium text-foreground">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}
+        <p class="mt-2 text-sm text-destructive" id="{{ field.auto_id }}_error">{{ error }}</p>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="{% button_classes 'primary' %}">Submit project and get certificate</button>
+    </form>
+    {% else %}
+    <p class="mt-3 text-muted-foreground">Verify your email address to submit your project and get your certificate.</p>
+    {% endif %}
+  </section>
+</main>
+{% include "includes/footer.html" %}
+{% endblock %}

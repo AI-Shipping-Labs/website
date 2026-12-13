@@ -44,6 +44,13 @@
           {{ course.title }}
         </h1>
 
+        {% if show_aihero_buildcamp_block %}
+        <p class="mt-4 text-foreground" data-testid="aihero-self-paced">
+          AI Hero is a free, self-paced course. Start any time, no cohort needed.
+          Work through all seven days at your own pace and get a completion certificate after you submit your project.
+        </p>
+        {% endif %}
+
         {% with instructors=course.ordered_instructors %}
         {% if instructors %}
         <div class="mt-4 space-y-3" data-testid="course-instructors">
@@ -153,7 +160,11 @@
       </div>
       {% endif %}
 
-      {% if course.peer_review_enabled and not has_configured_projects %}
+      {% if show_aihero_buildcamp_block and has_access and user_authenticated %}
+      <div class="mb-8">
+        {% include "content/peer_review/_aihero_submit_link.html" %}
+      </div>
+      {% elif course.peer_review_enabled and not has_configured_projects %}
       <section class="mb-8 rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="course-project-heading" data-testid="course-project">
         <div class="flex items-start gap-3">
           <i data-lucide="folder-git-2" class="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true"></i>

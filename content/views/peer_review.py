@@ -251,7 +251,9 @@ def certificate_page(request, certificate_id):
 
     context = {
         'certificate': certificate,
-        'user': certificate.user,
+        'recipient_name': (
+            certificate.recipient_name or certificate.user.get_full_name() or certificate.user.email
+        ),
         'course': certificate.course,
         'show_aihero_buildcamp_block': (
             certificate.course.slug == 'aihero' and not certificate.is_revoked

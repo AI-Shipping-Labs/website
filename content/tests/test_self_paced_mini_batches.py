@@ -311,11 +311,13 @@ class SelfPacedMiniBatchFlowTest(TestCase):
         self.assertContains(resp, '1 of 3 peer reviews received')
         self.assertContains(resp, 'Complete your 3 peer reviews')
         self.assertNotContains(resp, 'Secret until u1 reviews')
-        self.assertContains(resp, '/how-self-paced-peer-review-works')
+        guide_url = reverse('self_paced_peer_review_guide')
+        self.assertContains(resp, guide_url)
 
         # Public article page works anonymously
         self.client.logout()
-        guide = self.client.get('/how-self-paced-peer-review-works')
+        guide = self.client.get(guide_url)
         self.assertEqual(guide.status_code, 200)
         self.assertContains(guide, 'data-testid="guide-title"')
+        self.assertContains(guide, 'peer review works')
         self.assertContains(guide, 'Mini-batches of 4')

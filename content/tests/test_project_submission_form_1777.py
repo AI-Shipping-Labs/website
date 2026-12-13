@@ -817,3 +817,22 @@ class PublishConsentTest(_SharedFormCourseTest):
         self.assertIsNone(submission.publish_consent_at)
         self.assertIsNotNone(submission.publish_opted_out_at)
         self.assertFalse(ProjectSubmission.objects.publicly_publishable().exists())
+
+    def test_json_api_preserves_consent_when_omitted(self):
+        CourseProject.objects.filter(course=self.course).delete()
+        api_url = '/api/courses/shared-form/submit'
+        self.client.post(
+            api_url,
+            data=json.dumps({'project_url': GITHUB_URL, 'publish_consent': True}),
+            content_type='application/json',
+        )
+        submission = ProjectSubmission.objects.get(user=self.user)
+        self.assertTrue(submission.publish_consent)
+        self.assertIsNotNone(submission.publish_consent_at)
+        self.client.post(
+            api_url,
+            data=json.dumps({'project_url': GITHUB_URL}),
+            content_type='application/json',
+        )
+        submission.refresh_from_db()
+        self.assertTrue(submission.publish_consent)

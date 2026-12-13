@@ -203,6 +203,7 @@ _KEY_ORDER = {
         "SOCIAL_X_URL",
         "INDEXNOW_KEY",
         "COURSEWORK_DEADLINE_START_AT",
+        "CHALLENGES_CONFIG_JSON",
     ),
     "slack": (
         "SLACK_ENABLED",
@@ -2409,5 +2410,19 @@ COURSEWORK_DEADLINE_START_AT = declare(
     value_type="str",
     description="Earliest nominal coursework deadline eligible for automatic closure. Use an ISO 8601 timestamp with timezone. Leave blank to disable.",
     docs_url="_docs/integrations/site.md#coursework_deadline_start_at",
+    optional=True,
+)
+
+CHALLENGES_CONFIG_JSON = declare(
+    key="CHALLENGES_CONFIG_JSON",
+    group="site",
+    label="Challenge landing overrides (JSON)",
+    default="",
+    value_type="str",
+    description=(
+        "Optional JSON object keyed by challenge slug to override dates, copy slots, "
+        "publication status (draft or published), or define additional challenges without redeploy."
+    ),
+    docs_url="_docs/integrations/site.md#challenges_config_json",
     optional=True,
 )

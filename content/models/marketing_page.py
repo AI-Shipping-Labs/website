@@ -55,6 +55,7 @@ RESERVED_PUBLIC_PATH_PREFIXES = (
     '/tags',
     '/workshops',
     '/courses',
+    '/challenges',
     '/certificates',
     '/vote',
     '/notifications',

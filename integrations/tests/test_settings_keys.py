@@ -127,6 +127,17 @@ def _project_site_group(group):
         "optional": True,
         "default": "",
     })
+    group["keys"].append({
+        "key": "CHALLENGES_CONFIG_JSON",
+        "is_secret": False,
+        "description": (
+            "Optional JSON object keyed by challenge slug to override dates, copy slots, "
+            "publication status (draft or published), or define additional challenges without redeploy."
+        ),
+        "docs_url": "_docs/integrations/site.md#challenges_config_json",
+        "optional": True,
+        "default": "",
+    })
 
 
 def _project_stripe_group(group):
@@ -281,7 +292,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 186)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 187)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

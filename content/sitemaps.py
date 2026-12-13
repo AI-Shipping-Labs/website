@@ -1,16 +1,4 @@
-"""
-Django sitemaps for all public content.
-
-Includes:
-- All published articles (open and gated)
-- All published courses (always public)
-- All events (upcoming/completed, including recordings) at /events/<id>/<slug>
-- Published projects with required_level=0
-- Published tutorials with required_level=0
-- Open topic wiki pages: the /topics/ hub and every published TopicPage (#1804)
-- Tag pages (index + individual tags)
-- Static pages (home, about, blog listing, etc.)
-"""
+"""Django sitemaps for all public content."""
 
 from community_base.knowledge_base.models import (
     SECTION_DOCS,
@@ -20,6 +8,7 @@ from community_base.knowledge_base.models import (
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
+from content.challenge_sitemap import ChallengeSitemap
 from content.models import (
     Article,
     Course,
@@ -289,6 +278,7 @@ class TagSitemap(Sitemap):
 # Collected sitemaps dict for use in urls.py
 sitemaps = {
     'articles': ArticleSitemap,
+    'challenges': ChallengeSitemap,
     'courses': CourseSitemap,
     'events': EventSitemap,
     'projects': ProjectSitemap,

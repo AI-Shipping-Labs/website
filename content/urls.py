@@ -1,21 +1,20 @@
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
+from content.api_urls import api_urlpatterns
 from content.caching import cache_anonymous_page
-from content.views.api import download_file, request_download, submit_project
+from content.views.challenges import (
+    challenge_detail,
+    challenge_preview,
+    challenge_preview_register,
+    challenge_register,
+)
 from content.views.course_project_attempts import (
     attempt_review_form,
     attempt_reviews,
     attempt_submit,
 )
-from content.views.course_video_play import api_course_unit_video_play
 from content.views.courses import (
-    api_cohort_enroll,
-    api_cohort_unenroll,
-    api_course_detail,
-    api_course_unit_complete,
-    api_course_unit_detail,
-    api_courses_list,
     course_detail,
     course_home,
     course_homework_step_or_submodule_unit,
@@ -29,7 +28,6 @@ from content.views.courses import (
 )
 from content.views.faq import faq
 from content.views.home import home
-from content.views.homework_steps import save_homework_step_answer
 from content.views.interview import (
     company_interview_detail,
     company_interviews_list,
@@ -56,9 +54,6 @@ from content.views.pages import (
     tutorials_list,
 )
 from content.views.peer_review import (
-    api_review_dashboard,
-    api_submit_project,
-    api_submit_review,
     certificate_page,
     project_submit,
     review_dashboard,
@@ -74,7 +69,6 @@ from content.views.student_projects import (
 )
 from content.views.tags import tags_detail, tags_index
 from content.views.workshops import (
-    api_workshop_page_complete,
     legacy_workshop_detail_redirect,
     legacy_workshop_page_redirect,
     legacy_workshop_video_redirect,
@@ -273,28 +267,18 @@ urlpatterns = [
     ),
     # Certificates
     path('certificates/<uuid:certificate_id>', certificate_page, name='certificate_page'),
-    # API endpoints
+    # Reusable 3-day challenges (preview routes precede slug catch-all)
     path(
-        'api/homework-reader/drafts/<int:homework_id>/questions/<slug:question_id>',
-        save_homework_step_answer, name='save_homework_step_answer',
+        'challenges/preview/<uuid:preview_token>',
+        challenge_preview,
+        name='challenge_preview',
     ),
-    path('api/projects/submit', submit_project, name='submit_project'),
-    path('api/downloads/<slug:slug>/file', download_file, name='download_file'),
-    path('api/downloads/<slug:slug>/request', request_download, name='request_download'),
-    path('api/courses', api_courses_list, name='api_courses_list'),
-    path('api/courses/<slug:slug>', api_course_detail, name='api_course_detail'),
-    path('api/courses/<slug:slug>/units/<int:unit_id>', api_course_unit_detail, name='api_course_unit_detail'),
-    path('api/courses/<slug:slug>/units/<int:unit_id>/complete', api_course_unit_complete, name='api_course_unit_complete'),
-    path('api/courses/<slug:slug>/units/<int:unit_id>/video-play', api_course_unit_video_play, name='api_course_unit_video_play'),
-    # Issue #365 — workshop page completion mirrors the course unit endpoint.
     path(
-        'api/workshops/<slug:slug>/pages/<slug:page_slug>/complete',
-        api_workshop_page_complete,
-        name='api_workshop_page_complete',
+        'challenges/preview/<uuid:preview_token>/register',
+        challenge_preview_register,
+        name='challenge_preview_register',
     ),
-    path('api/courses/<slug:slug>/cohorts/<int:cohort_id>/enroll', api_cohort_enroll, name='api_cohort_enroll'),
-    path('api/courses/<slug:slug>/cohorts/<int:cohort_id>/unenroll', api_cohort_unenroll, name='api_cohort_unenroll'),
-    path('api/courses/<slug:slug>/submit', api_submit_project, name='api_submit_project'),
-    path('api/courses/<slug:slug>/reviews', api_review_dashboard, name='api_review_dashboard'),
-    path('api/courses/<slug:slug>/reviews/<int:submission_id>', api_submit_review, name='api_submit_review'),
+    path('challenges/<slug:slug>', challenge_detail, name='challenge_detail'),
+    path('challenges/<slug:slug>/register', challenge_register, name='challenge_register'),
+    *api_urlpatterns,
 ]

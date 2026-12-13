@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% load accounts_extras %}
+{% load member_badges %}
+{% load seo_tags %}
+
+{% block title %}{{ challenge.page_title }}{% endblock %}
+{% block meta_description %}{{ challenge.meta_description }}{% endblock %}
+{% block robots %}{% if draft_preview %}<meta name="robots" content="noindex,nofollow,noarchive">{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block page_head_metadata %}{% if not draft_preview %}{% page_seo_tags challenge.page_title challenge.meta_description canonical_path %}{% endif %}{% endblock %}
+
+{% block body %}
+{% include "includes/header.html" %}
+<main class="min-h-screen pt-24">
+  <article class="py-8 sm:py-16 lg:py-24">
+    <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+
+      {% if draft_preview %}
+      <div class="mb-8 rounded-lg border border-border bg-card p-4" role="note" data-testid="draft-preview-banner">
+        <div class="flex flex-wrap items-center gap-2">
+          {% member_status_badge challenge.draft_banner.badge_label status='draft' testid='challenge-draft-badge' %}
+        </div>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{{ challenge.draft_banner.body }}</p>
+      </div>
+      {% endif %}
+
+      <header class="mb-10 sm:mb-12">
+        <p class="text-sm font-medium uppercase tracking-widest text-accent" data-testid="challenge-eyebrow">{{ challenge.hero.eyebrow }}</p>
+        <h1 class="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl" style="text-wrap: balance;" data-testid="challenge-title">{{ challenge.hero.title }}</h1>
+        <p class="mt-4 text-lg leading-relaxed text-muted-foreground" data-testid="challenge-lead">{{ challenge.hero.lead }}</p>
+        <dl class="mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2" data-testid="challenge-facts">
+          {% for fact in challenge.hero.facts %}
+          <div class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <dt class="text-muted-foreground">{{ fact.label }}</dt>
+            <dd class="font-medium text-foreground">{{ fact.value }}</dd>
+          </div>
+          {% endfor %}
+        </dl>
+      </header>
+
+      <section id="register" class="mb-12 scroll-mt-24 rounded-lg border border-border bg-card p-5 sm:mb-16 sm:p-8" aria-labelledby="challenge-register-heading" data-testid="challenge-registration-card">
+        <h2 id="challenge-register-heading" class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{{ challenge.registration.heading }}</h2>
+        <p class="mt-2 text-base leading-relaxed text-muted-foreground">{{ challenge.registration.body }}</p>
+
+        {% if registered %}
+        <div class="mt-6 rounded-md border border-border bg-background p-4" role="status" data-testid="challenge-registration-success">
+          <div class="flex flex-wrap items-center gap-2">
+            {% member_status_badge challenge.registration.success_heading status='registered' %}
+          </div>
+          <p class="mt-2 text-sm leading-relaxed text-foreground">{{ challenge.registration.success_body }}</p>
+          {% if registered_test %}
+          <p class="mt-1 text-xs text-muted-foreground" data-testid="challenge-registration-test-note">{{ challenge.registration.test_success_note }}</p>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{{ register_url }}" class="mt-6" novalidate data-testid="challenge-registration-form">
+          {% csrf_token %}
+          <div>
+            <label for="challenge-registration-email" class="block text-sm font-medium text-foreground">{{ challenge.registration.email_label }}</label>
+            <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start">
+              <input id="challenge-registration-email" name="email" type="email" autocomplete="email" required value="{{ submitted_email|default:'' }}" placeholder="{{ challenge.registration.email_placeholder }}" {% if registration_error %}aria-invalid="true" aria-describedby="challenge-registration-error"{% endif %} class="min-h-[44px] w-full min-w-0 rounded-md border border-input bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-1" data-testid="challenge-email-input">
+              <button type="submit" class="{% button_classes 'primary' size='lg' extra='w-full sm:w-auto shrink-0' %}" data-testid="challenge-register-submit">{{ challenge.registration.submit_label }}</button>
+            </div>
+          </div>
+
+          {% if registration_error %}
+          <p id="challenge-registration-error" class="mt-2 text-sm text-destructive" role="alert" data-testid="challenge-registration-error">{{ registration_error }}</p>
+          {% endif %}
+
+          {% if draft_preview %}
+          <label class="mt-3 flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-muted-foreground">
+            <input type="checkbox" name="is_test" value="1" {% if submitted_is_test %}checked{% endif %} class="h-4 w-4 shrink-0 rounded border-input text-accent focus:ring-accent" data-testid="challenge-is-test-checkbox">
+            <span>{{ challenge.registration.test_checkbox_label }}</span>
+          </label>
+          {% endif %}
+
+          <p class="mt-3 text-xs leading-relaxed text-muted-foreground">{{ challenge.registration.privacy_note }}</p>
+        </form>
+      </section>
+
+      <div class="space-y-12">
+        <section aria-labelledby="challenge-ship-heading" data-testid="challenge-what-you-ship">
+          <h2 id="challenge-ship-heading" class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{{ challenge.what_you_ship.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ challenge.what_you_ship.intro }}</p>
+          <ul class="mt-4 list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-accent">
+            {% for item in challenge.what_you_ship.items %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+
+        <section aria-labelledby="challenge-days-heading" data-testid="challenge-schedule">
+          <h2 id="challenge-days-heading" class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{{ challenge.days_section.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ challenge.days_section.intro }}</p>
+          <ol class="mt-6 divide-y divide-border border-y border-border" data-testid="challenge-days-list">
+            {% for day in challenge.days_section.days %}
+            <li class="py-5 first:pt-5 last:pb-5" data-testid="challenge-day-{{ day.key }}">
+              <p class="text-xs font-medium uppercase tracking-widest text-accent">{{ day.day_label }}: {{ day.date_label }}, {{ day.time_label }}</p>
+              <h3 class="mt-2 text-base font-semibold leading-snug text-foreground sm:text-lg">{{ day.title }}</h3>
+              <p class="mt-2 text-base leading-relaxed text-muted-foreground">{{ day.body }}</p>
+              <p class="mt-2 text-sm text-muted-foreground"><span class="font-medium text-foreground">{{ day.output_label }}</span> {{ day.output }}</p>
+            </li>
+            {% endfor %}
+          </ol>
+        </section>
+
+        <section aria-labelledby="challenge-cohort-heading" data-testid="challenge-cohort-bridge">
+          <h2 id="challenge-cohort-heading" class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{{ challenge.cohort_bridge.heading }}</h2>
+          {% for paragraph in challenge.cohort_bridge.paragraphs %}
+          <p class="{% if forloop.first %}mt-4{% else %}mt-3{% endif %} text-base leading-relaxed text-muted-foreground">{{ paragraph }}</p>
+          {% endfor %}
+
+          <div class="mt-6 overflow-x-auto">
+            <table class="min-w-full divide-y divide-border text-left text-sm" data-testid="challenge-routes-table">
+              <caption class="sr-only">{{ challenge.cohort_bridge.routes_caption }}</caption>
+              <thead class="text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" class="py-3 pr-4 font-medium">{{ challenge.cohort_bridge.columns.route }}</th>
+                  <th scope="col" class="px-4 py-3 text-right font-medium">{{ challenge.cohort_bridge.columns.tuition }}</th>
+                  <th scope="col" class="py-3 pl-4 font-medium">{{ challenge.cohort_bridge.columns.equity }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                {% for row in challenge.cohort_bridge.routes %}
+                <tr>
+                  <th scope="row" class="py-3 pr-4 align-top font-medium text-foreground">{{ row.route }}</th>
+                  <td class="whitespace-nowrap px-4 py-3 text-right align-top tabular-nums text-foreground">{{ row.price }}</td>
+                  <td class="py-3 pl-4 align-top text-muted-foreground">{{ row.equity }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          {% for note in challenge.cohort_bridge.notes %}
+          <p class="mt-4 text-sm leading-relaxed text-muted-foreground">{{ note }}</p>
+          {% endfor %}
+
+          {% if challenge.cohort_bridge.course_url %}
+          <div class="mt-4">
+            <a href="{{ challenge.cohort_bridge.course_url }}" class="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" data-testid="challenge-course-link">
+              <span>{{ challenge.cohort_bridge.course_link_label }}</span>
+              <i data-lucide="arrow-right" class="h-4 w-4 flex-shrink-0" aria-hidden="true"></i>
+            </a>
+          </div>
+          {% endif %}
+        </section>
+
+        <section aria-labelledby="challenge-faq-heading" data-testid="challenge-faq">
+          <h2 id="challenge-faq-heading" class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{{ challenge.faq.heading }}</h2>
+          <div class="mt-6 space-y-6">
+            {% for item in challenge.faq.items %}
+            <div>
+              <h3 class="text-base font-semibold leading-snug text-foreground">{{ item.question }}</h3>
+              <p class="mt-2 text-base leading-relaxed text-muted-foreground">{{ item.answer }}</p>
+            </div>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section aria-labelledby="challenge-instructor-heading" data-testid="challenge-instructor">
+          <h2 id="challenge-instructor-heading" class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{{ challenge.instructor.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ challenge.instructor.bio }}</p>
+          {% if challenge.instructor.profile_url %}
+          <p class="mt-2 text-base leading-relaxed text-muted-foreground">{{ challenge.instructor.profile_lead }}<a href="{{ challenge.instructor.profile_url }}" target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-4 hover:text-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" data-testid="challenge-instructor-profile">{{ challenge.instructor.profile_link_text }}</a>{{ challenge.instructor.profile_tail }}</p>
+          {% endif %}
+        </section>
+
+        <section class="rounded-lg border border-border bg-card p-5 sm:p-8" aria-labelledby="challenge-closing-heading" data-testid="challenge-closing">
+          <h2 id="challenge-closing-heading" class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl" style="text-wrap: balance;">{{ challenge.closing.heading }}</h2>
+          <p class="mt-3 text-base leading-relaxed text-muted-foreground">{{ challenge.closing.body }}</p>
+          <div class="mt-6">
+            <a href="{{ challenge.closing.cta_href }}" class="{% button_classes 'primary' size='lg' extra='w-full sm:w-auto' %}" data-testid="challenge-closing-cta">{{ challenge.closing.cta_label }}</a>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </article>
+</main>
+{% include "includes/footer.html" %}
+{% endblock %}

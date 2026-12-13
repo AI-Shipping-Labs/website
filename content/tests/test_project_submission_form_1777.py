@@ -741,38 +741,70 @@ class CommitPinningTest(_SharedFormCourseTest):
 
 
 class PublishConsentTest(_SharedFormCourseTest):
-    """Explicit opt-in to publish a submission publicly."""
+    """Default-on public sharing consent with ? details and explicit opt-out."""
 
     submit_url = '/courses/shared-form/projects/first/submit'
+    expected_label = 'I am okay with sharing my project publicly'
+    expected_details = (
+        'Your project gets a public page with its description, screenshots '
+        'and a link to your GitHub repository. This is very useful for you: '
+        'employers and clients can see what you built, and you can share the '
+        'page in your portfolio and on LinkedIn. Learning in public also '
+        'helps other students see what is possible. You can unpublish it '
+        'later if you change your mind.'
+    )
 
     def _post(self, **extra):
         return self.client.post(self.submit_url, {
             'github_link': GITHUB_URL, **extra,
         })
 
-    def test_form_shows_unchecked_consent_checkbox_with_copy(self):
+    def test_form_shows_checked_consent_checkbox_and_collapsed_details(self):
         content = self.client.get(self.submit_url).content.decode()
         self.assertRegex(
-            content, r'<input type="checkbox" name="publish_consent"(?![^>]*checked)',
+            content, r'<input[^>]*name="publish_consent"[^>]*checked',
         )
-        self.assertIn('I agree to publish my project publicly', content)
-        self.assertIn('you build in public and get feedback', content)
+        self.assertIn(self.expected_label, content)
+        self.assertNotIn('I agree to publish my project publicly', content)
+        self.assertNotIn('you build in public and get feedback', content)
+        self.assertIn('data-testid="publish-consent-help-trigger"', content)
+        self.assertIn('aria-expanded="false"', content)
+        self.assertRegex(
+            content, r'data-testid="publish-consent-details"[^>]*hidden',
+        )
+        self.assertIn(self.expected_details, content)
 
-    def test_unchecked_saves_private(self):
+    def test_unchecking_stores_opt_out_timestamp_and_does_not_recheck(self):
         self._post()
         submission = ProjectSubmission.objects.get(user=self.user)
         self.assertFalse(submission.publish_consent)
         self.assertIsNone(submission.publish_consent_at)
+        self.assertIsNotNone(submission.publish_opted_out_at)
         self.assertFalse(ProjectSubmission.objects.publicly_publishable().exists())
+        self.assertEqual(
+            ProjectSubmission.objects.opted_out_of_publishing().get(), submission,
+        )
+        first_opt_out = submission.publish_opted_out_at
+        reload_html = self.client.get(self.submit_url).content.decode()
+        self.assertRegex(
+            reload_html,
+            r'<input type="checkbox" name="publish_consent"(?![^>]*checked)',
+        )
+        self._post(time_spent='4')
+        submission.refresh_from_db()
+        self.assertFalse(submission.publish_consent)
+        self.assertEqual(submission.publish_opted_out_at, first_opt_out)
 
     def test_checked_stores_consent_and_timestamp(self):
         self._post(publish_consent='on')
         submission = ProjectSubmission.objects.get(user=self.user)
         self.assertTrue(submission.publish_consent)
         self.assertIsNotNone(submission.publish_consent_at)
+        self.assertIsNone(submission.publish_opted_out_at)
         self.assertEqual(ProjectSubmission.objects.publicly_publishable().get(), submission)
+        self.assertFalse(ProjectSubmission.objects.opted_out_of_publishing().exists())
 
-    def test_resave_keeps_timestamp_and_uncheck_withdraws(self):
+    def test_resave_keeps_timestamp_and_uncheck_withdraws_to_opt_out(self):
         self._post(publish_consent='on')
         first = ProjectSubmission.objects.get(user=self.user).publish_consent_at
         self._post(publish_consent='on')
@@ -783,3 +815,5 @@ class PublishConsentTest(_SharedFormCourseTest):
         submission = ProjectSubmission.objects.get(user=self.user)
         self.assertFalse(submission.publish_consent)
         self.assertIsNone(submission.publish_consent_at)
+        self.assertIsNotNone(submission.publish_opted_out_at)
+        self.assertFalse(ProjectSubmission.objects.publicly_publishable().exists())

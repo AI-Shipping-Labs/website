@@ -130,11 +130,22 @@ class CourseProject(models.Model):
 
 class ProjectSubmissionQuerySet(models.QuerySet):
     def publicly_publishable(self):
-        """Submissions whose learner opted in to public publishing.
+        """Submissions whose learner consented to public publishing.
 
         Any public listing or page built from submissions must start here.
         """
-        return self.filter(publish_consent=True, publish_consent_at__isnull=False)
+        return self.filter(
+            publish_consent=True,
+            publish_consent_at__isnull=False,
+            publish_opted_out_at__isnull=True,
+        )
+
+    def opted_out_of_publishing(self):
+        """Submissions whose learner explicitly opted out of public publishing."""
+        return self.filter(
+            publish_consent=False,
+            publish_opted_out_at__isnull=False,
+        )
 
 
 class ProjectSubmission(models.Model):
@@ -220,8 +231,10 @@ class ProjectSubmission(models.Model):
     batch_position = models.PositiveSmallIntegerField(null=True, blank=True)
     review_deadline = models.DateTimeField(null=True, blank=True)
     certificate_issued_at = models.DateTimeField(null=True, blank=True)
-    # Explicit opt-in to publish the project on public pages. Default is
-    # private; only new submissions that tick the box become publishable.
+    # Public sharing preference recorded from the project submission form.
+    # The form defaults the checkbox to checked; unchecking records explicit
+    # opt-out with a timestamp. Historical rows predate the prompt and remain
+    # undecided (False with both timestamps null).
     publish_consent = models.BooleanField(
         default=False,
         db_default=False,
@@ -231,6 +244,11 @@ class ProjectSubmission(models.Model):
         null=True,
         blank=True,
         help_text='When the learner gave publish consent; empty when withdrawn.',
+    )
+    publish_opted_out_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When the learner opted out of publishing publicly.',
     )
 
     objects = ProjectSubmissionQuerySet.as_manager()

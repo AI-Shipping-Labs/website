@@ -161,13 +161,14 @@ class AislProjectSubmissionForm(ProjectSubmissionForm):
 
     publish_consent = forms.BooleanField(
         required=False,
-        label='I agree to publish my project publicly',
-        widget=forms.CheckboxInput(attrs={'class': 'h-4 w-4 mt-1 flex-shrink-0'}),
+        initial=True,
+        label='I am okay with sharing my project publicly',
+        widget=forms.CheckboxInput(attrs={'class': 'publish-consent-checkbox'}),
     )
 
     def _initial_from(self, submission, enrollment) -> dict:
         """Prefill from the AISL submission row (``project_url`` holds the link)."""
-        initial = {}
+        initial = {'publish_consent': True}
         if submission is not None:
             initial = {
                 'github_link': submission.project_url,
@@ -262,9 +263,14 @@ class AislProjectSubmissionForm(ProjectSubmissionForm):
             # an HTML form always signals an unticked box by omission.
             return
         agreed = bool(self.cleaned_data.get('publish_consent'))
-        if agreed and not submission.publish_consent:
-            submission.publish_consent_at = timezone.now()
-        elif not agreed:
+        now = timezone.now()
+        if agreed:
+            if not submission.publish_consent or submission.publish_consent_at is None:
+                submission.publish_consent_at = now
+            submission.publish_opted_out_at = None
+        else:
+            if submission.publish_consent or submission.publish_opted_out_at is None:
+                submission.publish_opted_out_at = now
             submission.publish_consent_at = None
         submission.publish_consent = agreed
 

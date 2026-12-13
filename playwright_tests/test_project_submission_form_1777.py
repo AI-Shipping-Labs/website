@@ -17,6 +17,11 @@ GITHUB_URL = 'https://github.com/learner/project-1777'
 PINNED_COMMIT = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
 TIME_SPENT = '6.5'
 CERT_NAME = 'Learner A. Display'
+CONSENT_LABEL = 'I am okay with sharing my project publicly'
+CONSENT_DETAILS_SNIPPET = (
+    'Your project gets a public page with its description, screenshots and a '
+    'link to your GitHub repository.'
+)
 PUBLIC_LINKS = (
     'https://www.linkedin.com/posts/project-1777-one',
     'https://www.linkedin.com/posts/project-1777-two',
@@ -31,12 +36,12 @@ SHARED_FIELD_ORDER = (
 REMOVED_FIELDS = ('commit_id', 'description', 'faq_contribution_url')
 
 
-def _seed_course(email, *, slug, dated):
+def _seed_course_without_submission(email, *, slug, dated):
     """A peer-review course with a cohort enrollment; dated adds one attempt."""
     from django.db import connection
     from django.utils import timezone
 
-    from content.models import Cohort, Course, ProjectSubmission
+    from content.models import Cohort, Course
     from content.models.cohort import CohortEnrollment
     from content.models.peer_review import CourseProject
 
@@ -72,19 +77,37 @@ def _seed_course(email, *, slug, dated):
         submit_path = f'/courses/{slug}/projects/first/submit'
     else:
         submit_path = f'/courses/{slug}/submit'
-    ProjectSubmission.objects.create(
-        user=user, course=course, course_project=attempt, cohort=cohort,
-        project_url=GITHUB_URL, commit_id=PINNED_COMMIT,
-    )
     attempt_id = None
     if attempt is not None:
         attempt_id = attempt.pk
     connection.close()
     return {
+        'user_id': user.pk,
         'course_id': course.pk,
+        'cohort_id': cohort.pk,
         'attempt_id': attempt_id,
         'submit_path': submit_path,
     }
+
+
+def _seed_pinned_submission(seeded):
+    """Create the pre-pinned submission row so saving skips live GitHub lookups."""
+    from django.db import connection
+    from django.utils import timezone
+
+    from content.models import ProjectSubmission
+
+    ProjectSubmission.objects.create(
+        user_id=seeded['user_id'],
+        course_id=seeded['course_id'],
+        course_project_id=seeded['attempt_id'],
+        cohort_id=seeded['cohort_id'],
+        project_url=GITHUB_URL,
+        commit_id=PINNED_COMMIT,
+        publish_consent=True,
+        publish_consent_at=timezone.now(),
+    )
+    connection.close()
 
 
 def _learner_context(browser, email):
@@ -112,6 +135,27 @@ def _assert_shared_fields(page):
         expect(form.locator(f'[name="{name}"]')).to_have_count(0)
         expect(page.locator(f'[data-project-field="{name}"]')).to_have_count(0)
     expect(form.locator('[data-add-learning-in-public-link]')).to_be_visible()
+
+
+def _assert_consent_default_and_help_toggle(page):
+    consent = _form(page).locator('[data-project-field="publish_consent"]')
+    checkbox = consent.locator('[name="publish_consent"]')
+    trigger = consent.get_by_test_id('publish-consent-help-trigger')
+    details = consent.get_by_test_id('publish-consent-details')
+    expect(consent).to_contain_text(CONSENT_LABEL)
+    expect(checkbox).to_be_checked()
+    expect(details).not_to_be_visible()
+    expect(trigger).to_have_attribute('aria-expanded', 'false')
+    trigger.click()
+    expect(details).to_be_visible()
+    expect(details).to_contain_text(CONSENT_DETAILS_SNIPPET)
+    expect(trigger).to_have_attribute('aria-expanded', 'true')
+    expect(checkbox).to_be_checked()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    expect(details).to_be_visible()
+    trigger.click()
+    expect(details).not_to_be_visible()
+    page.set_viewport_size({'width': 1280, 'height': 720})
 
 
 def _assert_pinned_commit(page):
@@ -162,44 +206,79 @@ def _assert_saved_values(page):
     expect(
         form.locator('[data-project-field="certificate_name"] [name="certificate_name"]'),
     ).to_have_value(CERT_NAME)
+    expect(
+        form.locator('[data-project-field="publish_consent"] [name="publish_consent"]'),
+    ).to_be_checked()
     _assert_pinned_commit(page)
 
 
-def _assert_persisted(email, *, course_id, attempt_id):
-    from community_base.curriculum.models import Enrollment as CurriculumEnrollment
-    from django.db import connection
-
+def _fetch_submission(email, *, course_id, attempt_id):
     from accounts.models import User
     from content.models import ProjectSubmission
 
     user = User.objects.get(email=email)
     if attempt_id is None:
-        submission = ProjectSubmission.objects.get(
+        return ProjectSubmission.objects.get(
             user=user, course_id=course_id, course_project__isnull=True,
         )
-    else:
-        submission = ProjectSubmission.objects.get(
-            user=user, course_project_id=attempt_id,
-        )
+    return ProjectSubmission.objects.get(
+        user=user, course_project_id=attempt_id,
+    )
+
+
+def _assert_persisted(email, *, course_id, attempt_id, expected_consent):
+    from community_base.curriculum.models import Enrollment as CurriculumEnrollment
+    from django.db import connection
+
+    submission = _fetch_submission(email, course_id=course_id, attempt_id=attempt_id)
     assert submission.project_url == GITHUB_URL
     assert submission.commit_id == PINNED_COMMIT
     assert submission.learning_in_public_links == list(PUBLIC_LINKS)
     assert submission.time_spent == 6.5
+    assert submission.publish_consent is expected_consent
+    if expected_consent:
+        assert submission.publish_consent_at is not None
+        assert submission.publish_opted_out_at is None
+    else:
+        assert submission.publish_consent_at is None
+        assert submission.publish_opted_out_at is not None
     enrollment = CurriculumEnrollment.objects.get(
-        user=user, unenrolled_at__isnull=True,
+        user_id=submission.user_id, unenrolled_at__isnull=True,
     )
     assert enrollment.certificate_name == CERT_NAME
     connection.close()
 
 
+def _assert_opt_out_persists_without_rechecking(page, email, *, course_id, attempt_id):
+    checkbox = _form(page).locator(
+        '[data-project-field="publish_consent"] [name="publish_consent"]',
+    )
+    checkbox.uncheck()
+    _form(page).locator('[data-project-save]').click()
+    expect(page.get_by_role('status').first).to_contain_text('Your project is saved')
+    expect(checkbox).not_to_be_checked()
+    page.reload(wait_until='domcontentloaded')
+    expect(checkbox).not_to_be_checked()
+    _assert_persisted(
+        email,
+        course_id=course_id,
+        attempt_id=attempt_id,
+        expected_consent=False,
+    )
+
+
 def _run_submit_journey(django_server, browser, *, email, slug, dated):
-    seeded = _seed_course(email, slug=slug, dated=dated)
+    seeded = _seed_course_without_submission(email, slug=slug, dated=dated)
     context = _learner_context(browser, email)
     page = context.new_page()
     page.goto(
         f'{django_server}{seeded["submit_path"]}',
         wait_until='domcontentloaded',
     )
+    _assert_shared_fields(page)
+    _assert_consent_default_and_help_toggle(page)
+    _seed_pinned_submission(seeded)
+    page.reload(wait_until='domcontentloaded')
     _assert_shared_fields(page)
     _assert_pinned_commit(page)
     _fill_and_save(page)
@@ -208,7 +287,16 @@ def _run_submit_journey(django_server, browser, *, email, slug, dated):
     _assert_shared_fields(page)
     _assert_saved_values(page)
     _assert_persisted(
-        email, course_id=seeded['course_id'], attempt_id=seeded['attempt_id'],
+        email,
+        course_id=seeded['course_id'],
+        attempt_id=seeded['attempt_id'],
+        expected_consent=True,
+    )
+    _assert_opt_out_persists_without_rechecking(
+        page,
+        email,
+        course_id=seeded['course_id'],
+        attempt_id=seeded['attempt_id'],
     )
     context.close()
 

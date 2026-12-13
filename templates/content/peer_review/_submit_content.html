@@ -82,7 +82,40 @@
 .aisl-project-form .cb-button-primary { border-color: transparent; background-color: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
 .aisl-project-form .cb-button-primary:hover { background-color: hsl(var(--accent) / 0.9); }
 .aisl-project-form [data-project-remove] { display: none; }
+.aisl-project-form .publish-consent-field { margin-top: 1.25rem; }
+.aisl-project-form .publish-consent-row { display: flex; align-items: center; }
+.aisl-project-form .publish-consent-label { display: inline-flex; min-height: 2.75rem; min-width: 0; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.875rem; font-weight: 400; line-height: 1.25rem; color: hsl(var(--foreground)); }
+.aisl-project-form .publish-consent-checkbox { width: 1rem; height: 1rem; margin: 0; flex-shrink: 0; cursor: pointer; border-radius: 0.25rem; accent-color: hsl(var(--accent)); }
+.aisl-project-form .publish-consent-checkbox:focus-visible { outline: 2px solid hsl(var(--accent)); outline-offset: 2px; }
+.aisl-project-form .publish-consent-checkbox:disabled { cursor: default; opacity: 0.6; }
+.aisl-project-form .publish-consent-label:has(.publish-consent-checkbox:disabled) { cursor: default; color: hsl(var(--muted-foreground)); }
+.aisl-project-form .publish-consent-help-trigger { display: inline-flex; min-height: 2.75rem; min-width: 2.75rem; margin-right: -1rem; flex-shrink: 0; align-items: center; justify-content: flex-start; border: 0; background: transparent; padding: 0 1rem 0 0.5rem; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.aisl-project-form .publish-consent-help-icon { display: inline-flex; height: 1.25rem; width: 1.25rem; align-items: center; justify-content: center; border-radius: 9999px; border: 1px solid hsl(var(--border)); background-color: transparent; font-size: 0.75rem; font-weight: 600; line-height: 1; transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease; }
+.aisl-project-form .publish-consent-help-trigger:hover .publish-consent-help-icon,
+.aisl-project-form .publish-consent-help-trigger[aria-expanded="true"] .publish-consent-help-icon { border-color: hsl(var(--muted-foreground) / 0.6); background-color: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+.aisl-project-form .publish-consent-help-trigger:focus-visible { outline: none; }
+.aisl-project-form .publish-consent-help-trigger:focus-visible .publish-consent-help-icon { outline: 2px solid hsl(var(--accent)); outline-offset: 2px; }
+.aisl-project-form .publish-consent-details { margin-top: 0.25rem; max-width: 38rem; border-radius: 0.5rem; border: 1px solid hsl(var(--border)); background-color: hsl(var(--card)); padding: 0.75rem 1rem; font-size: 0.8125rem; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+.aisl-project-form .publish-consent-details[hidden] { display: none; }
 </style>
 <script>
 document.querySelectorAll('.aisl-project-form details.cb-form-help').forEach(function (d) { d.open = true; d.setAttribute('data-inline', ''); });
+document.querySelectorAll('[data-publish-consent-toggle]').forEach(function (btn) {
+  var targetId = btn.getAttribute('aria-controls');
+  var panel = targetId ? document.getElementById(targetId) : null;
+  if (!panel) return;
+  function setOpen(open) {
+    panel.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  btn.addEventListener('click', function () {
+    setOpen(panel.hidden);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !panel.hidden) {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+});
 </script>

@@ -1,16 +1,21 @@
 import re
 
+from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.test import TestCase
+from django.utils import timezone
 from django.utils.html import escape
 
+from content.models import Course, ProjectSubmission
 from content.student_projects import (
     COHORT_4_PROJECTS,
     COHORT_ORDER,
     LEGACY_COHORT_1_PROJECT_SLUGS,
     STUDENT_PROJECTS,
 )
+
+User = get_user_model()
 
 
 class StudentProjectPagesTest(TestCase):
@@ -81,3 +86,58 @@ class StudentProjectPagesTest(TestCase):
             self.assertIn(project.cohort, COHORT_ORDER)
             self.assertTrue(project.source, msg=f'{project.slug} missing source')
             self.assertIsNone(re.search(r'\S+@\S+\.\w+', repr(project)))
+
+
+class StudentProjectPublishConsentRespectTest(TestCase):
+    """Public student-projects pages respect learner opt-out on submissions."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(
+            email='showcase-learner@example.com',
+            password='pw',
+            email_verified=True,
+        )
+        cls.course = Course.objects.create(
+            title='AI Engineering Buildcamp',
+            slug='ai-buildcamp',
+            status='published',
+            peer_review_enabled=True,
+        )
+        cls.target = next(p for p in COHORT_4_PROJECTS if p.repo_url)
+
+    def test_opted_out_submission_hides_project_from_list_and_detail(self):
+        submission = ProjectSubmission.objects.create(
+            user=self.user,
+            course=self.course,
+            project_url=f'{self.target.repo_url}/tree/main',
+            publish_consent=False,
+            publish_opted_out_at=timezone.now(),
+        )
+        gallery = self.client.get('/student-projects')
+        self.assertNotContains(gallery, self.target.get_absolute_url())
+        self.assertEqual(
+            self.client.get(self.target.get_absolute_url()).status_code, 404,
+        )
+
+        # Re-consenting restores the public listing and detail page.
+        submission.publish_consent = True
+        submission.publish_consent_at = timezone.now()
+        submission.publish_opted_out_at = None
+        submission.save()
+        restored = self.client.get('/student-projects')
+        self.assertContains(restored, self.target.get_absolute_url())
+        detail = self.client.get(self.target.get_absolute_url())
+        self.assertContains(detail, escape(self.target.title))
+
+    def test_historical_undecided_submission_keeps_curated_project_visible(self):
+        ProjectSubmission.objects.create(
+            user=self.user,
+            course=self.course,
+            project_url=self.target.repo_url,
+            publish_consent=False,
+            publish_consent_at=None,
+            publish_opted_out_at=None,
+        )
+        gallery = self.client.get('/student-projects')
+        self.assertContains(gallery, self.target.get_absolute_url())

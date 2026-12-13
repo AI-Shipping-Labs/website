@@ -1,8 +1,13 @@
-<div class="cb-field" data-project-field="publish_consent" data-testid="publish-consent">
-  <label class="flex items-start gap-3 text-sm font-medium text-foreground" for="{{ project_form.publish_consent.id_for_label }}">
-    {{ project_form.publish_consent }}
-    <span>{{ project_form.publish_consent.label }}</span>
-  </label>
-  <p class="cb-form-help ml-7" data-testid="publish-consent-copy">Publishing your project publicly is useful: other students learn from it, and you build in public and get feedback. You can ask us to take it down any time.</p>
+<div class="cb-field publish-consent-field" data-project-field="publish_consent" data-testid="publish-consent">
+  <div class="publish-consent-row">
+    <label class="publish-consent-label" for="{{ project_form.publish_consent.id_for_label }}">
+      {{ project_form.publish_consent }}
+      <span>{{ project_form.publish_consent.label }}</span>
+    </label>
+    <button type="button" class="publish-consent-help-trigger" data-publish-consent-toggle data-testid="publish-consent-help-trigger" aria-expanded="false" aria-controls="{{ project_form.publish_consent.auto_id }}_details" aria-label="More details about sharing your project publicly">
+      <span class="publish-consent-help-icon" aria-hidden="true">?</span>
+    </button>
+  </div>
+  <p id="{{ project_form.publish_consent.auto_id }}_details" class="publish-consent-details" data-publish-consent-details data-testid="publish-consent-details" hidden>Your project gets a public page with its description, screenshots and a link to your GitHub repository. This is very useful for you: employers and clients can see what you built, and you can share the page in your portfolio and on LinkedIn. Learning in public also helps other students see what is possible. You can unpublish it later if you change your mind.</p>
   {% for error in project_form.publish_consent.errors %}<p class="cb-form-error" data-field-error="publish_consent">{{ error }}</p>{% endfor %}
 </div>

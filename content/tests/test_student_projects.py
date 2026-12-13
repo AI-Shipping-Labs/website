@@ -141,3 +141,18 @@ class StudentProjectPublishConsentRespectTest(TestCase):
         )
         gallery = self.client.get('/student-projects')
         self.assertContains(gallery, self.target.get_absolute_url())
+
+    def test_opted_out_submission_excluded_from_related_projects(self):
+        sibling = COHORT_4_PROJECTS[1]
+        self.assertNotEqual(sibling.slug, self.target.slug)
+        before = self.client.get(sibling.get_absolute_url())
+        self.assertContains(before, self.target.get_absolute_url())
+        ProjectSubmission.objects.create(
+            user=self.user,
+            course=self.course,
+            project_url=self.target.repo_url,
+            publish_consent=False,
+            publish_opted_out_at=timezone.now(),
+        )
+        after = self.client.get(sibling.get_absolute_url())
+        self.assertNotContains(after, self.target.get_absolute_url())

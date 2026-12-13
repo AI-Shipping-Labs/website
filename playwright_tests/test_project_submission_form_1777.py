@@ -25,6 +25,7 @@ SHARED_FIELD_ORDER = (
     'github_link',
     'learning_in_public_links',
     'time_spent',
+    'publish_consent',
     'certificate_name',
 )
 REMOVED_FIELDS = ('commit_id', 'description', 'faq_contribution_url')

@@ -105,7 +105,6 @@ class StudioCampaignListTest(TestCase):
         ) as refresh:
             with self.assertNumQueries(7):
                 response = self.client.get("/studio/campaigns/")
-        self.assertEqual(response.status_code, 200)
         self.assertEqual(refresh.call_count, 0)
         self.assertContains(response, "Relay Campaign")
 

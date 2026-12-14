@@ -147,12 +147,16 @@ def _build_pending_context(request):
     re-running cluster-heartbeat / failed-task queries.
     """
     queued = OrmQ.objects.all().order_by("pk")
-    queue_depth = queued.count()
     pager = studio_pagination_context(
         request,
         queued,
         page_param="pending_page",
     )
+    # Reuse the paginator count as the queue depth: a separate
+    # ``queued.count()`` would issue the same COUNT(*) twice. This keeps
+    # the worker page within its query budget (the studio sidebar badge
+    # adds a global CallRequest COUNT on every studio render).
+    queue_depth = pager["filtered_total"]
     now = timezone.now()
     queued_summaries = [_ormq_summary(q, now=now) for q in pager["page"].object_list]
     return {

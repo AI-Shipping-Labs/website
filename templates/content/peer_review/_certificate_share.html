@@ -9,12 +9,12 @@
 <section class="mt-8 bg-card border border-border rounded-lg p-6 sm:p-8 text-left no-print" aria-labelledby="certificate-share-title" data-certificate-share data-testid="certificate-share">
   <h2 id="certificate-share-title" class="text-xl font-semibold text-foreground">Share your certificate</h2>
   <p class="mt-2 text-sm text-muted-foreground">Every link opens this page, so people see the course and can join it too.</p>
-  <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+  <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
     <a href="{{ share.linkedin_add_url }}" target="_blank" rel="noopener" class="{% button_classes 'primary' %}" data-share="linkedin-add">Add to LinkedIn profile</a>
     <a href="{{ share.linkedin_share_url }}" target="_blank" rel="noopener" class="text-sm text-foreground underline underline-offset-4 hover:text-accent" data-share="linkedin-post">Post on LinkedIn</a>
     <a href="{{ share.x_share_url }}" target="_blank" rel="noopener" class="text-sm text-foreground underline underline-offset-4 hover:text-accent" data-share="x-post">Post on X</a>
   </div>
-  <div class="mt-6 grid gap-5">
+  <div class="mt-6 grid gap-6">
     <div>
       <label for="certificate-share-link" class="block text-sm font-medium text-foreground">Link to this certificate</label>
       <div class="mt-2 flex flex-col items-start gap-2 sm:flex-row">

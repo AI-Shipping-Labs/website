@@ -46,7 +46,12 @@ class DeferredReceiptTests(TestCase):
         self.request.return_value = response(409, {'code': 'prerequisites-incomplete', 'message': 'body-canary'})
 
     def dispatch(self):
-        with patch('django_q.scheduler.async_task', return_value='a' * 32) as enqueue:
+        # The scheduler normally runs in its own process. Its connection
+        # cleanup would close TestCase's transaction on file-backed SQLite.
+        with (
+            patch('django_q.scheduler.close_old_django_connections'),
+            patch('django_q.scheduler.async_task', return_value='a' * 32) as enqueue,
+        ):
             scheduler(broker=Mock())
         enqueue.assert_called_once_with(
             f'{WORKER}.deliver_completion', *self.args, deadline=ANY, scheduled_for=ANY, q_options=ANY,

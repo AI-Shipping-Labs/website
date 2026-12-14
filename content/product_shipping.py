@@ -1,8 +1,8 @@
 """Public hub for the Product Shipping with AI course, Cohort 1.
 
 Every fact, link and string on the hub and in the course blocks lives in this
-module. Copy uses only the fact set verified on 12 December 2026 and makes no
-outcome promises. The dates go stale when the cohort ends, so a later change
+module. Copy uses only the fact set verified on 12 December 2026 (answer block
+facts re-verified on 14 December 2026) and makes no outcome promises. The dates go stale when the cohort ends, so a later change
 must update this module.
 """
 HUB_PATH = '/courses/product-shipping-with-ai'
@@ -23,6 +23,16 @@ LEAD = (
     'with an AI coding assistant, from idea to real users. Cohort 1 runs from 11 January to 21 March 2027, '
     'with live sessions at 17:00 Europe/Berlin. There are 20 places by application, and checkout is on Maven.'
 )
+# Answer block from the 14 December 2026 AI-visibility audit (section 2), approved by Alexey. The
+# "10 still open" count is Alexey's 13 December 2026 instruction. Update it when places fill.
+ANSWER = (
+    'Product Shipping with AI is a cohort course by Alexey Grigorev for people who built a prototype with AI '
+    'coding tools and want first users and first customers. You pick one product, keep the first version '
+    'small, launch it, and learn from real user feedback with peer reviews. Cohort 1 runs 11 January to '
+    '21 March 2027, live sessions Tuesdays 17:00 Berlin, 20 places, 10 still open. You can join for $1,599 '
+    'with no equity, $799 plus 5% equity, or $100 plus 10% equity if you form a qualifying company. Direct '
+    'enrollment on Maven is $3,000. Materials and communication live in AI Shipping Labs.'
+)
 APPLY_URL = 'https://forms.gle/F3ZiLzq8i2nip2VP6'
 APPLY_LABEL = 'Apply for a place'
 MAVEN_URL = 'https://maven.com/alexey-grigorev/product-shipping'
@@ -33,6 +43,7 @@ COURSE_LINK_LABEL = 'See the Product Shipping with AI course'
 HERO = {
     'eyebrow': EYEBROW,
     'title': TITLE,
+    'answer': ANSWER,
     'lead': LEAD,
     'apply_url': APPLY_URL,
     'apply_label': APPLY_LABEL,
@@ -251,7 +262,7 @@ CLOSING = {
     'heading': f'{COHORT_NAME} starts on 11 January 2027',
     'body': 'Apply for one of the 20 places, or enroll directly on Maven.',
 }
-LAST_UPDATED = {'prefix': 'Last updated ', 'iso_date': '2026-12-12', 'date': '12 December 2026'}
+LAST_UPDATED = {'prefix': 'Last updated ', 'iso_date': '2026-12-14', 'date': '14 December 2026'}
 
 HOME_BLOCK = {
     'eyebrow': 'Course',

@@ -21,6 +21,14 @@ META_DESCRIPTION = (
     'Product Shipping with AI is a live cohort course by Alexey Grigorev, '
     '11 January to 21 March 2027, on building and launching a product with AI.'
 )
+ANSWER = (
+    'Product Shipping with AI is a cohort course by Alexey Grigorev for people who built a prototype with AI '
+    'coding tools and want first users and first customers. You pick one product, keep the first version '
+    'small, launch it, and learn from real user feedback with peer reviews. Cohort 1 runs 11 January to '
+    '21 March 2027, live sessions Tuesdays 17:00 Berlin, 20 places, 10 still open. You can join for $1,599 '
+    'with no equity, $799 plus 5% equity, or $100 plus 10% equity if you form a qualifying company. Direct '
+    'enrollment on Maven is $3,000. Materials and communication live in AI Shipping Labs.'
+)
 LEAD = (
     'Product Shipping with AI is a live cohort course by Alexey Grigorev on building and launching a product '
     'with an AI coding assistant, from idea to real users. Cohort 1 runs from 11 January to 21 March 2027, '
@@ -38,7 +46,7 @@ SECTION_TESTIDS = (
     'product-shipping-instructor', 'product-shipping-closing', 'product-shipping-last-updated',
 )
 HERO_TESTIDS = (
-    'product-shipping-title', 'product-shipping-lead', 'product-shipping-facts',
+    'product-shipping-title', 'product-shipping-answer', 'product-shipping-lead', 'product-shipping-facts',
     'product-shipping-apply-cta', 'product-shipping-maven-cta', 'product-shipping-apply-cta-closing',
     'product-shipping-maven-cta-closing', 'product-shipping-instructor-profile',
 )
@@ -313,11 +321,13 @@ class ProductShippingHubTest(_PageTestCase):
         self.assertTemplateUsed(response, HUB_TEMPLATE)
         html = _html(response)
         self.assertEqual(_text(_fragment(html, 'product-shipping-title')), TITLE)
+        self.assertEqual(_text(_fragment(html, 'product-shipping-answer')), ANSWER)
         lead = _fragment(html, 'product-shipping-lead')
         self.assertEqual(_text(lead), LEAD)
         after_h1 = _main(html).split('</h1>', 1)[1]
-        first_paragraph = re.search(r'<p\b[^>]*>', after_h1).group(0)
-        self.assertIn('data-testid="product-shipping-lead"', first_paragraph)
+        first_paragraphs = re.findall(r'<p\b[^>]*>', after_h1)[:2]
+        self.assertIn('data-testid="product-shipping-answer"', first_paragraphs[0])
+        self.assertIn('data-testid="product-shipping-lead"', first_paragraphs[1])
         facts = _fragment(html, 'product-shipping-facts')
         pairs = re.findall(r'<dt\b[^>]*>(.*?)</dt>\s*<dd\b[^>]*>(.*?)</dd>', facts)
         self.assertEqual([(_text(label), _text(value)) for label, value in pairs], list(FACTS))
@@ -405,8 +415,8 @@ class ProductShippingHubTest(_PageTestCase):
 
     def test_page_shows_the_last_updated_date(self):
         updated = _fragment(_html(self.get_page(HUB_PATH)), 'product-shipping-last-updated')
-        self.assertEqual(_text(updated), 'Last updated 12 December 2026')
-        self.assertIn('<time datetime="2026-12-12">', updated)
+        self.assertEqual(_text(updated), 'Last updated 14 December 2026')
+        self.assertIn('<time datetime="2026-12-14">', updated)
 
     def test_ctas_use_the_button_owner(self):
         source = '\n'.join(_template_source(name) for name in NEW_TEMPLATES)

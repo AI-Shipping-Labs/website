@@ -1,4 +1,5 @@
 import re
+from html import unescape
 
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
@@ -14,6 +15,7 @@ from content.student_projects import (
     LEGACY_COHORT_1_PROJECT_SLUGS,
     STUDENT_PROJECTS,
 )
+from integrations.config import site_base_url
 
 User = get_user_model()
 
@@ -72,6 +74,38 @@ class StudentProjectPagesTest(TestCase):
                     response['Location'],
                     f'/student-projects/{slug}',
                 )
+
+    def test_detail_offers_badge_snippets_linking_to_own_page(self):
+        project = STUDENT_PROJECTS[0]
+        base = site_base_url().rstrip('/')
+        page_url = f'{base}{project.get_absolute_url()}'
+        svg_url = f'{base}/static/images/badges/built-in-ai-shipping-labs.svg'
+        response = self.client.get(project.get_absolute_url())
+        content = response.content.decode()
+
+        def snippet(testid):
+            match = re.search(
+                rf'data-testid="{testid}"><code>(.*?)</code>', content, re.S,
+            )
+            self.assertIsNotNone(match, testid)
+            return unescape(match.group(1))
+
+        self.assertEqual(
+            snippet('student-project-badge-html'),
+            f'<a href="{page_url}"><img src="{svg_url}" '
+            'alt="Built in AI Shipping Labs" width="180" height="40"></a>',
+        )
+        self.assertEqual(
+            snippet('student-project-badge-markdown'),
+            f'[![Built in AI Shipping Labs]({svg_url})]({page_url})',
+        )
+        self.assertContains(
+            response,
+            f'{base}/static/images/badges/built-in-ai-shipping-labs.png',
+        )
+        self.assertNotIn('dofollow', content.lower())
+        for name in ('built-in-ai-shipping-labs.svg', 'built-in-ai-shipping-labs.png'):
+            self.assertIsNotNone(finders.find(f'images/badges/{name}'))
 
     def test_unknown_slug_is_404(self):
         self.assertEqual(

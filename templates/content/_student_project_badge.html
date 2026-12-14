@@ -1,0 +1,20 @@
+<section class="rounded-lg border border-border bg-card p-6" aria-labelledby="project-badge-heading" data-testid="student-project-badge">
+  <h2 id="project-badge-heading" class="text-base font-semibold text-foreground">Add the badge to your project</h2>
+  <p class="mt-2 text-base leading-relaxed text-muted-foreground">
+    Built this project? If you like, add this badge to your app's footer or your README. It links back to this page. It's optional, and nothing is expected in return.
+  </p>
+  <a href="{{ badge_page_url }}" class="mt-4 inline-block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid="student-project-badge-preview">
+    <img src="{{ badge_preview_src }}" alt="{{ badge_alt }}" width="{{ badge_width }}" height="{{ badge_height }}" decoding="async">
+  </a>
+  <p class="mt-6 text-sm font-medium text-foreground">HTML, for your site footer</p>
+  <div class="prose max-w-none">
+    <pre class="!mt-2 !pr-20 whitespace-pre-wrap break-all" data-testid="student-project-badge-html"><code>{{ badge_html }}</code></pre>
+  </div>
+  <p class="mt-4 text-sm font-medium text-foreground">Markdown, for your README</p>
+  <div class="prose max-w-none">
+    <pre class="!mt-2 !pr-20 whitespace-pre-wrap break-all" data-testid="student-project-badge-markdown"><code>{{ badge_markdown }}</code></pre>
+  </div>
+  <p class="mt-4 break-words text-sm leading-relaxed text-muted-foreground" data-testid="student-project-badge-png">
+    Need a PNG instead of SVG? Use <a href="{{ badge_png_url }}" class="text-foreground underline underline-offset-4 hover:text-accent">{{ badge_png_url }}</a>. Alt text: “{{ badge_alt }}”.
+  </p>
+</section>

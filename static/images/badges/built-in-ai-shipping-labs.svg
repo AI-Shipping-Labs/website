@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="40" viewBox="0 0 180 40" role="img" aria-label="Built in AI Shipping Labs">
+  <title>Built in AI Shipping Labs</title>
+  <rect x="0.5" y="0.5" width="179" height="39" rx="8" fill="#0a0a0a" stroke="#3a3a3a"/>
+  <circle cx="20" cy="20" r="12" fill="#bfff00"/>
+  <g transform="translate(12.5 12.5) scale(0.625)" fill="none" stroke="#0a0a0a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+    <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.350 22.350 0 0 1-4 2z"/>
+    <path d="M9 12H4s.55-3.030 2-4c1.62-1.08 5 0 5 0"/>
+    <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="42" y="16" fill="#b3b3b3" font-size="8.5" font-weight="600" textLength="44" lengthAdjust="spacingAndGlyphs">BUILT IN</text>
+    <text x="42" y="30" fill="#fafafa" font-size="14" font-weight="700" textLength="124" lengthAdjust="spacingAndGlyphs">AI Shipping Labs</text>
+  </g>
+</svg>

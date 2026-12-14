@@ -17,6 +17,25 @@ class RetryableCompletionError(CompletionError):
     pass
 
 
+class DeferredCompletionError(CompletionError):
+    """The Task needs human work before the same receipt can be submitted."""
+
+
+def _raise_conflict(response, method):
+    try:
+        payload = response.json()
+    except (ValueError, RecursionError):
+        payload = None
+    detail = f'DataOps {method} returned HTTP 409'
+    if isinstance(payload, dict):
+        code = payload.get('code')
+        if code == 'prerequisites-incomplete':
+            raise DeferredCompletionError(f'{detail}: prerequisites-incomplete')
+        if code == 'task_version_conflict':
+            raise RetryableCompletionError(f'{detail}: task_version_conflict')
+    raise RetryableCompletionError(detail)
+
+
 class DataOpsCompletionClient:
     def __init__(self, base_url, token):
         parsed = urlsplit(base_url)
@@ -36,7 +55,9 @@ class DataOpsCompletionClient:
         except requests.RequestException:
             raise RetryableCompletionError(f'DataOps {method} request failed') from None
         status = response.status_code
-        if status in (409, 429) or status >= 500:
+        if status == 409:
+            _raise_conflict(response, method)
+        if status == 429 or status >= 500:
             raise RetryableCompletionError(f'DataOps {method} returned HTTP {status}')
         if status != 200:
             raise CompletionError(f'DataOps {method} returned HTTP {status}')

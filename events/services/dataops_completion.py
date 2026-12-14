@@ -8,9 +8,11 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 
+from events.services import dataops_deferral
 from events.services.dataops_completion_client import (
     CompletionError,
     DataOpsCompletionClient,
+    DeferredCompletionError,
     RetryableCompletionError,
 )
 from integrations.config import get_config, site_base_url
@@ -47,6 +49,10 @@ WORKSHOP_TEMPLATE_ID = 'a7549440-c861-409f-906d-23e2661e2fb1'
 def _hash(value):
     canonical = json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _receipt_key(event_id, stage, delivery_id):
+    return _hash([event_id, delivery_id, stage])
 
 
 def _linked_event_ids(card, origin):
@@ -150,7 +156,7 @@ def record_completion(
         raise CompletionError('DataOps completion requires a commit SHA and artifact manifest hash')
     card = _find_card(client, base_url, event_id, fixture_card_id)
     task = _find_task(client, card, stage)
-    marker = f'AISL pipeline completion {_hash([event_id, delivery_id, stage])}'
+    marker = f'AISL pipeline completion {_receipt_key(event_id, stage, delivery_id)}'
     note = (
         f'{marker}\nStage: {stage}\nCommit SHA: {commit_sha}\n'
         f'Delivery ID: {delivery_id}\nArtifact manifest SHA-256: {manifest_hash}'
@@ -173,31 +179,44 @@ def enqueue_completion(event, stage, delivery_id, manifest, *, commit_sha=None):
     if commit_sha is None:
         commit_sha = settings.VERSION
     return async_task(
-        'events.services.dataops_completion.deliver_completion',
+        dataops_deferral.WORKER,
         event.pk, stage, delivery_id, commit_sha, _hash(manifest),
         task_name=build_task_name('Record completion in DataOps', f'event #{event.pk}', stage),
     )
 
 
-def deliver_completion(event_id, stage, delivery_id, commit_sha, manifest_hash):
+def deliver_completion(event_id, stage, delivery_id, commit_sha, manifest_hash, *, deadline=None, scheduled_for=None):
     from events.models import Event
-    from events.services.recording_pipeline_alerts import deliver_pipeline_alert
 
+    name = f'dataops-{_receipt_key(event_id, stage, delivery_id)}'
+    if scheduled_for and not dataops_deferral.is_current(name, scheduled_for):
+        return
     event = Event.objects.get(pk=event_id)
     try:
         client = DataOpsCompletionClient(get_config(URL_KEY, DEFAULT_URL), get_config(TOKEN_KEY))
-        return record_completion(
+        result = record_completion(
             client, base_url=site_base_url(), event_id=event_id, stage=stage,
             delivery_id=delivery_id, commit_sha=commit_sha, manifest_hash=manifest_hash,
         )
+    except DeferredCompletionError:
+        args = (event_id, stage, delivery_id, commit_sha, manifest_hash)
+        return dataops_deferral.defer_completion(event, name, args, deadline, scheduled_for)
     except (CompletionError, KeyError, TypeError, ValueError) as error:
-        # Remote schema errors may contain arbitrary user-controlled field values.
-        detail = 'Unexpected DataOps response shape'
-        if isinstance(error, CompletionError):
-            detail = str(error)
-        logger.error('DataOps completion failed for event %s stage %s: %s', event_id, stage, detail)
-        deliver_pipeline_alert(
-            event, f'DataOps completion failed for event {event_id}',
-            f'Stage {stage}: {detail}. Check the AISL event link and template Task on the DataOps card.',
-        )
-        raise CompletionError(detail) from None
+        _report_failure(event, event_id, stage, error)
+    dataops_deferral.completed(name)
+    return result
+
+
+def _report_failure(event, event_id, stage, error):
+    from events.services.recording_pipeline_alerts import deliver_pipeline_alert
+
+    # Remote schema errors may contain arbitrary user-controlled field values.
+    detail = 'Unexpected DataOps response shape'
+    if isinstance(error, CompletionError):
+        detail = str(error)
+    logger.error('DataOps completion failed for event %s stage %s: %s', event_id, stage, detail)
+    deliver_pipeline_alert(
+        event, f'DataOps completion failed for event {event_id}',
+        f'Stage {stage}: {detail}. Check the AISL event link and template Task on the DataOps card.',
+    )
+    raise CompletionError(detail) from None

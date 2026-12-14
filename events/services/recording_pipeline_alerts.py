@@ -8,9 +8,11 @@ logger = logging.getLogger(__name__)
 RECORDING_STALL_DEV_RECIPIENT = 'dev@dtcdev.click'
 
 
-def deliver_pipeline_alert(event, subject, body):
+def deliver_pipeline_alert(event, subject, body, *, slack_only=False):
     if _post_stall_alert_to_slack(event, subject, body):
         return True
+    if slack_only:
+        return False
     if _email_stall_alert(event, subject, body):
         return True
     logger.error(

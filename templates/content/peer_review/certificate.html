@@ -73,7 +73,7 @@
       <a href="{{ certificate.pdf_url }}"
          target="_blank"
          rel="noopener noreferrer"
-         class="{% if is_owner %}{% button_classes 'secondary' %}{% else %}inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-accent px-6 py-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background{% endif %}"
+         class="{% if is_owner %}{% button_classes 'secondary' %}{% else %}inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-accent px-6 py-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background {% endif %}"
          data-testid="certificate-pdf-link">
         Download PDF
       </a>

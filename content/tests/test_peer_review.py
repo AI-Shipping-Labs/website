@@ -567,6 +567,30 @@ class CertificatePageViewTest(TestCase):
         self.assertContains(response, 'Test Course')
         self.assertContains(response, 'student@test.com')
 
+    def test_share_panel_only_for_the_recipient(self):
+        """The recipient gets the shared community-base share panel; visitors do not."""
+        page = f'/certificates/{self.cert.id}'
+        visitor = Client().get(page)
+        self.assertNotContains(visitor, 'data-testid="certificate-share"')
+        self.assertContains(visitor, 'property="og:url" content="')
+
+        client = Client()
+        client.force_login(self.user)
+        response = client.get(page)
+        self.assertContains(response, 'data-testid="certificate-share"')
+        self.assertContains(response, 'Add to LinkedIn profile')
+        self.assertContains(response, 'GitHub profile README')
+        self.assertContains(response, 'Your own site or blog')
+        self.assertContains(response, 'Personal page or portfolio')
+        share = response.context['share']
+        self.assertTrue(share.page_url.endswith(page))
+        self.assertIn('organizationName=AI+Shipping+Labs', share.linkedin_add_url)
+        self.assertIn(f'certId={self.cert.id}', share.linkedin_add_url)
+
+        other = Client()
+        other.force_login(_create_user('other@test.com'))
+        self.assertNotContains(other.get(page), 'data-testid="certificate-share"')
+
     def test_certificate_page_404_for_invalid_uuid(self):
         client = Client()
         fake_id = uuid.uuid4()

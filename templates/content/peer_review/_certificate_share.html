@@ -1,0 +1,66 @@
+{% load accounts_extras %}
+{% comment %}
+  The recipient's share panel on the public certificate page.  Context: ``share``
+  (community_base.coursework.certificate_share.CertificateShare, the builder
+  DataTalks.Club uses too).  One primary action, adding the certificate to the
+  LinkedIn profile; posts are quiet links; the snippets are read-only fields with
+  a Copy button once the script runs.
+{% endcomment %}
+<section class="mt-8 bg-card border border-border rounded-lg p-6 sm:p-8 text-left no-print" aria-labelledby="certificate-share-title" data-certificate-share data-testid="certificate-share">
+  <h2 id="certificate-share-title" class="text-xl font-semibold text-foreground">Share your certificate</h2>
+  <p class="mt-2 text-sm text-muted-foreground">Every link opens this page, so people see the course and can join it too.</p>
+  <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+    <a href="{{ share.linkedin_add_url }}" target="_blank" rel="noopener" class="{% button_classes 'primary' %}" data-share="linkedin-add">Add to LinkedIn profile</a>
+    <a href="{{ share.linkedin_share_url }}" target="_blank" rel="noopener" class="text-sm text-foreground underline underline-offset-4 hover:text-accent" data-share="linkedin-post">Post on LinkedIn</a>
+    <a href="{{ share.x_share_url }}" target="_blank" rel="noopener" class="text-sm text-foreground underline underline-offset-4 hover:text-accent" data-share="x-post">Post on X</a>
+  </div>
+  <div class="mt-6 grid gap-5">
+    <div>
+      <label for="certificate-share-link" class="block text-sm font-medium text-foreground">Link to this certificate</label>
+      <div class="mt-2 flex flex-col items-start gap-2 sm:flex-row">
+        <input id="certificate-share-link" type="text" readonly value="{{ share.page_url }}" data-copy-source class="w-full min-w-0 flex-1 rounded-md border border-border bg-secondary px-3 py-2 font-mono text-xs text-foreground">
+      </div>
+    </div>
+    <div>
+      <label for="certificate-share-readme" class="block text-sm font-medium text-foreground">GitHub profile README</label>
+      <div class="mt-2 flex flex-col items-start gap-2 sm:flex-row">
+        <textarea id="certificate-share-readme" rows="3" readonly data-copy-source class="w-full min-w-0 flex-1 rounded-md border border-border bg-secondary px-3 py-2 font-mono text-xs text-foreground">{{ share.readme_markdown }}</textarea>
+      </div>
+      <p class="mt-1 text-xs text-muted-foreground">Markdown for your profile README or a project README.</p>
+    </div>
+    <div>
+      <label for="certificate-share-embed" class="block text-sm font-medium text-foreground">Your own site or blog</label>
+      <div class="mt-2 flex flex-col items-start gap-2 sm:flex-row">
+        <textarea id="certificate-share-embed" rows="3" readonly data-copy-source class="w-full min-w-0 flex-1 rounded-md border border-border bg-secondary px-3 py-2 font-mono text-xs text-foreground">{{ share.embed_html }}</textarea>
+      </div>
+      <p class="mt-1 text-xs text-muted-foreground">HTML link to this certificate.</p>
+    </div>
+    <div>
+      <label for="certificate-share-personal" class="block text-sm font-medium text-foreground">Personal page or portfolio</label>
+      <div class="mt-2 flex flex-col items-start gap-2 sm:flex-row">
+        <textarea id="certificate-share-personal" rows="2" readonly data-copy-source class="w-full min-w-0 flex-1 rounded-md border border-border bg-secondary px-3 py-2 font-mono text-xs text-foreground">{{ share.personal_markdown }}</textarea>
+      </div>
+      <p class="mt-1 text-xs text-muted-foreground">A one-line Markdown entry for a list of courses and certificates.</p>
+    </div>
+  </div>
+</section>
+<script>
+  (function () {
+    if (!navigator.clipboard) { return; }
+    var classes = "{% button_classes 'secondary' %}";
+    document.querySelectorAll("[data-certificate-share] [data-copy-source]").forEach(function (field) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = classes + " shrink-0";
+      button.textContent = "Copy";
+      button.setAttribute("aria-label", "Copy " + document.querySelector("label[for='" + field.id + "']").textContent);
+      button.addEventListener("click", function () {
+        navigator.clipboard.writeText(field.value).then(function () {
+          button.textContent = "Copied";
+          setTimeout(function () { button.textContent = "Copy"; }, 2000);
+        });
+      });
+      field.insertAdjacentElement("afterend", button);
+    });
+  })();
+</script>

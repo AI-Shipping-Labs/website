@@ -2,6 +2,7 @@
 
 import json
 
+from community_base.coursework.certificate_share import certificate_share
 from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -26,6 +27,7 @@ from content.services.project_form_adapter import (
     submission_cohort,
     update_commit_action,
 )
+from integrations.config import site_base_url
 
 
 def _require_auth(request):
@@ -249,6 +251,10 @@ def certificate_page(request, certificate_id):
     """GET /certificates/<uuid> -- public certificate page."""
     certificate = get_object_or_404(CourseCertificate, pk=certificate_id)
 
+    is_owner = (
+        request.user.is_authenticated and request.user.pk == certificate.user_id
+    )
+    page_url = f'{site_base_url().rstrip("/")}{certificate.get_absolute_url()}'
     context = {
         'certificate': certificate,
         'recipient_name': (
@@ -257,6 +263,17 @@ def certificate_page(request, certificate_id):
         'course': certificate.course,
         'show_aihero_buildcamp_block': (
             certificate.course.slug == 'aihero' and not certificate.is_revoked
+        ),
+        'is_owner': is_owner,
+        'certificate_page_url': page_url,
+        # The shared community-base builder: LinkedIn, X, README, embed and
+        # personal-page snippets, identical in shape to DataTalks.Club's.
+        'share': certificate_share(
+            page_url=page_url,
+            course_title=certificate.course.title,
+            organization_name='AI Shipping Labs',
+            issued_at=certificate.issued_at,
+            certificate_id=str(certificate.id),
         ),
     }
     return render(request, 'content/peer_review/certificate.html', context)

@@ -1,6 +1,22 @@
 {% extends "base.html" %}
+{% load static accounts_extras %}
 
 {% block title %}Certificate of Completion - {{ course.title }} | {{ site_name }}{% endblock %}
+
+{% block canonical %}<link rel="canonical" href="{{ certificate_page_url }}">{% endblock %}
+{% block og_tags %}
+<meta property="og:title" content="{{ recipient_name }} completed {{ course.title }}">
+<meta property="og:description" content="Certificate of completion from {{ site_name }}.">
+<meta property="og:url" content="{{ certificate_page_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site_name }}">
+<meta property="og:image" content="{{ site_url }}{% static 'ai-shipping-labs.jpg' %}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ recipient_name }} completed {{ course.title }}">
+<meta name="twitter:image" content="{{ site_url }}{% static 'ai-shipping-labs.jpg' %}">
+{% endblock %}
 
 {% block body %}
 <main class="min-h-screen">
@@ -57,7 +73,7 @@
       <a href="{{ certificate.pdf_url }}"
          target="_blank"
          rel="noopener noreferrer"
-         class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-accent px-6 py-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+         class="{% if is_owner %}{% button_classes 'secondary' %}{% else %}inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-accent px-6 py-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background{% endif %}"
          data-testid="certificate-pdf-link">
         Download PDF
       </a>
@@ -66,6 +82,10 @@
     <p class="mt-6 text-sm text-muted-foreground no-print">Use your browser’s print dialog to save this certificate as a PDF.</p>
     {% endif %}
   </div>
+  {% endif %}
+
+  {% if is_owner and not certificate.is_revoked %}
+  {% include "content/peer_review/_certificate_share.html" %}
   {% endif %}
 
   {% if show_aihero_buildcamp_block %}

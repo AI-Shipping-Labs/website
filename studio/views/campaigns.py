@@ -298,7 +298,14 @@ def _parse_campaign_tags(request, field_name):
 
 @staff_required
 def campaign_list(request):
-    """List all email campaigns with stats."""
+    """List all email campaigns with stats.
+
+    Shows cached ``sent_count`` values only. Live Relay stats refresh
+    happens on the campaign detail page, not here: refreshing every
+    row on list GET costs one synchronous Relay HTTP call plus DB
+    writes per campaign and makes the list as slow as the slowest
+    Relay response.
+    """
     search = request.GET.get("q", "")
     status_filter = request.GET.get("status", "")
 
@@ -308,16 +315,6 @@ def campaign_list(request):
     if status_filter:
         campaigns = campaigns.filter(status=status_filter)
     pager = studio_pagination_context(request, campaigns)
-    for campaign in pager["page"].object_list:
-        if campaign.relay_campaign_keys or campaign.relay_campaign_key:
-            try:
-                refresh_campaign_relay_stats_loud(campaign)
-                campaign.refresh_from_db()
-            except RelayCampaignError as error:
-                messages.error(
-                    request,
-                    f"Relay stats unavailable for campaign {campaign.pk}: {error}",
-                )
 
     return render(
         request,

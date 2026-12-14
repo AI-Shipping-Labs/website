@@ -91,6 +91,24 @@ class StudioCampaignListTest(TestCase):
         self.assertContains(response, 'href="/studio/campaigns/new"')
         self.assertContains(response, "New campaign")
 
+    def test_list_shows_cached_stats_without_relay_refresh(self):
+        """List renders cached stats and never calls Relay on GET."""
+        EmailCampaign.objects.create(
+            subject="Relay Campaign",
+            body="Hello",
+            relay_campaign_key="aishl-campaign-cached",
+            relay_campaign_keys=["aishl-campaign-cached"],
+            sent_count=41,
+        )
+        with patch(
+            "studio.views.campaigns.refresh_campaign_relay_stats_loud",
+        ) as refresh:
+            with self.assertNumQueries(7):
+                response = self.client.get("/studio/campaigns/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(refresh.call_count, 0)
+        self.assertContains(response, "Relay Campaign")
+
 
 class StudioCampaignCreateTest(TestCase):
     """Test campaign creation."""

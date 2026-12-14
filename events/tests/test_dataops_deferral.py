@@ -1,5 +1,5 @@
 from datetime import timedelta
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -48,18 +48,23 @@ class DeferredReceiptTests(TestCase):
     def dispatch(self):
         with patch('django_q.scheduler.async_task', return_value='a' * 32) as enqueue:
             scheduler(broker=Mock())
-        enqueue.assert_called_once()
+        enqueue.assert_called_once_with(
+            f'{WORKER}.deliver_completion', *self.args, deadline=ANY, scheduled_for=ANY, q_options=ANY,
+        )
         self.assertEqual(Schedule.objects.get().repeats, 0)
         worker, *args = enqueue.call_args.args
         kwargs = enqueue.call_args.kwargs
         kwargs.pop('q_options')
-        self.assertEqual(tuple(args), self.args)
         return lambda: import_string(worker)(*args, **kwargs)
 
     def test_deferral_then_success_preserves_evidence_and_marker(self):
         with freeze_time('2026-12-14 10:00:00') as clock:
             deliver_completion(*self.args)
-            self.request.assert_called_once()
+            self.request.assert_called_once_with(
+                'PUT', f'https://ops.invalid/api/tasks/{self.task["id"]}',
+                headers=ANY, timeout=ANY, allow_redirects=False,
+                json={'expectedVersion': 7, 'status': 'done', 'comment': ANY},
+            )
             self.assertEqual(Schedule.objects.get().next_run, timezone.now() + timedelta(minutes=10))
             clock.tick(timedelta(minutes=11))
             retry = self.dispatch()
@@ -94,8 +99,10 @@ class DeferredReceiptTests(TestCase):
                 final()
                 final()
                 deliver_completion(*self.args)
-            self.post.assert_called_once()
-            self.assertIn('48 hours', self.post.call_args.args[1])
+            self.post.assert_called_once_with(
+                self.event, f'DataOps completion blocked for event {self.event.pk} after 48 hours', ANY,
+            )
+            self.assertIn(RECORDING_READY, self.post.call_args.args[2])
             self.mail.assert_not_called()
             self.assertFalse(Schedule.objects.exclude(repeats=0).exists())
 

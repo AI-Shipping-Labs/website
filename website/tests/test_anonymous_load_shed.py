@@ -42,7 +42,7 @@ class AnonymousRequestLoadShedTest(SimpleTestCase):
             )
             response = middleware(self._request())
 
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 429)
         self.assertEqual(response.content, b'Temporarily busy. Retry shortly.\n')
         self.assertEqual(response['Retry-After'], '1')
         self.assertEqual(response['Cache-Control'], 'no-store')
@@ -59,7 +59,7 @@ class AnonymousRequestLoadShedTest(SimpleTestCase):
                 lambda current: self.fail('saturated request reached the view'),
             )(request)
 
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 429)
         self.assertEqual(response['Retry-After'], '1')
         semaphore.release()
 

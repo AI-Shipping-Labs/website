@@ -196,7 +196,13 @@ def _new_anonymous_request_semaphore():
 
 
 class AnonymousRequestLoadShedMiddleware:
-    """Reserve part of each worker's request slots for operational traffic."""
+    """Reserve part of each worker's request slots for operational traffic.
+
+    Saturated anonymous bursts get ``429`` (not ``503``): this is client-side
+    backpressure, not a server failure, so it must not page
+    ``UF_app_5xx_any``. ``Retry-After: 1`` + ``no-store`` keep well-behaved
+    crawlers retrying without caching the rejection.
+    """
 
     EXEMPT_PREFIXES = ('/studio/', '/admin/', '/api/webhooks/')
     _semaphore = _new_anonymous_request_semaphore()
@@ -219,7 +225,7 @@ class AnonymousRequestLoadShedMiddleware:
         if not self._semaphore.acquire(blocking=False):
             response = HttpResponse(
                 'Temporarily busy. Retry shortly.\n',
-                status=503,
+                status=429,
                 content_type='text/plain; charset=utf-8',
             )
             response['Retry-After'] = '1'

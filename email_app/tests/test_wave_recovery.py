@@ -1,7 +1,7 @@
 """Regression coverage for interrupted verification uploads and safe resume."""
 
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
@@ -49,7 +49,7 @@ class DeadlineWaveTests(RepermissionCampaignBase, TestCase):
         ).update(email="new@example.com")
         with self.assertNumQueries(1):
             members, verified, ids = deadline_members(self.campaign, self.wave.deliveries.all())
-        base_url.assert_called_once()
+        base_url.assert_called_once_with()
         self.assertEqual(ids, [self.delivery.pk, second.pk])
         self.assertEqual(verified, [])
         links = []
@@ -74,12 +74,12 @@ class DeadlineWaveTests(RepermissionCampaignBase, TestCase):
     def test_resume_once_under_original_key(self, enqueue, stats):
         result = resume_pending_campaign(self.campaign.pk)
         self.assertEqual(result.external_key, self.key)
-        self.assertEqual(enqueue.call_args.kwargs["wave_id"], self.wave.pk)
-        self.assertEqual(enqueue.call_args.kwargs["delivery_ids"], [self.delivery.pk])
-        self.assertNotIn("external_key", enqueue.call_args.kwargs)
         with self.assertRaises(CampaignResumeConflict):
             resume_pending_campaign(self.campaign.pk)
-        enqueue.assert_called_once()
+        enqueue.assert_called_once_with(
+            "email_app.tasks.send_campaign.send_campaign_batch", self.campaign.pk,
+            delivery_ids=[self.delivery.pk], wave_id=self.wave.pk, task_name=ANY,
+        )
 
     @patch("email_app.services.wave_resume.get_native_campaign_stats")
     @patch("jobs.tasks.async_task")
@@ -141,4 +141,7 @@ class WaveUploadTests(SimpleTestCase):
         api.return_value = {"members": [], "has_more": True}
         with self.assertRaises(RelayCampaignApiError):
             sync_wave_members("key", {}, {}, [self.member(1)], None)
-        api.assert_called_once()
+        api.assert_called_once_with(
+            "GET", "/api/recipient-lists/key/members", params={"limit": 10000},
+            allow_not_found=True, session=None,
+        )

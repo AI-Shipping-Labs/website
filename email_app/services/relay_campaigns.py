@@ -41,7 +41,6 @@ RELAY_CAMPAIGN_RETRYABLE_GET_STATUSES = frozenset({429, 502, 503, 504})
 RELAY_CAMPAIGN_AUDIENCE = "aisl"
 RELAY_CAMPAIGN_CLIENT = "aisl-website"
 RELAY_CAMPAIGN_MEMBER_BATCH_SIZE = 50
-RELAY_CONTACT_IMPORT_BATCH_SIZE = 200
 RELAY_TEST_CAMPAIGN_MIN_RECIPIENTS = 200
 RELAY_TEST_CAMPAIGN_MAX_RECIPIENTS = 500
 RELAY_TEST_CAMPAIGN_ALLOWED_DOMAINS = frozenset({
@@ -335,6 +334,26 @@ def _campaign_api_retry_delay(attempt: int, response) -> float:
     return RELAY_CAMPAIGN_GET_BACKOFF_BASE_SECONDS * (2 ** attempt)
 
 
+def _strip_subscription_flags(value):
+    """Recursively drop ``subscribe_if_missing`` from an outgoing payload.
+
+    Uploading a list member with ``subscribe_if_missing`` subscribes the
+    contact to the newsletter audience, which resurrected unsubscribed
+    members. The flag is removed at this central sink so no AISL upload —
+    campaign, wave, test send, event notice or transient list, including
+    one replayed from a stale queued payload — can ever carry it again.
+    """
+    if isinstance(value, dict):
+        return {
+            key: _strip_subscription_flags(item)
+            for key, item in value.items()
+            if key != "subscribe_if_missing"
+        }
+    if isinstance(value, list):
+        return [_strip_subscription_flags(item) for item in value]
+    return value
+
+
 def _campaign_api_request(
     method, path, *, payload=None, params=None, session=None, allow_not_found=False,
 ):
@@ -343,6 +362,8 @@ def _campaign_api_request(
     api_key = get_relay_api_key()
     if not base_url or not api_key:
         raise RelayCampaignConfigError("RELAY_BASE_URL and RELAY_API_KEY must be configured")
+    if payload is not None:
+        payload = _strip_subscription_flags(payload)
     timeout = get_config("RELAY_TIMEOUT_SECONDS", RELAY_CAMPAIGN_TIMEOUT_SECONDS)
     try:
         timeout = float(timeout)
@@ -469,63 +490,6 @@ def _confirmed_delivery_ids_for_queued_campaign(key, scope, expected_delivery_id
     return [delivery_id for delivery_id in expected_delivery_ids if str(delivery_id) in matched]
 
 
-def _import_verified_contact_batch(batch, scope, *, session=None):
-    """Mark up to 200 contacts verified via Relay's bulk import endpoint."""
-    contacts = [
-        {"email": address, "verified": True, "status": "subscribed"}
-        for address in batch
-    ]
-    delays = (1, 2, 4)
-    for attempt in range(len(delays) + 1):
-        try:
-            return _campaign_api_request(
-                "POST",
-                "/api/contacts/imports",
-                payload=scope | {"contacts": contacts},
-                session=session,
-            )
-        except RelayCampaignEdgeBlocked:
-            if attempt >= len(delays):
-                raise
-            time.sleep(delays[attempt])
-        except RelayCampaignApiError as exc:
-            if exc.status_code == 429 and attempt < len(delays):
-                time.sleep(delays[attempt])
-                continue
-            raise
-    return {}
-
-
-def _mark_campaign_contacts_verified(emails, scope, *, session=None):
-    """Mirror ``email_verified`` onto Relay contacts via bulk import (<=200/call).
-
-    Returns the set of lowercase emails that Relay rejected in ``errors`` so
-    preflight/queue can account for real suppressions without tripping WAF
-    rate limits on large campaigns.
-    """
-    suppressed_emails = set()
-    max_suppressed = max(10, len(emails) // 10)
-    for offset in range(0, len(emails), RELAY_CONTACT_IMPORT_BATCH_SIZE):
-        batch = emails[offset:offset + RELAY_CONTACT_IMPORT_BATCH_SIZE]
-        try:
-            response = _import_verified_contact_batch(batch, scope, session=session)
-        except RelayCampaignError as exc:
-            raise RelayCampaignApiError(
-                "Relay could not mark every verified campaign contact verified; "
-                f"nothing was queued. ({exc})"
-            ) from exc
-        for item in response.get("errors") or []:
-            address = str((item or {}).get("email") or "").strip().lower()
-            if address:
-                suppressed_emails.add(address)
-        if len(suppressed_emails) > max_suppressed or (emails and len(suppressed_emails) >= len(emails)):
-            raise RelayCampaignApiError(
-                "Relay could not mark every verified campaign contact verified; "
-                f"nothing was queued. ({len(suppressed_emails)} contacts rejected)"
-            )
-    return suppressed_emails
-
-
 def _replace_native_members(list_key, scope, list_defaults, members, session):
     list_path = f"/api/recipient-lists/{list_key}/members/reconcile"
     _campaign_api_request(
@@ -559,7 +523,6 @@ def _native_members(campaign, deliveries):
     )
 
     members = []
-    verified_emails = []
     included_delivery_ids = []
     source_deliveries = deliveries.select_related("user").order_by("recipient_user_pk")
     for delivery in source_deliveries:
@@ -596,13 +559,10 @@ def _native_members(campaign, deliveries):
                     "client_recipient_key": str(delivery.pk),
                 },
             },
-            "subscribe_if_missing": True,
         })
         included_delivery_ids.append(delivery.pk)
-        if user.email_verified:
-            verified_emails.append(delivery.recipient_email)
 
-    return members, verified_emails, included_delivery_ids
+    return members, included_delivery_ids
 
 
 def queue_native_campaign(campaign, deliveries, *, external_key=None, session=None):
@@ -619,9 +579,9 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
     list_key = key
     deadline_wave = campaign.audience_verification == "unverified_only" and campaign.verify_deadline_days
     if deadline_wave:
-        members, verified_emails, included_delivery_ids = deadline_members(campaign, deliveries)
+        members, _, included_delivery_ids = deadline_members(campaign, deliveries)
     else:
-        members, verified_emails, included_delivery_ids = _native_members(campaign, deliveries)
+        members, included_delivery_ids = _native_members(campaign, deliveries)
 
     if session is None:
         session = requests.Session()
@@ -659,16 +619,9 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
         sync_wave_members(key, scope, list_defaults, members, session)
     else:
         _replace_native_members(list_key, scope, list_defaults, members, session)
-    suppressed_emails = _mark_campaign_contacts_verified(
-        verified_emails, scope, session=session,
-    )
-    # Bulk contact import does not report already-unsubscribed/suppressed Relay
-    # contacts in ``errors``, so Relay's recount/queue can legitimately skip a
-    # small share (up to 10%, min 10) while still accounting for every member.
-    allowed_skipped = max(
-        len(suppressed_emails),
-        max(10, len(included_delivery_ids) // 10),
-    )
+    # Relay owns eligibility. Retain the existing cap for Relay-side skips
+    # and require every member to appear in the recount before queueing.
+    allowed_skipped = max(10, len(included_delivery_ids) // 10)
     campaign_payload = scope | {
         "subject": campaign.subject,
         "preview_text": "",
@@ -725,7 +678,6 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
         max_skipped=allowed_skipped,
     )
     queued["included_delivery_ids"] = included_delivery_ids
-    queued["suppressed_emails"] = sorted(suppressed_emails)
     queued["allowed_skipped_count"] = allowed_skipped
     return queued
 
@@ -817,35 +769,6 @@ def preview_native_test_campaign(campaign, *, campaign_key=None):
     }
 
 
-def _verify_proof_contacts(recipients, scope, *, session=None):
-    """Mark the proof list members verified at Relay, failing closed.
-
-    The dispatch-time suppression recheck skips unverified contacts even when
-    the campaign was queued with ``allow_unverified``, so the proof marks each
-    contact verified through the contacts upsert endpoint before queueing. Any
-    failed verification aborts the queue: a partially verified list would
-    silently send to only part of the reviewed list.
-    """
-    for address in recipients:
-        try:
-            _campaign_api_request(
-                "POST",
-                "/api/contacts",
-                payload=scope | {
-                    "email": address,
-                    "verified": True,
-                    "status": "subscribed",
-                },
-                session=session,
-            )
-        except RelayCampaignError as exc:
-            raise RelayProofRejected(
-                "Relay could not mark every proof contact verified; the queue was "
-                "aborted and no campaign was queued. Check the Relay API and run "
-                "dry-run again."
-            ) from exc
-
-
 def queue_native_test_campaign(campaign, *, campaign_key=None, session=None):
     """Queue a test-only Relay campaign from an exact configured address list.
 
@@ -855,9 +778,8 @@ def queue_native_test_campaign(campaign, *, campaign_key=None, session=None):
     ``POST /api/campaigns/<id>/relay-proof/confirm``, both of which need a
     reviewed dry-run key, and it cannot fall back to an audience/list key.
 
-    The list members are also marked verified at Relay: the dispatch worker's
-    suppression recheck ignores ``allow_unverified`` and skips unverified
-    contacts, so an unverified proof list would silently send to nobody.
+    All proof contacts must already be verified and eligible in Relay.
+    The recount must match the complete reviewed list before queueing.
     """
     plan = preview_native_test_campaign(campaign, campaign_key=campaign_key)
     recipients = plan["_recipients"]
@@ -892,7 +814,6 @@ def queue_native_test_campaign(campaign, *, campaign_key=None, session=None):
                 "source_object_key": f"aishl-test-recipient-{index:03d}",
                 "email": address,
                 "status": "active",
-                "subscribe_if_missing": True,
                 "metadata": {
                     "relay_campaign_context": {
                         "verify_email_url": "",
@@ -907,7 +828,6 @@ def queue_native_test_campaign(campaign, *, campaign_key=None, session=None):
                 payload=scope | {"list": list_defaults, "members": member_batch},
                 session=session,
             )
-        _verify_proof_contacts(recipients, scope, session=session)
         payload = scope | {
             "subject": f"[TEST] {campaign.subject}",
             "preview_text": "AISHL Relay tracking test",
@@ -922,7 +842,7 @@ def queue_native_test_campaign(campaign, *, campaign_key=None, session=None):
             },
             "sender_id": get_relay_from_email(),
             "recipient_list_key": list_key,
-            "allow_unverified": True,
+            "allow_unverified": False,
             "metadata": {"website_campaign_id": campaign.pk, "is_test_campaign": True},
         }
         _campaign_api_request("PUT", f"/api/campaigns/{key}", payload=payload, session=session)

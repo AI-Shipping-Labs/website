@@ -1,4 +1,4 @@
-"""Regression tests for Relay contact-verify 403s and partial-key stats reads."""
+"""Regression tests for Relay campaign read retries and partial-key stats reads."""
 
 from unittest.mock import MagicMock, patch
 
@@ -69,18 +69,14 @@ class RelayContactVerifyResilienceTests(TestCase):
     )
     @patch("email_app.services.relay_campaigns.time.sleep")
     @patch("email_app.services.relay_campaigns.requests.Session.request")
-    def test_contact_403_json_treated_as_suppressed_and_edge_403_retried(
+    def test_edge_403_retried_without_mutating_contacts(
         self, mock_request, mock_sleep,
     ):
         mock_request.side_effect = [
+            _mock_response(403, html_text="<html>WAF</html>"),
             _mock_response(404, {}),  # GET /api/campaigns/{key}
             _mock_response(200, {"recipient_list": {}}),  # reconcile
             _mock_response(200, {"recipient_list": {}}),  # bulk-upsert
-            _mock_response(403, html_text="<html>WAF</html>"),  # edge 403 on batch
-            _mock_response(200, {
-                "counts": {"total": 2, "updated": 1, "invalid": 1},
-                "errors": [{"index": 1, "email": self.user2.email, "errors": {"status": "suppressed"}}],
-            }),  # bulk import retry succeeds with user2 suppressed
             _mock_response(201, {"campaign": {"status": "draft"}}),  # PUT campaign
             _mock_response(200, {"recipient_count": 1, "skipped_count": 1}),  # recount
             _mock_response(200, {
@@ -99,11 +95,7 @@ class RelayContactVerifyResilienceTests(TestCase):
 
         self.assertTrue(result["relay_queued"])
         self.assertEqual(mock_sleep.call_count, 1)
-        self.delivery1.refresh_from_db()
-        self.delivery2.refresh_from_db()
-        self.assertEqual(self.delivery1.state, CampaignDelivery.State.DISPATCHING)
-        self.assertEqual(self.delivery2.state, CampaignDelivery.State.SKIPPED)
-        self.assertEqual(self.delivery2.skip_reason, "suppressed_at_relay")
+        self.assertFalse(any("/api/contacts" in call.args[1] for call in mock_request.call_args_list))
 
     @override_settings(
         RELAY_BASE_URL="https://relay.test.datatalks.club",
@@ -152,37 +144,35 @@ class RelayContactVerifyResilienceTests(TestCase):
         RELAY_API_KEY="test-relay-key-123",
     )
     @patch("email_app.services.relay_campaigns.requests.Session.request")
-    def test_mark_campaign_contacts_verified_batches_200_per_import_call(self, mock_request):
-        from email_app.services.relay_campaigns import _mark_campaign_contacts_verified
-
-        emails = [f"member-{idx}@example.com" for idx in range(450)]
-        mock_request.return_value = _mock_response(200, {"counts": {"total": 200}, "errors": []})
-
-        suppressed = _mark_campaign_contacts_verified(
-            emails, {"audience": "aisl", "client": "aisl-website"},
-        )
-
-        self.assertEqual(suppressed, set())
-        self.assertEqual(mock_request.call_count, 3)
-        batch_sizes = [
-            len(call.kwargs["json"]["contacts"])
-            for call in mock_request.call_args_list
+    def test_no_contact_writes_when_everyone_is_ineligible(self, mock_request):
+        from email_app.services.relay_campaigns import RelayCampaignApiError
+        mock_request.side_effect = [
+            _mock_response(404), _mock_response(200), _mock_response(200),
+            _mock_response(201), _mock_response(200, {"recipient_count": 0, "skipped_count": 2}),
         ]
-        self.assertEqual(batch_sizes, [200, 200, 50])
+        with patch("email_app.tasks.send_campaign.alert_relay_campaign_failure"), self.assertRaisesRegex(
+            RelayCampaignApiError, "preflight recipient count mismatch"
+        ):
+            send_campaign_batch(
+                self.campaign.pk, delivery_ids=[self.delivery1.pk, self.delivery2.pk], send_delay=0,
+            )
+        self.assertTrue(mock_request.call_args_list[-1].args[1].endswith("/recount"))
+        self.assertFalse(any("/api/contacts" in call.args[1] for call in mock_request.call_args_list))
+        self.delivery2.refresh_from_db()
+        self.assertNotEqual(self.delivery2.state, CampaignDelivery.State.DISPATCHING)
 
     @override_settings(
         RELAY_BASE_URL="https://relay.test.datatalks.club",
         RELAY_API_KEY="test-relay-key-123",
     )
     @patch("email_app.services.relay_campaigns.requests.Session.request")
-    def test_preflight_allows_relay_side_skipped_within_threshold_when_import_reports_no_errors(
+    def test_preflight_allows_relay_side_skipped_within_threshold(
         self, mock_request,
     ):
         mock_request.side_effect = [
             _mock_response(404, {}),  # GET /api/campaigns/{key}
             _mock_response(200, {"recipient_list": {}}),  # reconcile
             _mock_response(200, {"recipient_list": {}}),  # bulk-upsert
-            _mock_response(200, {"counts": {"total": 2, "updated": 2}, "errors": []}),
             _mock_response(201, {"campaign": {"status": "draft"}}),  # PUT campaign
             _mock_response(200, {"recipient_count": 1, "skipped_count": 1}),  # recount
             _mock_response(200, {

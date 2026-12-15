@@ -1,4 +1,4 @@
-"""One-off push of AISL contact state into Relay (plan issue A6.2).
+"""Mirror opt-outs only. Never infer consent from local account state.
 
 Batched and resumable: iterate users ordered by pk in chunks, and on a
 Relay failure stop with the resume point so the operator can continue
@@ -18,8 +18,7 @@ User = get_user_model()
 
 class Command(BaseCommand):
     help = (
-        "Push every user's contact state (subscription, verification, tags and"
-        " tier tag) to the AISL Relay audience."
+        "Mirror newsletter opt-outs to Relay without creating active subscriptions."
     )
 
     def add_arguments(self, parser):
@@ -46,7 +45,7 @@ class Command(BaseCommand):
         if batch_size < 1:
             raise CommandError("--batch-size must be at least 1")
 
-        total = User.objects.filter(pk__gt=after_id).count()
+        total = User.objects.filter(pk__gt=after_id, unsubscribed=True).count()
         if dry_run:
             self.stdout.write(f"dry run: would sync {total} contacts")
             return
@@ -56,7 +55,7 @@ class Command(BaseCommand):
         last_id = after_id
         try:
             users = (
-                User.objects.filter(pk__gt=after_id)
+                User.objects.filter(pk__gt=after_id, unsubscribed=True)
                 .order_by("pk")
                 .select_related("tier")
                 .prefetch_related("member_extra__contact_tags")

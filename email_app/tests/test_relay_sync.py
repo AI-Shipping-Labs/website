@@ -116,12 +116,47 @@ class ContactSyncTest(RelaySyncMixin):
         self.assertEqual(status.client_subscription["status"], "unsubscribed")
         self.assertFalse(status.verified)
 
-    def test_sync_contact_handler_upserts_and_unknown_user_is_noop(self):
+    def test_generic_sync_skips_relay_entirely(self):
+        # Regression: a Relay upsert without an explicit status resets the
+        # contact's subscription to ``pending``, so a generic sync (no
+        # ``allow_subscribe``, user not unsubscribed) must not write at all.
+        user = self.make_user()
+        self.assertIsNone(relay_sync.sync_user_to_relay(user, fake_client(self.relay)))
+        self.assertEqual(self.relay.calls, [])
+
+    def test_generic_sync_never_resets_an_existing_subscription(self):
+        client = fake_client(self.relay)
+        user = self.make_user()
+        relay_sync.sync_user_to_relay(user, client, allow_subscribe=True)
+        status = fake_client(self.relay).contact_status(
+            user.email, relay_sync.RELAY_AUDIENCE
+        )
+        self.assertEqual(status.client_subscription["status"], "subscribed")
+        calls_before = len(self.relay.calls)
+        self.assertIsNone(relay_sync.sync_user_to_relay(user, client))
+        self.assertEqual(len(self.relay.calls), calls_before)
+        status = fake_client(self.relay).contact_status(
+            user.email, relay_sync.RELAY_AUDIENCE
+        )
+        self.assertEqual(status.client_subscription["status"], "subscribed")
+
+    def test_stale_generic_intent_skips_relay_and_unknown_user_is_noop(self):
         user = self.make_user()
         relay_sync.sync_contact(job_context(), {"user_id": user.pk})
-        self.assertEqual(len(self.relay.calls), 1)
+        self.assertEqual(self.relay.calls, [])
         relay_sync.sync_contact(job_context(), {"user_id": user.pk + 1000})
+        self.assertEqual(self.relay.calls, [])
+
+    def test_explicit_opt_in_intent_still_subscribes(self):
+        user = self.make_user()
+        relay_sync.sync_contact(
+            job_context(), {"user_id": user.pk, "allow_subscribe": True}
+        )
         self.assertEqual(len(self.relay.calls), 1)
+        status = fake_client(self.relay).contact_status(
+            user.email, relay_sync.RELAY_AUDIENCE
+        )
+        self.assertEqual(status.client_subscription["status"], "subscribed")
 
     def test_invalid_payload_is_permanent(self):
         with self.assertRaises(PermanentJobError):
@@ -382,7 +417,7 @@ class SubscribeRelayHandoffTest(RelaySyncMixin):
 
 
 class AccountPreferencesRelaySyncTest(RelaySyncMixin):
-    def test_newsletter_toggle_dispatches_contact_sync(self):
+    def test_newsletter_opt_out_dispatches_an_unsubscribed_mirror(self):
         user = self.make_user()
         self.client.force_login(user)
         with sync_jobs(), self.captureOnCommitCallbacks(execute=True):
@@ -397,6 +432,27 @@ class AccountPreferencesRelaySyncTest(RelaySyncMixin):
         self.assertTrue(
             any("/api/contacts" in call[1] for call in self.relay.calls)
         )
+        status = fake_client(self.relay).contact_status(
+            user.email, relay_sync.RELAY_AUDIENCE
+        )
+        self.assertEqual(status.client_subscription["status"], "unsubscribed")
+
+    def test_generic_preference_opt_in_writes_nothing_at_relay(self):
+        # Regression: a bare Relay upsert resets the subscription to
+        # ``pending``, so a preference opt-in must not write at all — only
+        # the double opt-in path may subscribe the contact.
+        user = self.make_user()
+        self.client.force_login(user)
+        with sync_jobs(), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                "/account/api/email-preferences",
+                data=json.dumps({"newsletter": True}),
+                content_type="application/json",
+            )
+        self.assertEqual(response.json()["status"], "ok")
+        user.refresh_from_db()
+        self.assertFalse(user.unsubscribed)
+        self.assertEqual(self.relay.calls, [])
 
 
 class SyncContactsToRelayCommandTest(RelaySyncMixin):
@@ -406,22 +462,37 @@ class SyncContactsToRelayCommandTest(RelaySyncMixin):
         out = StringIO()
         call_command("sync_contacts_to_relay", "--dry-run", stdout=out)
         text = out.getvalue()
-        self.assertIn("would sync 2 contacts", text)
+        self.assertIn("would sync 0 contacts", text)
         self.assertNotIn("@", text)
         self.assertEqual(self.relay.calls, [])
 
-    def test_run_syncs_every_user_and_a_rerun_creates_no_new_contacts(self):
+    def test_run_skips_generic_users_and_mirrors_only_unsubscribed(self):
         self.make_user()
         self.make_user(email="second@example.com")
         out = StringIO()
         call_command("sync_contacts_to_relay", stdout=out)
-        self.assertIn("synced 2 contacts", out.getvalue())
-        self.assertEqual(len(self.relay.contacts), 2)
+        # A Relay upsert without an explicit status resets the subscription
+        # to ``pending``, so the bulk command writes nothing for users with
+        # nothing explicit to mirror.
+        self.assertEqual(self.relay.calls, [])
+        opted_out = self.make_user(email="out@example.com", unsubscribed=True)
         call_command("sync_contacts_to_relay", stdout=StringIO())
-        self.assertEqual(len(self.relay.contacts), 2)
+        self.assertEqual(len(self.relay.calls), 1)
+        status = fake_client(self.relay).contact_status(
+            opted_out.email, relay_sync.RELAY_AUDIENCE
+        )
+        self.assertEqual(status.client_subscription["status"], "unsubscribed")
+
+    def test_rerun_of_a_mirrored_unsubscribe_creates_no_new_contacts(self):
+        self.make_user(unsubscribed=True)
+        call_command("sync_contacts_to_relay", stdout=StringIO())
+        self.assertEqual(len(self.relay.contacts), 1)
+        call_command("sync_contacts_to_relay", stdout=StringIO())
+        self.assertEqual(len(self.relay.contacts), 1)
 
     def test_relay_failure_stops_with_a_resume_point(self):
-        for index in range(3):
+        self.make_user(unsubscribed=True)
+        for index in range(1, 3):
             self.make_user(email=f"u{index}@example.com")
         self.relay.error = requests.Timeout("boom")
         with self.assertRaises(CommandError) as raised:

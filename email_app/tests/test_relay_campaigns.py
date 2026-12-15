@@ -16,6 +16,7 @@ from django.utils import timezone
 from email_app.models import CampaignDelivery, EmailCampaign
 from email_app.services.relay_campaigns import (
     RelayCampaignApiError,
+    _campaign_api_request,
     alert_relay_campaign_failure,
     preview_native_test_campaign,
     queue_native_test_campaign,
@@ -75,7 +76,6 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
             (404, {}),
             (200, {"recipient_list": {}}),
             (200, {"recipient_list": {}}),
-            (200, {"contact": {}}),
             (201, {"campaign": {"status": "draft"}}),
             (200, {"recipient_count": 1, "skipped_count": 0}),
             (200, {"queued": True, "recipient_count": 1, "skipped_count": 0,
@@ -95,14 +95,13 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
 
         self.assertEqual(result["relay_campaign_key"], f"aishl-campaign-{self.campaign.pk}")
         self.assertTrue(result["relay_queued"])
-        self.assertEqual(mock_request.call_count, 7)
-        # Regression (campaign 18): list upsert makes unverified Relay contacts,
-        # and Relay skips those at preflight; locally verified members must be
-        # marked verified at Relay before the campaign is created.
-        verify_call = mock_request.call_args_list[3]
-        self.assertTrue(verify_call.args[1].endswith("/api/contacts/imports"))
-        self.assertEqual(verify_call.kwargs["json"]["contacts"][0]["email"], self.user.email)
-        self.assertIs(verify_call.kwargs["json"]["contacts"][0]["verified"], True)
+        self.assertEqual(mock_request.call_count, 6)
+        # No contact writes happen during queueing: eligibility is handled by
+        # Relay's recount, never by /api/contacts or /api/contacts/imports.
+        self.assertFalse(
+            any(call.args[1].endswith(("/api/contacts", "/api/contacts/imports"))
+                for call in mock_request.call_args_list)
+        )
         clear_call = mock_request.call_args_list[1]
         self.assertTrue(clear_call.args[1].endswith("/members/reconcile"))
         self.assertEqual(clear_call.kwargs["json"]["members"], [])
@@ -110,12 +109,14 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
         self.assertTrue(list_call.args[1].endswith("/members/bulk-upsert"))
         member = list_call.kwargs["json"]["members"][0]
         self.assertEqual(member["source_object_key"], f"website-user-{self.user.pk}")
-        self.assertTrue(member["subscribe_if_missing"])
+        # List uploads must never subscribe missing contacts: the flag
+        # resurrected unsubscribed members at Relay.
+        self.assertNotIn("subscribe_if_missing", member)
         recipient_context = member["metadata"]["relay_campaign_context"]
         self.assertEqual(set(recipient_context), {"verify_email_url", "client_recipient_key"})
         self.assertNotIn(self.campaign.body, json.dumps(list_call.kwargs["json"]))
         self.assertLess(len(json.dumps(list_call.kwargs["json"])), 2_000)
-        campaign_call = mock_request.call_args_list[4]
+        campaign_call = mock_request.call_args_list[3]
         self.assertEqual(campaign_call.kwargs["json"]["template_key"], "campaign-broadcast")
         self.assertEqual(campaign_call.kwargs["json"]["recipient_list_key"], f"aishl-campaign-{self.campaign.pk}")
         self.assertEqual(campaign_call.kwargs["json"]["allow_unverified"], False)
@@ -132,7 +133,7 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
     )
     @patch("email_app.tasks.send_campaign.alert_relay_campaign_failure")
     @patch("email_app.services.relay_campaigns.requests.Session.request")
-    def test_contact_verification_failure_aborts_queue_and_alerts(self, mock_request, mock_alert):
+    def test_campaign_put_failure_aborts_queue_and_alerts(self, mock_request, mock_alert):
         self.campaign.relay_campaign_state = "pending"
         self.campaign.save(update_fields=["relay_campaign_state"])
         responses = []
@@ -237,7 +238,6 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
             (404, {}),
             (200, {"recipient_list": {}}),
             (200, {"recipient_list": {}}),
-            (200, {"contact": {}}),
             (201, {"campaign": {"status": "draft"}}),
             (200, {"recipient_count": 0, "skipped_count": 1}),
         ]:
@@ -309,14 +309,13 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
             ",".join(addresses) if key == "CAMPAIGN_TEST_RECIPIENTS" else default
         )
         responses = []
-        # GET, reconcile, four member chunks, 200 contact verifications, PUT,
-        # recount, queue
-        for index in range(9 + 200):
+        # GET, reconcile, four member chunks, PUT, recount, queue
+        for index in range(9):
             response = MagicMock()
             response.status_code = 404 if index == 0 else 200
             response.json.return_value = (
                 {"recipient_count": 200, "skipped_count": 0}
-                if index in {207, 208}
+                if index in {7, 8}
                 else {"queued": True, "campaign": {"status": "queued"}}
             )
             responses.append(response)
@@ -345,23 +344,20 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
         ]
         self.assertEqual(len(queued_members), 200)
         self.assertEqual({member["email"] for member in queued_members}, set(addresses))
-        verification_calls = [
-            call for call in mock_request.call_args_list
-            if call.args[1].endswith("/api/contacts")
-        ]
-        self.assertEqual(len(verification_calls), 200)
-        self.assertTrue(all(
-            call.kwargs["json"]["verified"] is True for call in verification_calls
-        ))
-        self.assertEqual(
-            {call.kwargs["json"]["email"] for call in verification_calls},
-            set(addresses),
+        # Test-send list uploads must not subscribe missing contacts either.
+        self.assertTrue(
+            all("subscribe_if_missing" not in member for member in queued_members)
+        )
+        self.assertFalse(
+            any(call.args[1].endswith(("/api/contacts", "/api/contacts/imports"))
+                for call in mock_request.call_args_list)
         )
         campaign_payload = next(
             call.kwargs["json"]
             for call in mock_request.call_args_list
             if call.args[0] == "PUT"
         )
+        self.assertFalse(campaign_payload["allow_unverified"])
         self.assertTrue(campaign_payload["metadata"]["is_test_campaign"])
         self.assertTrue(campaign_payload["subject"].startswith("[TEST] "))
 
@@ -597,3 +593,81 @@ class RelayStudioCampaignTestSendTest(TierSetupMixin, TestCase):
             "Hello from Studio test send.",
         )
         self.assertTrue(payload["metadata"]["is_test_send"])
+
+
+@tag("core")
+class SubscriptionFlagCentralStripTest(TestCase):
+    """The campaign API sink drops ``subscribe_if_missing`` before the wire.
+
+    Uploading a recipient with ``subscribe_if_missing`` subscribed the
+    contact to the newsletter audience and resurrected unsubscribed
+    members. Builders no longer set the flag, and this central strip also
+    covers any payload replayed from a stale queued upload.
+    """
+
+    @override_settings(
+        RELAY_BASE_URL="https://relay.test.datatalks.club",
+        RELAY_API_KEY="test-relay-key-123",
+    )
+    @patch("email_app.services.relay_campaigns.requests.Session.request")
+    def test_member_upload_payload_is_stripped_central(self, mock_request):
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {"recipient_list": {}}
+        mock_request.return_value = response
+
+        stale_member = {
+            "source_object_key": "website-user-1",
+            "email": "member@example.com",
+            # The flag as a stale queued upload would still carry it.
+            "subscribe_if_missing": True,
+            "metadata": {"relay_campaign_context": {"client_recipient_key": "1"}},
+        }
+        _campaign_api_request(
+            "POST",
+            "/api/recipient-lists/aishl-campaign-1/members/bulk-upsert",
+            payload={
+                "audience": "aisl",
+                "client": "aisl-website",
+                "list": {"type": "custom", "name": "AISHL campaign 1 snapshot"},
+                "members": [stale_member],
+            },
+        )
+
+        sent = mock_request.call_args.kwargs["json"]
+        self.assertNotIn("subscribe_if_missing", sent["members"][0])
+        self.assertEqual(sent["members"][0]["source_object_key"], "website-user-1")
+        self.assertIn("relay_campaign_context", sent["members"][0]["metadata"])
+
+    @override_settings(
+        RELAY_BASE_URL="https://relay.test.datatalks.club",
+        RELAY_API_KEY="test-relay-key-123",
+    )
+    @patch("email_app.services.relay_campaigns.requests.Session.request")
+    def test_campaign_submit_recipients_are_stripped_central(self, mock_request):
+        response = MagicMock()
+        response.status_code = 201
+        response.json.return_value = {"created": True, "queued": True}
+        mock_request.return_value = response
+
+        _campaign_api_request(
+            "POST",
+            "/api/campaigns/event-rescheduled-7-seq-1/submit",
+            payload={
+                "audience": "aisl",
+                "client": "aisl-website",
+                "recipients": [{
+                    "email": "member@example.com",
+                    "source_object_key": "user-1",
+                    "subscribe_if_missing": True,
+                    "metadata": {"relay_campaign_context": {}},
+                }],
+                "context": {},
+            },
+        )
+
+        sent = mock_request.call_args.kwargs["json"]
+        self.assertTrue(
+            all("subscribe_if_missing" not in member for member in sent["recipients"])
+        )
+        self.assertEqual(sent["recipients"][0]["email"], "member@example.com")

@@ -83,18 +83,23 @@ def contact_tags(user):
     return tags
 
 
-def sync_user_to_relay(user, client):
+def sync_user_to_relay(user, client, *, allow_subscribe=False):
     """Upsert one user's contact state; returns the parsed Relay contact.
 
-    The local ``unsubscribed`` flag is the newsletter decision until A6.3,
-    so it drives the client-scoped subscription status, and the site's
-    email verification state rides along as the contact verification flag.
+    Mirror opt-outs. Only explicit confirmation flows can request a new
+    subscription. Generic syncs and old jobs without that intent do nothing.
     """
+    if user.unsubscribed:
+        status = "unsubscribed"
+    elif allow_subscribe:
+        status = "subscribed"
+    else:
+        return None
     return client.upsert_contact(
         user.email,
         RELAY_AUDIENCE,
         tags=contact_tags(user),
-        status="unsubscribed" if user.unsubscribed else "subscribed",
+        status=status,
         verified=bool(user.email_verified),
     )
 
@@ -113,12 +118,21 @@ def _user_from_payload(payload):
     return User.objects.filter(pk=raw_id).first()
 
 
-def dispatch_contact_sync(user_id):
-    """Mirror one user's contact state to Relay after commit."""
+def dispatch_contact_sync(user_id, *, allow_subscribe=False):
+    """Mirror one user's contact state to Relay after commit.
+
+    ``allow_subscribe=True`` is reserved for the fresh explicit newsletter
+    actions (double opt-in confirmation, verify-and-subscribe): it is the
+    only way the sync may write ``subscribed`` at Relay. Generic preference
+    saves, the Maven opt-out and the bulk command dispatch without it, and
+    stale intents queued before the flag existed lack it, so none of them
+    can create, resurrect or reset a subscription: the job skips the Relay
+    write entirely unless the user is actually unsubscribed.
+    """
     dispatch_after_commit(
         "email_app.relay_sync.sync_contact",
         key=f"email-app-relay-sync-{user_id}-{uuid.uuid4().hex}",
-        payload={"user_id": user_id},
+        payload={"user_id": user_id, "allow_subscribe": allow_subscribe},
     )
 
 
@@ -146,8 +160,12 @@ def sync_contact(context, payload):
     user = _user_from_payload(payload)
     if user is None:
         return
+    # Stale intents queued before ``allow_subscribe`` existed carry no flag
+    # and run as the generic mirror: no Relay write unless the user is
+    # actually unsubscribed.
+    allow_subscribe = payload.get("allow_subscribe") is True
     try:
-        sync_user_to_relay(user, _configured_client())
+        sync_user_to_relay(user, _configured_client(), allow_subscribe=allow_subscribe)
     except RelayContactsError as error:
         raise _job_error(error) from error
 
@@ -229,7 +247,8 @@ def confirm_subscription(token):
         ]
     )
     with transaction.atomic():
-        dispatch_contact_sync(user.pk)
+        # Fresh explicit confirmation: the only dispatch that may subscribe.
+        dispatch_contact_sync(user.pk, allow_subscribe=True)
     return "confirmed", user.pk
 
 

@@ -35,7 +35,6 @@ def deadline_members(campaign, deliveries):
                     "client_recipient_key": str(delivery.pk),
                 },
             },
-            "subscribe_if_missing": True,
         })
         included_delivery_ids.append(delivery.pk)
     return members, [], included_delivery_ids

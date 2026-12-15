@@ -76,7 +76,6 @@ class RelayCampaignApi403Tests(TierSetupMixin, TestCase):
             _mock_response(404, json_body={}),
             _mock_response(200, json_body={"recipient_list": {}}),
             _mock_response(200, json_body={"recipient_list": {}}),
-            _mock_response(200, json_body={"contact": {}}),
             _mock_response(201, json_body={"campaign": {"status": "draft"}}),
             _mock_response(200, json_body={"recipient_count": 1, "skipped_count": 0}),
             _mock_response(

@@ -27,7 +27,6 @@ def build_relay_recipient(
     member = {
         "email": email,
         "source_object_key": source_object_key,
-        "subscribe_if_missing": True,
         "metadata": {
             "relay_campaign_context": relay_context,
         },

@@ -372,7 +372,9 @@ def verify_and_subscribe_api(request):
                 "verification_expires_at",
             ]
         )
-        relay_sync.dispatch_contact_sync(user.pk)
+        # Fresh explicit newsletter action: the only view dispatch that may
+        # subscribe the contact at Relay.
+        relay_sync.dispatch_contact_sync(user.pk, allow_subscribe=True)
 
     message = (
         "Your email is verified and you're subscribed to the AI Shipping Labs "

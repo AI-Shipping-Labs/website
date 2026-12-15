@@ -226,6 +226,10 @@ def resume_pending_campaign(campaign_id: int, *, source: str = "API campaign res
     from jobs.tasks import async_task, build_task_name
 
     pre_campaign = EmailCampaign.objects.get(pk=campaign_id)
+    if pre_campaign.waves.exists():
+        from email_app.services.wave_resume import resume_wave
+
+        return resume_wave(campaign_id, source)
     if campaign_relay_keys(pre_campaign):
         has_pending = pre_campaign.deliveries.filter(state=CampaignDelivery.State.PENDING).exists()
         has_dispatching = pre_campaign.deliveries.filter(state=CampaignDelivery.State.DISPATCHING).exists()

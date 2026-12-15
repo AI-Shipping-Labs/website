@@ -44,13 +44,13 @@ VERIFY_DEADLINE_TOKEN_GRACE_DAYS = 7
 VERIFY_DEADLINE_CTA = "Confirm my email"
 
 
-def verify_deadline_url_for_user(user, days):
+def verify_deadline_url_for_user(user, days, *, base_url=None):
     token = generate_user_action_token(
         user.pk,
         "verify_email",
         expiry_hours=24 * (days + VERIFY_DEADLINE_TOKEN_GRACE_DAYS),
     )
-    return f"{site_base_url().rstrip('/')}/api/verify-email?token={token}"
+    return f"{(base_url or site_base_url()).rstrip('/')}/api/verify-email?token={token}"
 
 
 def verify_deadline_body(body_markdown, days, *, user=None, preview=False):

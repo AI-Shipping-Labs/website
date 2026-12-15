@@ -526,25 +526,38 @@ def _mark_campaign_contacts_verified(emails, scope, *, session=None):
     return suppressed_emails
 
 
-def queue_native_campaign(campaign, deliveries, *, external_key=None, session=None):
-    """Reconcile one immutable website snapshot and queue it as a Relay campaign.
+def _replace_native_members(list_key, scope, list_defaults, members, session):
+    list_path = f"/api/recipient-lists/{list_key}/members/reconcile"
+    _campaign_api_request(
+        "POST",
+        list_path,
+        payload=scope | {
+            "list": list_defaults,
+            "members": [],
+            "remove_absent": True,
+        },
+        session=session,
+    )
+    bulk_upsert_path = f"/api/recipient-lists/{list_key}/members/bulk-upsert"
+    for member_batch in _member_batches(members):
+        _campaign_api_request(
+            "POST",
+            bulk_upsert_path,
+            payload=scope | {
+                "list": list_defaults,
+                "members": member_batch,
+            },
+            session=session,
+        )
 
-    ``deliveries`` may be the full campaign snapshot or one monitored wave.
-    Per-recipient verification links travel as private Relay list metadata and
-    are copied into Relay's immutable campaign-recipient context at queue time.
-    """
+
+def _native_members(campaign, deliveries):
     from email_app.services.campaign_message import prepare_campaign_message
     from email_app.services.campaign_repermission import (
-        REPERMISSION_COPY,
         REPERMISSION_EMAIL_TYPE,
-        VERIFY_DEADLINE_CTA,
-        VERIFY_DEADLINE_EMAIL_TYPE,
         confirmation_url_for_user,
-        verify_deadline_url_for_user,
     )
 
-    key = external_key or f"aishl-campaign-{campaign.pk}"
-    list_key = key
     members = []
     verified_emails = []
     included_delivery_ids = []
@@ -562,11 +575,7 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
             continue
         email_type = "campaign"
         if monitored:
-            email_type = (
-                VERIFY_DEADLINE_EMAIL_TYPE
-                if campaign.verify_deadline_days
-                else REPERMISSION_EMAIL_TYPE
-            )
+            email_type = REPERMISSION_EMAIL_TYPE
         prepared = prepare_campaign_message(
             user,
             campaign.subject,
@@ -576,11 +585,7 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
         if prepared.skip_reason:
             continue
         if monitored:
-            verification_url = (
-                verify_deadline_url_for_user(user, campaign.verify_deadline_days)
-                if campaign.verify_deadline_days
-                else confirmation_url_for_user(user)
-            )
+            verification_url = confirmation_url_for_user(user)
             prepared = replace(prepared, verify_email_url=verification_url)
         members.append({
             "source_object_key": f"website-user-{delivery.recipient_user_pk}",
@@ -596,6 +601,27 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
         included_delivery_ids.append(delivery.pk)
         if user.email_verified:
             verified_emails.append(delivery.recipient_email)
+
+    return members, verified_emails, included_delivery_ids
+
+
+def queue_native_campaign(campaign, deliveries, *, external_key=None, session=None):
+    """Reconcile one immutable website snapshot and queue it as a Relay campaign.
+
+    ``deliveries`` may be the full campaign snapshot or one monitored wave.
+    Per-recipient verification links travel as private Relay list metadata and
+    are copied into Relay's immutable campaign-recipient context at queue time.
+    """
+    from email_app.services.campaign_repermission import REPERMISSION_COPY, VERIFY_DEADLINE_CTA
+    from email_app.services.wave_upload import deadline_members, sync_wave_members
+
+    key = external_key or f"aishl-campaign-{campaign.pk}"
+    list_key = key
+    deadline_wave = campaign.audience_verification == "unverified_only" and campaign.verify_deadline_days
+    if deadline_wave:
+        members, verified_emails, included_delivery_ids = deadline_members(campaign, deliveries)
+    else:
+        members, verified_emails, included_delivery_ids = _native_members(campaign, deliveries)
 
     if session is None:
         session = requests.Session()
@@ -625,32 +651,14 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
             raise RelayCampaignApiError(
                 f"Relay campaign {key} is in terminal state {native.get('status')!r}; refusing send."
             )
-    list_path = f"/api/recipient-lists/{list_key}/members/reconcile"
     list_defaults = {
         "type": "custom",
         "name": f"AISHL campaign {campaign.pk} snapshot",
     }
-    _campaign_api_request(
-        "POST",
-        list_path,
-        payload=scope | {
-            "list": list_defaults,
-            "members": [],
-            "remove_absent": True,
-        },
-        session=session,
-    )
-    bulk_upsert_path = f"/api/recipient-lists/{list_key}/members/bulk-upsert"
-    for member_batch in _member_batches(members):
-        _campaign_api_request(
-            "POST",
-            bulk_upsert_path,
-            payload=scope | {
-                "list": list_defaults,
-                "members": member_batch,
-            },
-            session=session,
-        )
+    if deadline_wave:
+        sync_wave_members(key, scope, list_defaults, members, session)
+    else:
+        _replace_native_members(list_key, scope, list_defaults, members, session)
     suppressed_emails = _mark_campaign_contacts_verified(
         verified_emails, scope, session=session,
     )

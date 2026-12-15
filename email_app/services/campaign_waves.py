@@ -186,7 +186,21 @@ def refresh_campaign_waves(campaign_id, *, now=None):
         from email_app.services.relay_campaigns import get_native_campaign_stats
 
         try:
-            wave.relay_campaign_stats = get_native_campaign_stats(wave.relay_campaign_key)
+            if (
+                campaign_snapshot.relay_campaign_state
+                in {"pending", "failed", "timed_out"}
+                and wave.relay_campaign_stats is None
+                and campaign_snapshot.sent_count == 0
+            ):
+                wave.relay_campaign_stats = get_native_campaign_stats(
+                    wave.relay_campaign_key, allow_not_found=True
+                )
+                if wave.relay_campaign_stats is None:
+                    return campaign_snapshot
+            else:
+                wave.relay_campaign_stats = get_native_campaign_stats(
+                    wave.relay_campaign_key
+                )
             wave.relay_stats_synced_at = now
             wave.save(update_fields=["relay_campaign_stats", "relay_stats_synced_at"])
         except Exception as exc:

@@ -181,7 +181,7 @@ class DeployDevWakeWorkflowTest(SimpleTestCase):
         self.assertFalse(postgres_job.get("continue-on-error", False))
         self.assertEqual(postgres_job["name"], "PostgreSQL 16 Verification")
         self.assertIn("postgres-verification", deploy_job["needs"])
-        self.assertEqual(postgres_job["services"]["postgres"]["image"], "postgres:16")
+        self.assertEqual(postgres_job["services"]["postgres"]["image"], "mirror.gcr.io/library/postgres:16")
         migration_step = next(
             step
             for step in postgres_job["steps"]
@@ -225,7 +225,7 @@ class DeployDevWakeWorkflowTest(SimpleTestCase):
         )
         self.assertFalse(postgres_job.get("continue-on-error", False))
         self.assertEqual(postgres_job["name"], "PostgreSQL 16 Verification")
-        self.assertEqual(postgres_job["services"]["postgres"]["image"], "postgres:16")
+        self.assertEqual(postgres_job["services"]["postgres"]["image"], "mirror.gcr.io/library/postgres:16")
         postgres_tests_step = next(
             step
             for step in postgres_job["steps"]

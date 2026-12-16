@@ -98,7 +98,7 @@ project_criteria_sets:
           - {points: 4, text: Testable and clearly stated}
 ```
 
-In the existing `projects` entry for a Research attempt, add `criteria_set: research` alongside its title, module, cohort and dates. Existing `project_criteria` defaults and attempt-level inline `criteria` remain supported. An attempt can declare either inline criteria or a named set. Create a new slug for a revised set so previous attempts keep their scoring options.
+In the existing `projects` entry for a Research attempt, add `criteria_set: research` alongside its title, module, cohort and dates. Existing `project_criteria` defaults and attempt-level inline `criteria` remain supported. An attempt can declare either inline criteria or a named set. If you select a set for an attempt in Studio, future imports keep that choice and continue updating the title, dates, and other source fields. Create a new slug for a revised set so previous attempts keep their scoring options.
 
 #### Default unit access
 

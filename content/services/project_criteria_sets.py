@@ -41,4 +41,4 @@ def criteria_set_fields(project, course, criteria_set):
 def assign_criteria_set(course, project_id, criteria_set):
     project = CourseProject.objects.select_for_update().get(course=course, pk=project_id)
     fields = criteria_set_fields(project, course, criteria_set)
-    CourseProject.objects.filter(pk=project.pk).update(**fields)
+    CourseProject.objects.filter(pk=project.pk).update(criteria_set_operator_managed=True, **fields)

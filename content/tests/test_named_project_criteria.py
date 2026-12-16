@@ -113,6 +113,24 @@ class ProjectCriteriaSetTests(TestCase):
         self.assertEqual(self._choose_in_studio(self._project('research-one'), 'foreign').status_code, 404)
         self.assertIsNone(self._project('research-one').criteria_set_id)
 
+    def test_import_preserves_studio_selections_on_repo_authored_attempts(self):
+        definitions = self._definitions()
+        entries = [
+            self._entry('operator-attempt', criteria_set='standard'),
+            self._entry('repo-attempt', criteria_set='standard'),
+        ]
+        self._import(entries, project_criteria_sets=definitions)
+        self.client.force_login(self.staff)
+        self.assertEqual(self._choose_in_studio(self._project('operator-attempt'), 'research').status_code, 302)
+        entries[0]['title'] = 'Updated from GitHub'
+        entries[1]['criteria_set'] = 'research'
+        self._import(entries, project_criteria_sets=definitions)
+        operator_attempt = self._project('operator-attempt')
+        self.assertEqual(operator_attempt.title, 'Updated from GitHub')
+        self.assertEqual(operator_attempt.criteria_set.slug, 'research')
+        self.assertEqual(operator_attempt.evaluation_criteria[0]['id'], 'hypothesis')
+        self.assertEqual(self._project('repo-attempt').criteria_set.slug, 'research')
+
     def _attempt_to_review(self):
         self._import(
             [self._entry('standard-one', criteria_set='standard'), self._entry('research-one', criteria_set='research')],

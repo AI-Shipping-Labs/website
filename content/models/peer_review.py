@@ -60,6 +60,7 @@ class CourseProject(models.Model):
         'content.ProjectCriteriaSet', on_delete=models.RESTRICT,
         related_name='attempts', null=True, blank=True, editable=False,
     )
+    criteria_set_operator_managed = models.BooleanField(default=False, db_default=False, editable=False)
 
     class Meta:
         ordering = ['submission_due_at', 'pk']

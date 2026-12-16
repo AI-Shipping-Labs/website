@@ -56,9 +56,11 @@ def _sync_named_criteria(course, definitions):
 def _sync_project(course, slug, defaults, default_criteria, criteria_sets):
     selection = defaults.pop('criteria_set_slug', None)
     current = CourseProject.objects.select_for_update().filter(course=course, slug=slug).first()
-    if selection is not None:
-        if selection not in criteria_sets:
-            raise CriteriaError(f'Project {slug} must reference a single declared criteria set.')
+    if selection is not None and selection not in criteria_sets:
+        raise CriteriaError(f'Project {slug} must reference a single declared criteria set.')
+    if current and current.criteria_set_operator_managed:
+        defaults.pop('criteria', None)
+    elif selection is not None:
         defaults.update(criteria_set_fields(current, course, criteria_sets[selection]))
     elif current is None or current.criteria_set_id is None:
         _use_legacy_criteria(current, defaults, default_criteria)

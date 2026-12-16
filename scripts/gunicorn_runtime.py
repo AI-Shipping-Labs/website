@@ -52,7 +52,11 @@ DEFAULT_WEB_STATEMENT_TIMEOUT_MS = 10_000
 GUNICORN_ACCESS_LOG_FORMAT = (
     '%(h)s %(t)s "%(m)s %(U)s" q="%(q)s" %(s)s %(b)s %(D)s '
     'ua="%(a)s" '
-    'request_id="%({x-request-id}o)s" correlation_id="%({x-correlation-id}o)s"'
+    'request_id="%({x-request-id}o)s" correlation_id="%({x-correlation-id}o)s" '
+    'status=%(s)s duration_ms=%(M)s auth=%({aisl.auth}e)s authenticated=%({aisl.authenticated}e)s '
+    'route="%({aisl.route}e)s" queue_ms=%({aisl.queue_ms}e)s app_ms=%({aisl.app_ms}e)s '
+    'cpu_ms=%({aisl.cpu_ms}e)s db_n=%({aisl.db_n}e)s db_ms=%({aisl.db_ms}e)s '
+    'cache_n=%({aisl.cache_n}e)s cache_ms=%({aisl.cache_ms}e)s render_ms=%({aisl.render_ms}e)s render_n=%({aisl.render_n}e)s'
 )
 GUNICORN_LOGGER_CLASS = 'website.gunicorn_logging.RecipientTokenSafeLogger'
 
@@ -98,6 +102,7 @@ def gunicorn_argv(workers, threads):
         "website.wsgi:application",
         "--bind", "0.0.0.0:8000",
         "--worker-class", "gthread",
+        "--config", "python:website.request_timing",
         "--workers", str(workers),
         "--threads", str(threads),
         "--timeout", str(WORKER_TIMEOUT_SECONDS),

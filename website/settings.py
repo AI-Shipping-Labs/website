@@ -269,6 +269,7 @@ MIDDLEWARE = [
     # ``private, no-store`` before it leaves the stack. See
     # website/middleware.py for the CDN contract.
     'website.middleware.PublicCachePolicyMiddleware',
+    'website.request_timing.RequestTimingMiddleware',
     # Opaque request/correlation IDs for the gunicorn access log.
     'website.request_id_middleware.RequestIdMiddleware',
     # Outermost so every dev response and every production-private response,

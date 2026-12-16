@@ -71,6 +71,10 @@ the course edit page in one click.
   </div>
 </section>
 
+{% if course.peer_review_enabled %}
+  {% include "studio/courses/_project_criteria_sets.html" with course=course criteria_sets=criteria_sets csrf_token=csrf_token only %}
+{% endif %}
+
 {% if course_projects %}
 <section class="bg-card border border-border rounded-lg p-4 sm:p-6 mb-6" aria-labelledby="scheduled-attempts-heading">
   <h2 id="scheduled-attempts-heading" class="text-base font-semibold text-foreground">Project attempts</h2>
@@ -101,6 +105,7 @@ the course edit page in one click.
       </span>
       {% endif %}
     </div>
+    {% if criteria_sets %}{% include "studio/courses/_project_criteria_selection.html" with course=course project=project criteria_sets=criteria_sets csrf_token=csrf_token only %}{% endif %}
     {% if project.certificate_preview %}{% include "studio/courses/_attempt_certificate_controls.html" with course=course project=project preview=project.certificate_preview csrf_token=csrf_token only %}{% endif %}
     {% endfor %}
   </div>

@@ -9,6 +9,7 @@ from community_base.coursework.project_results_notifications import (
     retry_failed_project_results_notifications,
 )
 from django.contrib import messages
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
@@ -160,7 +161,7 @@ def peer_review_management(request, course_id):
 
     cohorts, cohort_groups = _submission_groups(course, submissions_qs)
 
-    course_projects = list(course.course_projects.select_related('cohort', 'course'))
+    course_projects = _criteria_projects(course)
     for project in course_projects:
         project.results_preview = preview_project_results_notifications(project)
         if project.is_completed():
@@ -172,7 +173,7 @@ def peer_review_management(request, course_id):
 
     context = {
         'course': course,
-        'course_projects': course_projects,
+        'course_projects': course_projects, 'criteria_sets': course.project_criteria_sets.all(),
         'cohort_groups': cohort_groups,
         'has_any_cohorts': bool(cohorts),
         'status_filter': status_filter,
@@ -180,6 +181,14 @@ def peer_review_management(request, course_id):
     }
     context.update(_status_context(course, status_filter))
     return render(request, 'studio/courses/peer_reviews.html', context)
+
+
+def _criteria_projects(course):
+    submissions = ProjectSubmission.objects.filter(course_project=OuterRef('pk'))
+    return list(
+        course.course_projects.select_related('cohort', 'course', 'criteria_set')
+        .annotate(has_submissions=Exists(submissions))
+    )
 
 
 @staff_required

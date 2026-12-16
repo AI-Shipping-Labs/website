@@ -70,6 +70,13 @@ class CourseProjectAdmin(admin.ModelAdmin):
     search_fields = ['title', 'slug']
     raw_id_fields = ['course', 'cohort', 'module']
 
+    def get_readonly_fields(self, request, obj=None):
+        if obj and obj.criteria_set_id:
+            return ('course', 'criteria_set', 'evaluation_criteria')
+        if obj and obj.submissions.filter(reviews__isnull=False).exists():
+            return ('criteria_set', 'evaluation_criteria')
+        return ('criteria_set',)
+
     @transaction.atomic
     def save_model(self, request, obj, form, change):
         if not change:

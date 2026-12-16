@@ -3,7 +3,6 @@
 from django.db import transaction
 from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 
 from content.models import Course, PeerReview, ProjectSubmission
@@ -42,7 +41,7 @@ from content.services.project_form_adapter import (
     update_commit_action,
 )
 from content.services.project_phase import attempt_phase
-from content.services.project_reader import project_reader_context
+from content.services.project_reader import project_criteria_url, project_reader_context
 from content.services.self_paced_batches import join_self_paced_batch
 from content.views.peer_review import _require_course_access
 from events.services.display_time import should_use_browser_timezone
@@ -108,11 +107,6 @@ def _current_phase(reader, user, project, submission):
     )
 
 
-def _criteria_lesson_url(course):
-    """URL of the course's Evaluation criteria page (generated from course.yaml)."""
-    return reverse('course_project_criteria', kwargs={'slug': course.slug})
-
-
 def _submit_context(
     request, course, project, submission, readonly,
     deadline_passed, cert_cohort, enrollment,
@@ -126,7 +120,7 @@ def _submit_context(
         'course': course, 'course_project': project,
         'submission': submission, 'readonly': readonly,
         'project_criteria': criteria_summary(project.evaluation_criteria),
-        'criteria_lesson_url': _criteria_lesson_url(course),
+        'criteria_lesson_url': project_criteria_url(course, project),
         'deadline_passed': deadline_passed,
         'submission_overdue': not deadline_passed and project.submission_due_at is not None
         and project.submission_due_at <= timezone.now(),

@@ -66,15 +66,18 @@ def _submit_cta(user, course, project):
     }
 
 
-def criteria_page_context(user, course):
+def criteria_page_context(user, course, attempt=None):
     """Context for the criteria page, or None when the course has no criteria."""
     cohort = learner_project_cohort(user, course)
     projects = list(cohort_projects(course, cohort).order_by('submission_due_at', 'pk'))
-    project = criteria_project(course, projects)
-    if project is None:
+    project = attempt or criteria_project(course, projects)
+    if project is None or not project.evaluation_criteria:
         return None
     cta = None
-    open_project = _open_attempt(user, course, projects, project.module)
+    if attempt is None:
+        open_project = _open_attempt(user, course, projects, project.module)
+    else:
+        open_project = _open_attempt(user, course, [attempt], attempt.module)
     if open_project is not None:
         cta = _submit_cta(user, course, open_project)
     return {

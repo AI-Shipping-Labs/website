@@ -12,9 +12,11 @@ from content.models import Module
 from content.models.cohort import COHORT_MODE_SELF_PACED
 from content.models.peer_review import CourseProject
 from content.services.project_criteria import CriteriaError, parse_criteria
+from content.services.project_criteria_sets import criteria_set_fields, parse_named_criteria, register_criteria_set
 from content.sync_parsers.common import GitHubSyncError
 
 
+@transaction.atomic
 def sync_course_projects(course, course_data, rel_path):
     """Validate every source entry, then upsert without deleting old attempts."""
     entries = course_data.get('projects', [])
@@ -31,18 +33,51 @@ def sync_course_projects(course, course_data, rel_path):
         f'{rel_path}/course.yaml project_criteria',
     )
     parsed = _parse_project_entries(course, entries, rel_path)
-    for slug, defaults in parsed:
-        override = defaults.pop('criteria', None)
-        defaults['evaluation_criteria'] = (
-            override if override is not None else default_criteria
-        )
-    for slug, defaults in parsed:
-        _upsert_attempt(course, slug, defaults)
+    try:
+        criteria_sets = _sync_named_criteria(course, course_data.get('project_criteria_sets', {}))
+        for slug, defaults in parsed:
+            _sync_project(course, slug, defaults, default_criteria, criteria_sets)
+    except CriteriaError as exc:
+        raise GitHubSyncError(f'{rel_path}/course.yaml: {exc}') from exc
+
+
+def _sync_named_criteria(course, definitions):
+    if not isinstance(definitions, dict):
+        raise CriteriaError('project_criteria_sets must be a mapping.')
+    criteria_sets = {}
+    for slug, raw in definitions.items():
+        if not isinstance(raw, dict):
+            raise CriteriaError(f'Criteria set {slug} must be a mapping.')
+        definition = parse_named_criteria(slug, raw.get('title'), raw.get('criteria'))
+        criteria_sets[slug] = register_criteria_set(course, slug, definition)
+    return criteria_sets
+
+
+def _sync_project(course, slug, defaults, default_criteria, criteria_sets):
+    selection = defaults.pop('criteria_set_slug', None)
+    current = CourseProject.objects.select_for_update().filter(course=course, slug=slug).first()
+    if selection is not None:
+        if selection not in criteria_sets:
+            raise CriteriaError(f'Project {slug} must reference a single declared criteria set.')
+        defaults.update(criteria_set_fields(current, course, criteria_sets[selection]))
+    elif current is None or current.criteria_set_id is None:
+        _use_legacy_criteria(current, defaults, default_criteria)
+    else:
+        defaults.pop('criteria', None)
+    _upsert_attempt(course, slug, defaults, current=current)
+
+
+def _use_legacy_criteria(project, defaults, default_criteria):
+    criteria = defaults.pop('criteria', default_criteria)
+    if project and project.evaluation_criteria != criteria and project.submissions.filter(reviews__isnull=False).exists():
+        raise CriteriaError(f'Project {project.slug} already has reviews; its evaluation criteria cannot change.')
+    defaults['evaluation_criteria'] = criteria
 
 
 @transaction.atomic
-def _upsert_attempt(course, slug, defaults):
-    current = CourseProject.objects.select_for_update().filter(course=course, slug=slug).first()
+def _upsert_attempt(course, slug, defaults, *, current=None):
+    if current is None:
+        current = CourseProject.objects.select_for_update().filter(course=course, slug=slug).first()
     if current is not None and current.review_deadline_rescheduled_from is not None:
         if defaults['review_due_at'] == current.review_deadline_rescheduled_from:
             defaults['review_due_at'] = current.review_due_at
@@ -79,6 +114,12 @@ def _parse_project_entries(course, entries, rel_path):
             defaults['criteria'] = _parse_criteria(
                 entry['criteria'], f'Project {slug!r} in {rel_path}/course.yaml',
             )
+        if 'criteria_set' in entry:
+            if 'criteria' in entry:
+                raise GitHubSyncError(f'Project {slug!r} must use one criteria set.')
+            if not isinstance(entry['criteria_set'], str) or not entry['criteria_set']:
+                raise GitHubSyncError(f'Project {slug!r} criteria_set must name one declared set.')
+            defaults['criteria_set_slug'] = entry['criteria_set']
         parsed.append((slug, defaults))
     return parsed
 

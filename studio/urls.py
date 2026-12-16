@@ -302,6 +302,7 @@ from studio.views.privacy_deletion import (
     privacy_deletion_retry_confirmation,
     privacy_deletion_review,
 )
+from studio.views.project_criteria import create_criteria_set, select_criteria_set
 from studio.views.projects import project_list, project_review
 from studio.views.questionnaires import (
     question_create,
@@ -500,6 +501,8 @@ urlpatterns = [
     path('courses/<int:course_id>/homeworks', homework_list, name='studio_homework_list'),
     path('homeworks/<int:homework_id>/submissions', homework_submissions, name='studio_homework_submissions'),
     path('courses/<int:course_id>/peer-reviews', peer_review_management, name='studio_peer_review_management'),
+    path('courses/<int:course_id>/peer-reviews/criteria-sets/create', create_criteria_set, name='studio_create_criteria_set'),
+    path('courses/<int:course_id>/peer-reviews/projects/<int:project_id>/criteria-set', select_criteria_set, name='studio_select_criteria_set'),
     path('courses/<int:course_id>/peer-reviews/form-batch', peer_review_form_batch, name='studio_peer_review_form_batch'),
     path('courses/<int:course_id>/peer-reviews/projects/<int:project_id>/state', peer_review_set_state, name='studio_peer_review_set_state'),
     path(

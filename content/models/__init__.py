@@ -16,6 +16,7 @@ from .mixins import *
 from .peer_review import *
 from .peer_review_batch import *
 from .project import *
+from .project_criteria import *
 from .site_config import *
 from .tag_rule import *
 from .tutorial import *

@@ -167,6 +167,8 @@ SIDEBAR_ROUTE_FAMILIES = (
         'studio_unit_edit',
         'studio_unit_reorder',
         'studio_peer_review_management',
+        'studio_create_criteria_set',
+        'studio_select_criteria_set',
         'studio_peer_review_extend_deadline',
         'studio_peer_review_form_batch',
         'studio_peer_review_issue_certificates',

@@ -1,0 +1,19 @@
+<div class="pb-3 text-sm" data-testid="project-criteria-set" data-project="{{ project.slug }}">
+  {% if criteria_sets and not project.has_submissions %}
+    <form method="post" action="{% url 'studio_select_criteria_set' course_id=course.pk project_id=project.pk %}" class="flex flex-wrap items-center gap-2">
+      {% csrf_token %}
+      <label for="criteria-set-{{ project.pk }}">Evaluation criteria for {{ project.title }}</label>
+      <select id="criteria-set-{{ project.pk }}" name="criteria_set" required class="studio-select min-w-0 max-w-full rounded-lg border border-border bg-background px-3 py-1">
+        {% if not project.criteria_set_id %}
+          <option value="" selected disabled>{% if project.evaluation_criteria %}Existing attempt criteria{% else %}Choose a set{% endif %}</option>
+        {% endif %}
+        {% for criteria_set in criteria_sets %}
+          <option value="{{ criteria_set.slug }}"{% if criteria_set.pk == project.criteria_set_id %} selected{% endif %}>{{ criteria_set.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="rounded-lg border border-border bg-secondary px-3 py-1 hover:bg-muted">Save selection</button>
+    </form>
+  {% elif project.criteria_set_id %}
+    <p>Evaluation criteria: {{ project.criteria_set.title }}</p>
+  {% endif %}
+</div>

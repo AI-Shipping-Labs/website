@@ -239,6 +239,7 @@ urlpatterns = [
     path('courses/aihero/submit', aihero_project_submit, name='aihero_project_submit'),
     path('courses/aihero/certificate.html', RedirectView.as_view(pattern_name='aihero_project_submit')),
     path('courses/<slug:slug>/project-criteria', course_project_criteria, name='course_project_criteria'),
+    path('courses/<slug:slug>/projects/<slug:attempt_slug>/criteria', course_project_criteria, name='course_project_attempt_criteria'),
     path('courses/<slug:slug>/projects/<slug:attempt_slug>/submit', attempt_submit, name='course_project_submit'),
     path('courses/<slug:slug>/projects/<slug:attempt_slug>/reviews', attempt_reviews, name='course_project_reviews'),
     path('courses/<slug:slug>/projects/<slug:attempt_slug>/reviews/<int:submission_id>', attempt_review_form, name='course_project_review_form'),

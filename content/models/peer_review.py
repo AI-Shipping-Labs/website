@@ -56,6 +56,10 @@ class CourseProject(models.Model):
         help_text='Reviews per learner; blank uses the course setting.',
     )
     evaluation_criteria = models.JSONField(default=list, blank=True, db_default=[])
+    criteria_set = models.ForeignKey(
+        'content.ProjectCriteriaSet', on_delete=models.RESTRICT,
+        related_name='attempts', null=True, blank=True, editable=False,
+    )
 
     class Meta:
         ordering = ['submission_due_at', 'pk']
@@ -73,6 +77,8 @@ class CourseProject(models.Model):
             errors['cohort'] = 'The cohort must belong to this course.'
         if self.module_id and self.course_id and self.module.course_id != self.course_id:
             errors['module'] = 'The module must belong to this course.'
+        if self.criteria_set_id and self.course_id and self.criteria_set.course_id != self.course_id:
+            errors['criteria_set'] = 'The evaluation criteria set must belong to this course.'
         errors.update(self._deadline_errors())
         if errors:
             raise ValidationError(errors)

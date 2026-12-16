@@ -160,20 +160,28 @@ def criteria_module_ids(course, course_projects=None):
     )
 
 
-def _criteria_row(course, *, is_current=False, link=True):
+def project_criteria_url(course, project=None):
+    if project and project.criteria_set_id:
+        return reverse('course_project_attempt_criteria', kwargs={
+            'slug': course.slug, 'attempt_slug': project.slug,
+        })
+    return reverse('course_project_criteria', kwargs={'slug': course.slug})
+
+
+def _criteria_row(course, *, is_current=False, link=True, project=None):
     url = ''
     if link:
-        url = reverse('course_project_criteria', kwargs={'slug': course.slug})
+        url = project_criteria_url(course, project)
     return CriteriaRow(url=url, title=CRITERIA_ROW_TITLE, is_current=is_current)
 
 
-def criteria_row(course, scoped_module, *, is_current=False):
+def criteria_row(course, scoped_module, *, is_current=False, project=None):
     """The Evaluation criteria row listed after the attempt rows, or None."""
     if scoped_module is None or not course.peer_review_enabled:
         return None
     if not criteria_module_ids(course) & set(_module_ids(scoped_module)):
         return None
-    return _criteria_row(course, is_current=is_current)
+    return _criteria_row(course, is_current=is_current, project=project)
 
 
 def module_project_rows(user, course, projects, *, preview_ids=frozenset(),
@@ -234,7 +242,7 @@ def project_reader_context(request, course, project, *, criteria_current=False,
             current_project=current_project, nav_page=nav_page,
         ),
         reader_criteria_row=criteria_row(
-            course, context['scoped_module'], is_current=criteria_current,
+            course, context['scoped_module'], is_current=criteria_current, project=project,
         ),
         reader_shell=True,
     )

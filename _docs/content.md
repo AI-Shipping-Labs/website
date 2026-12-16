@@ -82,6 +82,24 @@ markdown body
 
 Course directory naming convention: numeric prefix (e.g. `01-intro`) determines `sort_order` if `module.yaml` doesn't override it.
 
+#### Project evaluation criteria
+
+Define reusable, course-scoped sets in `course.yaml` under `project_criteria_sets`. Put one `criteria_set` slug in each attempt that uses a named set. Several attempts can use the same slug.
+
+```yaml
+project_criteria_sets:
+  research:
+    title: Research
+    criteria:
+      - id: hypothesis
+        title: Research hypothesis
+        options:
+          - {points: 0, text: Missing}
+          - {points: 4, text: Testable and clearly stated}
+```
+
+In the existing `projects` entry for a Research attempt, add `criteria_set: research` alongside its title, module, cohort and dates. Existing `project_criteria` defaults and attempt-level inline `criteria` remain supported. An attempt can declare either inline criteria or a named set. Create a new slug for a revised set so previous attempts keep their scoring options.
+
 #### Default unit access
 
 `required_level` controls course-wide gating: the course catalog tier badge, the course detail page CTA, the individual-purchase button, and the discussion link visibility. Use it to mark a course as a paid perk.

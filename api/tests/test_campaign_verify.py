@@ -2,13 +2,15 @@
 
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
 from accounts.models import DeletedUserArchive, Token
-from email_app.models import CampaignDelivery, EmailCampaign, EmailLog
+from email_app.models import CampaignDelivery, CampaignWave, EmailCampaign, EmailLog
+from email_app.services.relay_campaign_control import reconcile_native_campaign_deliveries
 from tests.fixtures import TierSetupMixin, create_user_with_membership
 
 User = get_user_model()
@@ -71,6 +73,56 @@ class CampaignVerifyApiTest(TierSetupMixin, TestCase):
         response = self.call("post", self.purge_path(), {"dry_run": False})
 
         self.assertEqual(response.status_code, 422)
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
+
+    def test_deadline_purge_accepts_confirmed_relay_send_with_generic_log(self):
+        EmailLog.objects.filter(campaign=self.campaign).delete()
+        sent_at = timezone.now() - timedelta(days=8)
+        wave = CampaignWave.objects.create(
+            campaign=self.campaign, number=1, released_at=sent_at,
+            relay_campaign_key=f"aishl-campaign-{self.campaign.pk}-wave-1",
+        )
+        delivery = self.campaign.deliveries.get()
+        delivery.wave = wave
+        delivery.state = CampaignDelivery.State.PENDING
+        delivery.completed_at = None
+        delivery.save(update_fields=["wave", "state", "completed_at"])
+        with (
+            patch("email_app.services.relay_campaign_control.timezone.now", return_value=sent_at),
+            patch(
+                "email_app.services.relay_campaign_control.fetch_relay_recipient_statuses",
+                return_value=({str(delivery.pk): "relay-ses-id"}, set()),
+            ),
+        ):
+            reconcile_native_campaign_deliveries(self.campaign)
+
+        preview = self.call("post", self.purge_path(), {}).json()
+        self.assertEqual(preview["reasons"], {"deletable": 1})
+        self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
+        result = self.call(
+            "post", self.purge_path(), {"dry_run": False, "confirm": "delete"},
+        ).json()
+        self.assertEqual(result["deleted"], 1)
+        self.assertFalse(User.objects.filter(pk=self.target.pk).exists())
+        self.assertTrue(DeletedUserArchive.objects.filter(original_user_id=self.target.pk).exists())
+
+    def test_deadline_purge_requires_matching_provider_id_for_generic_log(self):
+        delivery = self.campaign.deliveries.get()
+        delivery.wave = CampaignWave.objects.create(
+            campaign=self.campaign, number=1, released_at=delivery.completed_at,
+            relay_campaign_key=f"aishl-campaign-{self.campaign.pk}-wave-1",
+        )
+        delivery.ses_message_id = "relay-ses-id"
+        delivery.save(update_fields=["wave", "ses_message_id"])
+        EmailLog.objects.filter(pk=delivery.email_log_id).update(
+            email_type="campaign", ses_message_id="other-ses-id",
+        )
+
+        payload = self.call(
+            "post", self.purge_path(), {"dry_run": False, "confirm": "delete"},
+        ).json()
+
+        self.assertEqual(payload["due_deliveries"], 0)
         self.assertTrue(User.objects.filter(pk=self.target.pk).exists())
 
     def test_confirmed_run_deletes_and_backup_is_exportable(self):

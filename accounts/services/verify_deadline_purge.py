@@ -25,7 +25,7 @@ from time import monotonic
 from django.contrib.auth import get_user_model
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from accounts.models import DeletedUserArchive
@@ -35,6 +35,7 @@ from accounts.tasks.purge_unverified_users import (
 )
 from accounts.tier_audience import effective_level_at_least_q
 from email_app.models import CampaignDelivery, EmailCampaign
+from email_app.services.campaign_repermission import VERIFY_DEADLINE_EMAIL_TYPE
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +76,23 @@ def _due_deliveries(campaign, now):
         completed_at__lte=cutoff,
     ).filter(
         Q(email_log__isnull=True)
-        | Q(email_log__email_type="campaign_verify_deadline")
+        | Q(email_log__email_type=VERIFY_DEADLINE_EMAIL_TYPE)
+        | _confirmed_relay_deadline_delivery()
     )
+
+
+def _confirmed_relay_deadline_delivery():
+    # Relay reconciliation writes generic campaign logs. A provider ID shared
+    # by the delivery and its log ties the send to this released deadline wave.
+    return Q(
+        wave__campaign_id=F("campaign_id"),
+        wave__released_at__lte=F("completed_at"),
+        email_log__email_type="campaign",
+        email_log__campaign_id=F("campaign_id"),
+        email_log__user_id=F("recipient_user_pk"),
+        email_log__recipient_email__iexact=F("recipient_email"),
+        email_log__ses_message_id=F("ses_message_id"),
+    ) & ~Q(wave__relay_campaign_key="") & ~Q(ses_message_id="")
 
 
 def _snapshot(user, delivery):

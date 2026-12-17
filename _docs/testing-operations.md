@@ -931,6 +931,23 @@ settings, so they intentionally do NOT go through the `IntegrationSetting`
 framework. Diagnose sustained failures against the shared Contabo deployment
 and proxy rather than treating the scheduled suite as an ECS capacity owner.
 
+Preemptive dev-site credentials (issues #2160, #2169, #2172): the dev proxy
+answers requests that carry `Authorization: Basic ...` on an authenticated
+router with no rate limit, and sends everything else through an unauthenticated
+router guarded by one `rateLimit` bucket (`average: 2`, `burst: 5`) shared by
+every client of the host. Playwright's `http_credentials` does not cover a
+browser context's first request: Chromium sends the header only after a `401`
+challenge, and `send: always` applies to `APIRequestContext` alone. Each fresh
+context therefore opened with one unauthenticated navigation, and an empty
+bucket answered `429` with no challenge, so the test failed with
+`returned 429`. Failed tests finish fast, so back-to-back contexts kept the
+bucket empty and one rejection cascaded through a shard. Every remote dev
+context now also gets a route for the dev origin
+(`playwright_tests/dev_site_auth.py`) that adds the Authorization header before
+the first request leaves the browser. The route is scoped to the dev origin,
+keeps a request's own Authorization header, and is never installed for local
+runs or other remote hosts (`tests/test_scheduled_playwright_dev_auth.py`).
+
 Failure-issue lineages are intentionally separate:
 
 - `[CI] Scheduled Playwright full suite failing` — local-runner suite

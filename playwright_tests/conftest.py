@@ -58,6 +58,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
 from playwright_tests.cache_isolation import _reset_integration_config_cache as _reset_integration_config_cache
+from playwright_tests.dev_site_auth import install_preemptive_authorization
 from playwright_tests.local_capacity import (
     CapacityAdmissionError,
     CapacityConfigurationError,
@@ -592,16 +593,23 @@ def _remote_dev_auth_credentials(base_url):
 
 
 def _wrap_remote_auth_contexts(browser, credentials):
-    """Attach credentials to browser-created contexts and pages by default."""
+    """Attach credentials to browser-created contexts and pages by default.
+
+    ``http_credentials`` only answers a ``401`` challenge; the preemptive route
+    from ``dev_site_auth`` also covers each context's first request, which the
+    dev proxy would otherwise send through its unauthenticated rate limit.
+    """
     original_new_context = browser.new_context
 
     def new_context_with_dev_auth(*args, **kwargs):
         kwargs["http_credentials"] = credentials
-        return original_new_context(*args, **kwargs)
+        context = original_new_context(*args, **kwargs)
+        return install_preemptive_authorization(context, credentials)
 
     def new_page_with_dev_auth(*args, **kwargs):
         kwargs["http_credentials"] = credentials
-        return original_new_context(*args, **kwargs).new_page()
+        context = original_new_context(*args, **kwargs)
+        return install_preemptive_authorization(context, credentials).new_page()
 
     browser.new_context = new_context_with_dev_auth
     browser.new_page = new_page_with_dev_auth

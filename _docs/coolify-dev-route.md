@@ -30,6 +30,28 @@ authenticated job.
 The source `web` and `worker` stay on production `aisl`. Do not add DEV to the
 rolling Application's domains or alter its protected runtime contract.
 
+## Authenticated and unauthenticated routers on the installed route
+
+As of 2026-12-17 the route installed on the proxy
+(`/data/coolify/proxy/dynamic/aisl-dev-route.yml`) splits HTTPS page requests by
+the presence of an `Authorization` header. This differs from
+`deploy/coolify/dev-route.yml`:
+
+| Router | Priority | Matches | Middlewares |
+|---|---|---|---|
+| `aisl-dev-authed-https` | 50 | `HeaderRegexp(Authorization, ^Basic )` | `aisl-dev-noindex`, `aisl-dev-auth` |
+| `aisl-dev-https` | 10 | every other page request | `aisl-dev-unauth-ratelimit`, `aisl-dev-noindex`, `aisl-dev-auth` |
+| `aisl-dev-ping-https` | 100 | `Path(/ping)` | `aisl-dev-noindex` |
+
+`aisl-dev-unauth-ratelimit` is `rateLimit` with `average: 2`, `burst: 5`, and
+`sourceCriterion.requestHost: true`, so it is one bucket for the whole host and
+not a per-client limit. Its purpose is to slow credential guessing. A client
+that sends its credentials on the first request never touches it, which is why
+the scheduled suite adds the header preemptively (see
+`_docs/testing-operations.md`, "Dev-environment scheduled suite policy"). An
+unauthenticated `curl` probe still consumes the bucket, so avoid bursting
+against the DEV hostname while a scheduled run is in flight.
+
 ## Install or update without replacing containers
 
 Deploy the exact release first and run

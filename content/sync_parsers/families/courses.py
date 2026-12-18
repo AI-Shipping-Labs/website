@@ -19,6 +19,10 @@ from content.sync_parsers.families.course_cohorts import (
     note_course_cohort_warnings,
     sync_course_cohorts,
 )
+from content.sync_parsers.families.course_landing import (
+    parse_course_landing,
+    save_course_landing,
+)
 from content.sync_parsers.families.course_projects import (
     sync_course_projects as _sync_course_projects,
 )
@@ -376,6 +380,7 @@ def _sync_single_course(
         seen_course_slugs.add(slug)
 
         course_ignore_patterns = _course_ignore_patterns(course_data)
+        landing = parse_course_landing(course_data, rel_path)
         course_defaults = _build_course_defaults(
             course_data, slug, course_content_id, course_dir, rel_path,
             source, commit_sha, course_ignore_patterns,
@@ -399,6 +404,7 @@ def _sync_single_course(
             course, course_data, course_dir, repo_dir, rel_path, source,
             commit_sha, stats, known_images, course_ignore_patterns,
         )
+        save_course_landing(course, landing, repo_dir)
         note_course_cohort_warnings(course, course_data, rel_path, stats)
         _sync_course_projects(course, course_data, rel_path)
 

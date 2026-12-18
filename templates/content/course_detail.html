@@ -5,12 +5,13 @@
 {% load seo_tags %}
 {% load teaser_tags %}
 {% load accounts_extras %}
+{% load course_landing_tags %}
 
 {% block title %}{{ course.title }} | AI Shipping Labs{% endblock %}
 {% block meta_description %}{% seo_description course %}{% endblock %}
 {% block canonical %}<link rel="canonical" href="{{ site_url }}{{ course.get_absolute_url }}">{% endblock %}
 {% block og_tags %}{% og_tags course %}{% endblock %}
-{% block structured_data %}{% structured_data course %}{% endblock %}
+{% block structured_data %}{% structured_data course %}{% course_faq_jsonld landing.faq %}{% endblock %}
 
 {% block body %}
 {% include "includes/header.html" with studio_obj=course %}
@@ -22,241 +23,46 @@
         {% if takes_course and has_access %}Back to course home{% else %}Back to Courses{% endif %}
       </a>
 
-      <header class="mb-12">
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-4 py-1.5 text-sm text-accent">
-            <i data-lucide="book-open" class="h-4 w-4"></i>
-            Course
-          </span>
-          {% if course.is_free %}
-          {% member_badge "Free" tone="success" size="md" extra_class="px-3" %}
-          {% elif course.required_level > 0 and course.access_mode != "entitlement" %}
-          {% member_tier_badge course.required_level tone="accent_strong" icon="lock" %}
-          {% endif %}
-          {% if course.access_mode == "entitlement" %}
-          {% member_status_badge "External course" status="sold_separately" tone="info" icon="external-link" testid="course-detail-entitlement-badge" %}
-          {% endif %}
-          {% if course_enrollment_count %}
-          {% member_label_badge course_enrollment_count|stringformat:"d"|add:" enrolled" tone="neutral" size="md" icon="users" testid="course-detail-enrollment-count-badge" %}
-          {% endif %}
-        </div>
-        <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl" style="text-wrap: balance;">
-          {{ course.title }}
-        </h1>
+      {% include "content/course_landing/_hero.html" %}
 
-        {% if show_aihero_buildcamp_block %}
-        <p class="mt-4 text-foreground" data-testid="aihero-self-paced">
-          AI Hero is a free, self-paced course. Start any time, no cohort needed.
-          {% if course.peer_review_enabled %}
-          Work through all seven days at your own pace. Submit your project and complete peer review to earn your certificate.
-          {% else %}
-          Work through all seven days at your own pace and get a completion certificate after you submit your project.
-          {% endif %}
-        </p>
-        {% endif %}
+      {% include "content/course_landing/_enrollment.html" %}
 
-        {% with instructors=course.ordered_instructors %}
-        {% if instructors %}
-        <div class="mt-4 space-y-3" data-testid="course-instructors">
-          {% for instructor in instructors %}
-          <div class="flex items-start gap-3">
-            <div>
-              <p class="font-medium text-foreground">{{ instructor.name }}</p>
-              {% if instructor.bio_html %}
-              <div class="prose prose-sm prose-invert mt-1 max-w-none text-muted-foreground">
-                {{ instructor.bio_html|safe }}
-              </div>
-              {% endif %}
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-        {% endif %}
-        {% endwith %}
+      {% include "content/course_landing/_cover.html" %}
 
-        {% if course.tags %}
-        <div class="mt-4 flex flex-wrap gap-2">
-          {% for tag in course.tags %}
-          <span class="max-w-full truncate rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">{{ tag }}</span>
-          {% endfor %}
-        </div>
-        {% endif %}
+      {% include "content/course_landing/_facts.html" %}
 
-        {% if show_discussion %}
-        <div class="mt-6 rounded-lg border border-border bg-card p-4">
-          <a href="{{ course.discussion_url }}" target="_blank" rel="noopener noreferrer"
-             class="inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline">
-            <i data-lucide="message-circle" class="h-4 w-4"></i>
-            Join the discussion
-            <i data-lucide="external-link" class="h-3 w-3"></i>
-          </a>
-        </div>
-        {% endif %}
-      </header>
+      {% include "content/course_landing/_featured_testimonial.html" %}
 
-      <!-- Description -->
       {% if course.description_html %}
-      <div class="prose mb-12">
+      <div class="prose mb-12" data-testid="course-description">
         {{ course.description_html|safe }}
       </div>
       {% endif %}
 
-      <!-- Enroll / Continue (issue #236) -->
-      {% if has_access and user_authenticated %}
-      <div class="mb-10" data-testid="enrollment-cta">
-        {% if takes_course %}
-        <div class="rounded-lg border border-accent/30 bg-accent/5 p-5 sm:p-6">
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {% member_badge "Enrolled" tone="success" size="md" icon="check-circle-2" extra_class="px-3 py-1" %}
-            {% if enrolled_cohort %}
-            <span class="text-sm text-muted-foreground" data-testid="course-detail-enrolled-cohort">You're taking this course with {{ enrolled_cohort.name }}.</span>
-            {% else %}
-            <span class="text-sm text-muted-foreground">You're taking this course.</span>
-            {% endif %}
-            {% if enrolled_cohort.start_date and enrolled_cohort.end_date %}
-            <span class="text-xs text-muted-foreground">
-              <time datetime="{{ enrolled_cohort.start_date|form_date_value }}">{{ enrolled_cohort.start_date|member_short_date }}</time>–<time datetime="{{ enrolled_cohort.end_date|form_date_value }}">{{ enrolled_cohort.end_date|member_short_date }}</time>
-            </span>
-            {% endif %}
-          </div>
-          <div class="mt-5 flex flex-col gap-3 border-t border-accent/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-              {% if next_unit_for_user %}
-              <a href="{{ next_unit_for_user.get_absolute_url }}"
-                 class="{% button_classes 'primary' size='md' extra='w-full justify-center sm:w-auto' %}"
-                 data-testid="continue-button">
-                Continue lesson
-                <i data-lucide="play" class="h-4 w-4"></i>
-              </a>
-              {% endif %}
-              <a href="{% url 'course_home' slug=course.slug %}"
-                 class="{% if next_unit_for_user %}{% button_classes 'secondary' size='md' extra='w-full justify-center sm:w-auto' %}{% else %}{% button_classes 'primary' size='md' extra='w-full justify-center sm:w-auto' %}{% endif %}"
-                 data-testid="course-detail-home-link">Open course</a>
-            </div>
-            {% if user_is_enrolled %}
-            <form method="post" action="/courses/{{ course.slug }}/unenroll" class="self-end sm:self-auto"
-                  onsubmit="return confirm('Unenroll from this course? Your progress will be preserved.')">
-              {% csrf_token %}
-              <button type="submit"
-                      class="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      data-testid="unenroll-button">
-                Unenroll
-              </button>
-            </form>
-            {% endif %}
-          </div>
-        </div>
-        {% else %}
-        <form method="post" action="/courses/{{ course.slug }}/enroll" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-accent/30 bg-accent/5 p-5">
-          {% csrf_token %}
-          <div class="min-w-0">
-            <p class="text-base font-semibold text-foreground">Ready to start?</p>
-            <p class="text-sm text-muted-foreground">Enroll to track your progress and pick up where you left off.</p>
-          </div>
-          <button type="submit"
-                  class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-accent px-6 py-2.5 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90"
-                  data-testid="enroll-button">
-            <i data-lucide="bookmark-plus" class="h-4 w-4"></i>
-            Enroll
-          </button>
-        </form>
-        {% endif %}
+      {% include "content/course_landing/_checklist.html" with heading="Who this course is for" items=landing.audience testid="course-audience" only %}
+      {% include "content/course_landing/_checklist.html" with heading="What you will build" items=landing.outcomes testid="course-outcomes" only %}
+      {% include "content/course_landing/_outline.html" %}
+      {% include "content/course_landing/_checklist.html" with heading="What you need" items=landing.prerequisites note=landing.prerequisites_note testid="course-prerequisites" only %}
+      {% include "content/course_landing/_checklist.html" with heading="What you will have at the end" items=landing.deliverables testid="course-deliverables" only %}
+
+      {% include "content/course_landing/_how_it_works.html" %}
+      {% include "content/course_landing/_project.html" %}
+      {% include "content/course_landing/_next_cohort.html" %}
+
+      {% if testimonials %}
+      <div class="mb-12" data-testid="course-testimonials">
+        <h2 class="text-2xl font-semibold tracking-tight mb-6">What people say</h2>
+        {% include "includes/testimonial_cards.html" with span_last=testimonials_span_last %}
       </div>
       {% endif %}
 
-      {% if show_aihero_buildcamp_block and not course.peer_review_enabled and has_access and user_authenticated %}
-      <div class="mb-8">
-        {% include "content/peer_review/_aihero_submit_link.html" %}
-      </div>
-      {% elif course.peer_review_enabled and not has_configured_projects %}
-      <section class="mb-8 rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="course-project-heading" data-testid="course-project">
-        <div class="flex items-start gap-3">
-          <i data-lucide="folder-git-2" class="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true"></i>
-          <div class="min-w-0 flex-1">
-            <h2 id="course-project-heading" class="text-lg font-semibold text-foreground">Course project</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Submit your project, review {{ course.peer_review_count }} peer projects, and see the feedback on yours. <a href="{% url 'self_paced_peer_review_guide' %}" class="text-accent hover:underline" data-testid="self-paced-guide-link">How self-paced peer review works</a></p>
-            {% if has_access and user_authenticated %}
-            <div class="mt-4 flex flex-wrap gap-3">
-              <a href="{% url 'project_submit' slug=course.slug %}" class="{% button_classes 'primary' size='sm' %}" data-testid="course-project-submit">Submit project</a>
-              <a href="{% url 'peer_review_dashboard' slug=course.slug %}" class="{% button_classes 'secondary' size='sm' %}" data-testid="course-project-reviews">Peer reviews</a>
-            </div>
-            {% endif %}
-          </div>
-        </div>
-      </section>
-      {% elif course.peer_review_enabled and has_self_paced_cohort %}
-      <section class="mb-8 rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="course-project-heading" data-testid="course-self-paced-peer-review">
-        <div class="flex items-start gap-3">
-          <i data-lucide="users" class="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true"></i>
-          <div class="min-w-0 flex-1">
-            <h2 id="course-project-heading" class="text-lg font-semibold text-foreground">Self-paced peer review</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Self-paced learners review {{ course.peer_review_count }} peer projects in rolling mini-batches of 4 with a 7-day deadline once full. <a href="{% url 'self_paced_peer_review_guide' %}" class="text-accent hover:underline" data-testid="self-paced-guide-link">How self-paced peer review works</a></p>
-          </div>
-        </div>
-      </section>
-      {% endif %}
-
-      {% if next_cohort %}
-      <div class="mb-8 rounded-lg border border-border bg-card p-6" data-testid="course-detail-next-cohort">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <p class="text-sm text-muted-foreground">
-              {% if next_cohort.start_date and next_cohort.start_date <= cohort_today %}Current cohort{% else %}Next cohort{% endif %}
-            </p>
-            <p class="text-lg font-semibold text-foreground">{{ next_cohort.name }}</p>
-            <p class="text-sm text-muted-foreground mt-1">
-              {% if next_cohort.start_date and next_cohort.start_date <= cohort_today %}Started{% else %}Starts{% endif %} {{ next_cohort.start_date|member_full_date }}
-              {% if next_cohort.max_participants %}
-              <span class="ml-2">{{ next_cohort.spots_remaining }} of {{ next_cohort.max_participants }} spots remaining</span>
-              {% endif %}
-            </p>
-          </div>
-        </div>
-      </div>
-      {% endif %}
-
-      {% if show_aihero_buildcamp_block %}
-      {% include "content/_aihero_buildcamp_next_step.html" %}
-      {% endif %}
+      {% include "content/course_landing/_faq.html" %}
 
       {% include "content/_course_syllabus.html" %}
 
-      <!-- Testimonials -->
-      {% if testimonials %}
-      <div class="mb-12">
-        <h2 class="text-2xl font-semibold tracking-tight mb-6">What learners say</h2>
-        {% include "includes/testimonial_cards.html" %}
-      </div>
-      {% endif %}
+      {% include "content/course_landing/_final_cta.html" %}
 
-      <!-- CTA for unauthorized users -->
-      {% if gated_reason == "unverified_email" %}
-      {% include "content/_verify_email_required.html" %}
-      {% elif is_free_course and not user_authenticated %}
-      {% comment %}
-        Issue #652: free course + anonymous visitor — inline the
-        registration form so the visitor signs up without leaving the
-        course page. Backend register_api round-trips ``next`` so the
-        "Return to where you left off." link points back here.
-      {% endcomment %}
-      <div class="rounded-lg border border-accent/30 bg-accent/5 p-8 text-center">
-        <p class="text-lg font-semibold text-foreground">{{ cta_message }}</p>
-        <p class="mt-2 mb-6 text-sm text-muted-foreground">Create a free account to access all lessons in this course.</p>
-        {% include "accounts/includes/_signup_actions.html" with actions_class="sm:max-w-sm sm:mx-auto" %}
-      </div>
-      {% elif gated_reason == "entitlement_required" %}
-      {% comment %}
-        Issue #1658: entitlement (external) course — "Enroll via
-        {program_label}" opening the external enroll_url in a new tab, not
-        the tier-pricing "Unlock with {tier}" CTA to /membership. If
-        enroll_url is blank (content bug), the card still shows the
-        heading/description with no CTA button (_gated_access_card.html
-        hides it when gated_cta_url is empty).
-      {% endcomment %}
-      {% include "content/_gated_access_card.html" with gated_card_testid="course-gated-cta" gated_icon="lock" gated_heading=cta_message gated_description="This is an external course, run on another platform — it isn't included in any AI Shipping Labs membership plan." required_tier_name="" gated_cta_url=cta_url gated_cta_label="Enroll now" gated_cta_testid="course-gated-cta-button" gated_entitlement=True %}
-      {% elif cta_message %}
-      {% include "content/_gated_access_card.html" with gated_card_testid="course-gated-cta" gated_icon="lock" gated_heading=cta_message gated_description="Get full access to this course and more with a membership." required_tier_name=required_tier_name gated_cta_url=cta_url gated_cta_label="Upgrade" gated_cta_testid="course-gated-cta-button" %}
-      {% endif %}
+      {% include "content/course_landing/_next_step.html" with next_step=landing_next_step %}
     </div>
   </article>
 </main>

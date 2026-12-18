@@ -25,3 +25,8 @@ def submit_aihero_project(user, course, *, project_url, recipient_name):
     certificate.submission = submission
     certificate.save(update_fields=['submission'])
     return certificate
+
+
+def legacy_project_submit_enabled(course):
+    """True while AI Hero still issues certificates without peer review."""
+    return course.slug == AI_HERO_SLUG and not course.peer_review_enabled

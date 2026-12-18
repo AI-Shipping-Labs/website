@@ -1,0 +1,17 @@
+{% comment %}
+Facts strip: typed duration / effort / level plus derived format, price and
+certificate. ``landing_facts`` is empty unless the course types a fact.
+{% endcomment %}
+{% if landing_facts %}
+<dl class="mb-12 grid grid-cols-2 gap-x-6 gap-y-5 rounded-lg border border-border bg-card p-6 sm:grid-cols-3" data-testid="course-facts">
+  {% for fact in landing_facts %}
+  <div class="flex min-w-0 items-start gap-3" data-testid="course-fact">
+    <i data-lucide="{{ fact.icon }}" class="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true"></i>
+    <div class="min-w-0">
+      <dt class="text-xs text-muted-foreground">{{ fact.label }}</dt>
+      <dd class="mt-1 break-words text-sm font-medium text-foreground">{{ fact.value }}</dd>
+    </div>
+  </div>
+  {% endfor %}
+</dl>
+{% endif %}

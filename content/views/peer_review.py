@@ -17,6 +17,7 @@ from content.models import (
     ProjectSubmission,
 )
 from content.services.course_navigation import course_home_url
+from content.services.course_next_step import build_next_step
 from content.services.peer_review_notifications import notify_review_received
 from content.services.peer_review_service import PeerReviewService
 from content.services.project_form_adapter import (
@@ -247,6 +248,13 @@ def review_form(request, slug, submission_id):
     return render(request, 'content/peer_review/review_form.html', context)
 
 
+def _certificate_next_step(certificate):
+    """Offer the course's next step on valid certificates only."""
+    if certificate.is_revoked:
+        return None
+    return build_next_step(certificate.course)
+
+
 def certificate_page(request, certificate_id):
     """GET /certificates/<uuid> -- public certificate page."""
     certificate = get_object_or_404(CourseCertificate, pk=certificate_id)
@@ -261,9 +269,7 @@ def certificate_page(request, certificate_id):
             certificate.recipient_name or certificate.user.get_full_name() or certificate.user.email
         ),
         'course': certificate.course,
-        'show_aihero_buildcamp_block': (
-            certificate.course.slug == 'aihero' and not certificate.is_revoked
-        ),
+        'landing_next_step': _certificate_next_step(certificate),
         'is_owner': is_owner,
         'certificate_page_url': page_url,
         # The shared community-base builder: LinkedIn, X, README, embed and

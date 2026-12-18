@@ -104,6 +104,78 @@ projects:                              # optional project attempts
                                         # omit both deadline fields
 ```
 
+### `landing:` blocks of the course page
+
+The public course page (`/courses/<slug>`) is assembled from building blocks.
+Every block is optional and renders only when its data exists, so a course
+without `landing:` keeps the plain page. No block is tied to a course slug.
+
+```yaml
+landing:
+  tagline: Build a complete AI agent in 7 focused days.   # hero lead + meta description
+  duration: 7 days                 # facts strip
+  effort: 1 to 2 hours a day       # facts strip
+  level: Basic Python              # facts strip + JSON-LD educationalLevel
+  audience:                        # "Who this course is for"
+  - Python developers new to agents
+  outcomes:                        # "What you will build"
+  - Lexical, semantic, and hybrid search
+  prerequisites:                   # "What you need"
+  - A laptop where you can run Python locally
+  prerequisites_note: The API cost is usually small.
+  deliverables:                    # "What you will have at the end"
+  - A deployed web interface
+  faq:                             # accordion + FAQPage JSON-LD
+  - question: Why is it free?
+    answer: Markdown answer.
+  next_step:                       # "Next step" callout
+    course: ai-buildcamp           # required: slug of the target course
+    title: AI Engineering Buildcamp  # optional; default is the target title
+    url: https://maven.com/...     # optional; default below
+    text: One short pitch.
+    cta_label: View the course     # optional; default below
+    show_in_modules: [day-7, certificate]  # lesson pages that also show it
+    facts:
+    - text: 8 live Monday sessions at 17:00 Berlin
+    - text: 'Early bird: 30% off until December 15, 2026'
+      until: 2026-12-15            # hidden from the day after
+```
+
+Plain strings only (no markdown) except `faq[].answer`. A wrong shape or an
+unknown key under `landing:` fails that course's sync and names the key.
+
+Derived, never typed:
+
+- Facts strip: `Format` (self-paced / cohort, from `cohorts:`), `Price` (free
+  courses) and `Certificate` (course has a certificate template) are added to
+  the typed facts. The strip shows only when at least one typed fact exists.
+- Course outline: one row per top-level module, with the one-line `summary:`
+  from its `module.yaml`. Shown when at least one module has a summary.
+- How it works: pace, project, peer review and certificate steps from the
+  cohort, `peer_review_*` and certificate settings. Visitors only; learners
+  with access keep the working project and review links.
+- Next step: the heading is `title` plus the target's next open cohort name,
+  the first fact is that cohort's start date, the link is `url`, else the
+  target's `enroll_url` (entitlement courses), else its course page. The
+  default button label is `View <cohort> on <program_label>`. The block shows
+  on the course page after the syllabus, on lessons of `show_in_modules`, and
+  on valid certificate pages. A missing target course hides it.
+- Hero button: `Start for free` (anonymous, free course), `Enroll now`
+  (external course) or `Upgrade` (tier-gated); learners with access see the
+  Enroll / Continue card instead.
+- One testimonial is pulled up under the facts strip when `landing:` is set;
+  the rest stay in the "What people say" grid.
+
+`module.yaml`:
+
+```yaml
+summary: Ingest and index your data from GitHub.   # one line for the outline
+```
+
+Code: `content/sync_parsers/families/course_landing.py` (validation),
+`content/services/course_landing.py` and `course_next_step.py` (derivation),
+`templates/content/course_landing/` (one partial per block).
+
 ### `maven_course_key` and `cohorts:`
 
 Issue #1659: `maven_course_key` links this course to a Maven course so an

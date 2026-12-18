@@ -1,0 +1,63 @@
+{% load access_tags accounts_extras member_badges %}
+{% comment %}Enroll / Continue card for learners who can open the course (issue #236).{% endcomment %}
+{% if has_access and user_authenticated %}
+<div class="mb-10" data-testid="enrollment-cta">
+  {% if takes_course %}
+  <div class="rounded-lg border border-accent/30 bg-accent/5 p-5 sm:p-6">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {% member_badge "Enrolled" tone="success" size="md" icon="check-circle-2" extra_class="px-3 py-1" %}
+      {% if enrolled_cohort %}
+      <span class="text-sm text-muted-foreground" data-testid="course-detail-enrolled-cohort">You're taking this course with {{ enrolled_cohort.name }}.</span>
+      {% else %}
+      <span class="text-sm text-muted-foreground">You're taking this course.</span>
+      {% endif %}
+      {% if enrolled_cohort.start_date and enrolled_cohort.end_date %}
+      <span class="text-xs text-muted-foreground">
+        <time datetime="{{ enrolled_cohort.start_date|form_date_value }}">{{ enrolled_cohort.start_date|member_short_date }}</time>–<time datetime="{{ enrolled_cohort.end_date|form_date_value }}">{{ enrolled_cohort.end_date|member_short_date }}</time>
+      </span>
+      {% endif %}
+    </div>
+    <div class="mt-5 flex flex-col gap-3 border-t border-accent/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {% if next_unit_for_user %}
+        <a href="{{ next_unit_for_user.get_absolute_url }}"
+           class="{% button_classes 'primary' size='md' extra='w-full justify-center sm:w-auto' %}"
+           data-testid="continue-button">
+          Continue lesson
+          <i data-lucide="play" class="h-4 w-4"></i>
+        </a>
+        {% endif %}
+        <a href="{% url 'course_home' slug=course.slug %}"
+           class="{% if next_unit_for_user %}{% button_classes 'secondary' size='md' extra='w-full justify-center sm:w-auto' %}{% else %}{% button_classes 'primary' size='md' extra='w-full justify-center sm:w-auto' %}{% endif %}"
+           data-testid="course-detail-home-link">Open course</a>
+      </div>
+      {% if user_is_enrolled %}
+      <form method="post" action="/courses/{{ course.slug }}/unenroll" class="self-end sm:self-auto"
+            onsubmit="return confirm('Unenroll from this course? Your progress will be preserved.')">
+        {% csrf_token %}
+        <button type="submit"
+                class="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                data-testid="unenroll-button">
+          Unenroll
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <form method="post" action="/courses/{{ course.slug }}/enroll" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-accent/30 bg-accent/5 p-5">
+    {% csrf_token %}
+    <div class="min-w-0">
+      <p class="text-base font-semibold text-foreground">Ready to start?</p>
+      <p class="text-sm text-muted-foreground">Enroll to track your progress and pick up where you left off.</p>
+    </div>
+    <button type="submit"
+            class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-accent px-6 py-2.5 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90"
+            data-testid="enroll-button">
+      <i data-lucide="bookmark-plus" class="h-4 w-4"></i>
+      Enroll
+    </button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}

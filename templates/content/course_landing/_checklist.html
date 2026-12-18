@@ -1,0 +1,21 @@
+{% comment %}
+One titled checklist block (who it is for, what you will build, what you
+need, what you have at the end). Renders nothing without ``items``.
+Context: heading, items, testid, optional note.
+{% endcomment %}
+{% if items %}
+<section class="mb-12" data-testid="{{ testid }}">
+  <h2 class="mb-4 text-2xl font-semibold tracking-tight">{{ heading }}</h2>
+  <ul class="space-y-3">
+    {% for item in items %}
+    <li class="flex items-start gap-3 text-foreground">
+      <i data-lucide="check" class="mt-1 h-4 w-4 shrink-0 text-accent" aria-hidden="true"></i>
+      <span class="min-w-0">{{ item }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if note %}
+  <p class="mt-4 text-sm leading-relaxed text-muted-foreground">{{ note }}</p>
+  {% endif %}
+</section>
+{% endif %}

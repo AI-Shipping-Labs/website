@@ -86,6 +86,13 @@ class CourseExtension(models.Model):
         max_length=100, blank=True, default='', db_default='',
         help_text='Published Banner Generator template with a certificate PDF size.',
     )
+    landing = models.JSONField(
+        default=dict, blank=True,
+        help_text=(
+            'Validated landing-page blocks synced from the landing: key of '
+            'course.yaml (see content/sync_parsers/families/course_landing.py).'
+        ),
+    )
     peer_review_enabled = models.BooleanField(default=False)
     peer_review_count = models.IntegerField(default=3)
     peer_review_deadline_days = models.IntegerField(default=7)

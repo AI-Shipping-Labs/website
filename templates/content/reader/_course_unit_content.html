@@ -143,9 +143,7 @@
 </div>
 {% endif %}
 
-{% if show_aihero_buildcamp_block %}
-{% include "content/_aihero_buildcamp_next_step.html" %}
-{% endif %}
+{% include "content/course_landing/_next_step.html" with next_step=landing_next_step %}
 
 {% if not homework_stepper %}{% include "content/reader/_bottom_nav.html" %}{% endif %}
 

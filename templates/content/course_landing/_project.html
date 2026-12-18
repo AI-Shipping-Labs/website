@@ -1,0 +1,36 @@
+{% load access_tags accounts_extras member_badges %}
+{% comment %}
+Project and peer-review entry points for learners with access. Visitors read
+the same facts in the "How it works" block instead.
+{% endcomment %}
+{% if legacy_project_submit and has_access and user_authenticated %}
+<div class="mb-8">
+  {% include "content/peer_review/_aihero_submit_link.html" %}
+</div>
+{% elif course.peer_review_enabled and not has_configured_projects and has_access and user_authenticated %}
+<section class="mb-8 rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="course-project-heading" data-testid="course-project">
+  <div class="flex items-start gap-3">
+    <i data-lucide="folder-git-2" class="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true"></i>
+    <div class="min-w-0 flex-1">
+      <h2 id="course-project-heading" class="text-lg font-semibold text-foreground">Course project</h2>
+      <p class="mt-1 text-sm text-muted-foreground">Submit your project, review {{ course.peer_review_count }} peer projects, and see the feedback on yours. <a href="{% url 'self_paced_peer_review_guide' %}" class="text-accent hover:underline" data-testid="self-paced-guide-link">How self-paced peer review works</a></p>
+      {% if has_access and user_authenticated %}
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a href="{% url 'project_submit' slug=course.slug %}" class="{% button_classes 'primary' size='sm' %}" data-testid="course-project-submit">Submit project</a>
+        <a href="{% url 'peer_review_dashboard' slug=course.slug %}" class="{% button_classes 'secondary' size='sm' %}" data-testid="course-project-reviews">Peer reviews</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% elif course.peer_review_enabled and has_self_paced_cohort and has_access and user_authenticated %}
+<section class="mb-8 rounded-lg border border-border bg-card p-5 sm:p-6" aria-labelledby="course-project-heading" data-testid="course-self-paced-peer-review">
+  <div class="flex items-start gap-3">
+    <i data-lucide="users" class="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true"></i>
+    <div class="min-w-0 flex-1">
+      <h2 id="course-project-heading" class="text-lg font-semibold text-foreground">Self-paced peer review</h2>
+      <p class="mt-1 text-sm text-muted-foreground">Self-paced learners review {{ course.peer_review_count }} peer projects in rolling mini-batches of 4 with a 7-day deadline once full. <a href="{% url 'self_paced_peer_review_guide' %}" class="text-accent hover:underline" data-testid="self-paced-guide-link">How self-paced peer review works</a></p>
+    </div>
+  </div>
+</section>
+{% endif %}

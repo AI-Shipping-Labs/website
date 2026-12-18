@@ -1,0 +1,6 @@
+{% comment %}Course cover, shown on pages that fill the landing blocks.{% endcomment %}
+{% if landing and course.cover_image_url %}
+<img src="{{ course.cover_image_url }}" alt="" width="1200" height="630"
+     class="mb-10 aspect-[1200/630] w-full rounded-lg border border-border object-cover"
+     data-testid="course-hero-cover">
+{% endif %}

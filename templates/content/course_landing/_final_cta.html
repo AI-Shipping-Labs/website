@@ -1,0 +1,29 @@
+{% load access_tags accounts_extras %}
+{% comment %}The course's own closing call to action, by access state.{% endcomment %}
+{% if gated_reason == "unverified_email" %}
+{% include "content/_verify_email_required.html" %}
+{% elif is_free_course and not user_authenticated %}
+{% comment %}
+  Issue #652: free course + anonymous visitor — inline the
+  registration form so the visitor signs up without leaving the
+  course page. Backend register_api round-trips ``next`` so the
+  "Return to where you left off." link points back here.
+{% endcomment %}
+<div class="mb-12 rounded-lg border border-accent/30 bg-accent/5 p-8 text-center" id="start" data-testid="course-final-cta">
+  <p class="text-lg font-semibold text-foreground">{{ cta_message }}</p>
+  <p class="mt-2 mb-6 text-sm text-muted-foreground">Create a free account to access all lessons in this course.</p>
+  {% include "accounts/includes/_signup_actions.html" with actions_class="sm:max-w-sm sm:mx-auto" %}
+</div>
+{% elif gated_reason == "entitlement_required" %}
+{% comment %}
+  Issue #1658: entitlement (external) course — "Enroll via
+  {program_label}" opening the external enroll_url in a new tab, not
+  the tier-pricing "Unlock with {tier}" CTA to /membership. If
+  enroll_url is blank (content bug), the card still shows the
+  heading/description with no CTA button (_gated_access_card.html
+  hides it when gated_cta_url is empty).
+{% endcomment %}
+<div class="mb-12" data-testid="course-final-cta">{% include "content/_gated_access_card.html" with gated_card_testid="course-gated-cta" gated_icon="lock" gated_heading=cta_message gated_description="This is an external course, run on another platform — it isn't included in any AI Shipping Labs membership plan." required_tier_name="" gated_cta_url=cta_url gated_cta_label="Enroll now" gated_cta_testid="course-gated-cta-button" gated_entitlement=True %}</div>
+{% elif cta_message %}
+<div class="mb-12" data-testid="course-final-cta">{% include "content/_gated_access_card.html" with gated_card_testid="course-gated-cta" gated_icon="lock" gated_heading=cta_message gated_description="Get full access to this course and more with a membership." required_tier_name=required_tier_name gated_cta_url=cta_url gated_cta_label="Upgrade" gated_cta_testid="course-gated-cta-button" %}</div>
+{% endif %}

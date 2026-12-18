@@ -324,8 +324,8 @@ class SelfPacedMiniBatchFlowTest(TestCase):
         self.client.logout()
         resp = self.client.get(reverse('course_detail', kwargs={'slug': self.course.slug}))
         self.assertContains(resp, reverse('self_paced_peer_review_guide'))
-        self.assertContains(resp, 'data-testid="course-self-paced-peer-review"')
-        self.assertContains(
-            resp,
-            'Submit your project and complete peer review to earn your certificate.',
-        )
+        self.assertContains(resp, 'data-testid="how-it-works-guide-link"')
+        self.assertContains(resp, 'Review 3 peer projects')
+        # Visitors read the flow in "How it works"; the functional
+        # peer-review card is for learners with access.
+        self.assertNotContains(resp, 'data-testid="course-self-paced-peer-review"')

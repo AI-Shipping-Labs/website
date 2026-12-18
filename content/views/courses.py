@@ -37,6 +37,7 @@ from content.models.homework import Submission
 from content.models.peer_review import CourseProject, ProjectSubmission
 from content.services import completion as completion_service
 from content.services import course_units as course_unit_service
+from content.services.aihero_certificates import legacy_project_submit_enabled
 from content.services.course_announcements import (
     attach_rendered_bodies,
     can_view_announcements,
@@ -54,11 +55,13 @@ from content.services.course_inline import (
     inline_units_and_topics,
     is_inline_homework_unit,
 )
+from content.services.course_landing import build_course_landing_context
 from content.services.course_navigation import (
     course_home_url,
     course_overview_url,
     opens_course_home,
 )
+from content.services.course_next_step import next_step_for_module
 from content.services.course_schedule import (
     already_takes_course,
     build_deadline_context,
@@ -485,8 +488,18 @@ def course_detail(request, slug):
         'takes_course': takes_course,
         'next_unit_for_user': next_unit_for_user,
         'course_enrollment_count': active_enrollment_count(course),
-        'show_aihero_buildcamp_block': course.slug == 'aihero',
+        'legacy_project_submit': legacy_project_submit_enabled(course),
     }
+    context.update(build_course_landing_context(course, modules, {
+        'user_authenticated': user.is_authenticated,
+        'has_access': has_access,
+        'takes_course': takes_course,
+        'cta_url': cta_url,
+        'gated_reason': gating.get('gated_reason', ''),
+        'has_self_paced_cohort': has_self_paced_cohort,
+        'next_cohort': next_open_cohort(course),
+        'testimonials': course.testimonials,
+    }))
     # Issue #652: free-anon course detail surfaces render the inline
     # register card instead of the legacy "Sign Up Free" button. Pass
     # the OAuth provider flags and the round-trip URL so the inline
@@ -1368,9 +1381,7 @@ def _render_course_unit_detail(request, course, module, unit, *, route_step=None
     context.update(course_unit_service.build_homework_submission_context(
         user, unit, cohort=owned_cohort,
     ))
-    context['show_aihero_buildcamp_block'] = (
-        course.slug == 'aihero' and module.slug in ('day-7', 'certificate')
-    )
+    context['landing_next_step'] = next_step_for_module(course, module)
     if use_homework_steps and user.is_authenticated:
         context['homework_stepper'] = True
         context['homework_save_urls'] = {

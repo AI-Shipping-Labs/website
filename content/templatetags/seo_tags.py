@@ -19,6 +19,8 @@ from django.conf import settings
 from django.utils.safestring import mark_safe
 
 from content.access import LEVEL_OPEN
+from content.seo_course import course_jsonld_extras
+from content.services.course_landing_data import course_landing_data
 from content.templatetags.teaser_tags import strip_markdown
 from content.utils.h1 import strip_leading_title_h1
 from events.services.display_time import format_event_tz_strip
@@ -152,6 +154,8 @@ def _body_source_without_duplicate_h1(obj, attr, title_attr='title'):
 
 def _description_source(obj, content_type):
     """Choose the best source text for a content object's SEO description."""
+    if content_type == 'course' and course_landing_data(obj).get('tagline'):
+        return course_landing_data(obj)['tagline']
     explicit_description = getattr(obj, 'description', '') or ''
     if explicit_description:
         return explicit_description
@@ -365,6 +369,7 @@ def _build_course_jsonld(course):
         }
     if getattr(course, 'cover_image_url', ''):
         data['image'] = course.cover_image_url
+    data.update(course_jsonld_extras(course))
     return data
 
 

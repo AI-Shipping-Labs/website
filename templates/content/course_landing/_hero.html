@@ -1,0 +1,83 @@
+{% load access_tags accounts_extras member_badges %}
+{% comment %}
+Course page hero: eyebrow badges, H1, tagline, instructors, tags and the one
+primary action for a visitor who cannot open the course yet
+(``landing_hero_cta``, built in content/services/course_landing.py).
+{% endcomment %}
+<header class="mb-10" data-testid="course-hero">
+  <div class="mb-4 flex flex-wrap items-center gap-2">
+    <span class="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-4 py-1.5 text-sm text-accent">
+      <i data-lucide="book-open" class="h-4 w-4"></i>
+      Course
+    </span>
+    {% if course.is_free %}
+    {% member_badge "Free" tone="success" size="md" extra_class="px-3" %}
+    {% elif course.required_level > 0 and course.access_mode != "entitlement" %}
+    {% member_tier_badge course.required_level tone="accent_strong" icon="lock" %}
+    {% endif %}
+    {% if course.access_mode == "entitlement" %}
+    {% member_status_badge "External course" status="sold_separately" tone="info" icon="external-link" testid="course-detail-entitlement-badge" %}
+    {% endif %}
+    {% if course_enrollment_count %}
+    {% member_label_badge course_enrollment_count|stringformat:"d"|add:" enrolled" tone="neutral" size="md" icon="users" testid="course-detail-enrollment-count-badge" %}
+    {% endif %}
+  </div>
+  <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl" style="text-wrap: balance;">
+    {{ course.title }}
+  </h1>
+
+  {% if landing.tagline %}
+  <p class="mt-4 text-lg leading-relaxed text-muted-foreground" data-testid="course-tagline">{{ landing.tagline }}</p>
+  {% endif %}
+
+  {% with instructors=course.ordered_instructors %}
+  {% if instructors %}
+  <div class="mt-4 space-y-3" data-testid="course-instructors">
+    {% for instructor in instructors %}
+    <div class="flex items-start gap-3">
+      <div>
+        <p class="font-medium text-foreground">{{ instructor.name }}</p>
+        {% if instructor.bio_html %}
+        <div class="prose prose-sm prose-invert mt-1 max-w-none text-muted-foreground">
+          {{ instructor.bio_html|safe }}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  {% if course.tags %}
+  <div class="mt-4 flex flex-wrap gap-2">
+    {% for tag in course.tags %}
+    <span class="max-w-full truncate rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">{{ tag }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if landing_hero_cta %}
+  <div class="mt-6">
+    <a href="{{ landing_hero_cta.url }}"
+       {% if landing_hero_cta.external %}target="_blank" rel="noopener noreferrer"{% endif %}
+       class="{% button_classes 'primary' size='lg' extra='w-full justify-center sm:w-auto' %}"
+       data-testid="course-hero-cta">
+      {{ landing_hero_cta.label }}
+      <i data-lucide="{% if landing_hero_cta.external %}external-link{% else %}arrow-right{% endif %}" class="h-4 w-4" aria-hidden="true"></i>
+    </a>
+  </div>
+  {% endif %}
+
+  {% if show_discussion %}
+  <div class="mt-6 rounded-lg border border-border bg-card p-4">
+    <a href="{{ course.discussion_url }}" target="_blank" rel="noopener noreferrer"
+       class="inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline">
+      <i data-lucide="message-circle" class="h-4 w-4"></i>
+      Join the discussion
+      <i data-lucide="external-link" class="h-3 w-3"></i>
+    </a>
+  </div>
+  {% endif %}
+
+</header>

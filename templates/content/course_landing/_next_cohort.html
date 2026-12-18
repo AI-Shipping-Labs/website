@@ -1,0 +1,19 @@
+{% load accounts_extras %}
+{% if next_cohort %}
+<div class="mb-8 rounded-lg border border-border bg-card p-6" data-testid="course-detail-next-cohort">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <p class="text-sm text-muted-foreground">
+        {% if next_cohort.start_date and next_cohort.start_date <= cohort_today %}Current cohort{% else %}Next cohort{% endif %}
+      </p>
+      <p class="text-lg font-semibold text-foreground">{{ next_cohort.name }}</p>
+      <p class="text-sm text-muted-foreground mt-1">
+        {% if next_cohort.start_date and next_cohort.start_date <= cohort_today %}Started{% else %}Starts{% endif %} {{ next_cohort.start_date|member_full_date }}
+        {% if next_cohort.max_participants %}
+        <span class="ml-2">{{ next_cohort.spots_remaining }} of {{ next_cohort.max_participants }} spots remaining</span>
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</div>
+{% endif %}

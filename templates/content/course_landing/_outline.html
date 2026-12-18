@@ -1,0 +1,22 @@
+{% comment %}
+Course outline derived from the syllabus modules and the one-line
+``summary:`` of each ``module.yaml``. Empty unless a module has a summary.
+{% endcomment %}
+{% if landing_outline %}
+<section class="mb-12" data-testid="course-outline">
+  <h2 class="mb-4 text-2xl font-semibold tracking-tight">Course outline</h2>
+  <ol class="divide-y divide-border rounded-lg border border-border bg-card">
+    {% for row in landing_outline %}
+    <li class="px-6 py-4" data-testid="course-outline-row">
+      <p class="font-medium text-foreground">{{ row.title }}</p>
+      {% if row.summary %}
+      <p class="mt-1 text-sm leading-relaxed text-muted-foreground">{{ row.summary }}</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="mt-4 text-sm text-muted-foreground">
+    <a href="#syllabus" class="font-medium text-accent hover:underline">See every lesson in the syllabus</a>
+  </p>
+</section>
+{% endif %}

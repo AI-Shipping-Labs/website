@@ -1,0 +1,14 @@
+{% comment %}
+Course FAQ from ``landing.faq`` (question plus markdown answer rendered at
+sync time). The matching FAQPage JSON-LD comes from ``course_faq_jsonld``.
+{% endcomment %}
+{% if landing.faq %}
+<section class="mb-12" id="faq" data-testid="course-faq">
+  <h2 class="mb-4 text-2xl font-semibold tracking-tight">Frequently asked questions</h2>
+  <div class="space-y-1 sm:space-y-3">
+    {% for entry in landing.faq %}
+    {% include "includes/_accordion.html" with summary=entry.question body=entry.answer_html testid="course-faq-item" body_class="prose prose-sm mt-1 max-w-none px-4 pb-4 text-muted-foreground" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

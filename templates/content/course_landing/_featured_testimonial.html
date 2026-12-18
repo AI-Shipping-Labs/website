@@ -1,0 +1,13 @@
+{% comment %}
+One learner quote placed high on the page. The remaining testimonials render
+in the grid further down, so no quote appears twice.
+{% endcomment %}
+{% if featured_testimonial %}
+<figure class="mb-12 border-l-2 border-border pl-6" data-testid="course-featured-testimonial">
+  <blockquote class="text-lg leading-relaxed text-foreground">"{{ featured_testimonial.quote }}"</blockquote>
+  <figcaption class="mt-3 text-sm text-muted-foreground">
+    {% if featured_testimonial.source_url %}
+    <a href="{{ featured_testimonial.source_url }}" target="_blank" rel="noopener noreferrer" class="font-medium text-accent underline-offset-4 hover:underline">{{ featured_testimonial.name }}</a>{% else %}<span class="font-medium text-foreground">{{ featured_testimonial.name }}</span>{% endif %}{% if featured_testimonial.role %}, {{ featured_testimonial.role }}{% endif %}{% if featured_testimonial.company %}, {{ featured_testimonial.company }}{% endif %}
+  </figcaption>
+</figure>
+{% endif %}

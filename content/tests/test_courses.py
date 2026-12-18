@@ -1070,7 +1070,7 @@ class CourseTestimonialsViewTest(TestCase):
 
     def test_heading_shown(self):
         response = self.client.get('/courses/testimonial-course')
-        self.assertContains(response, 'What learners say')
+        self.assertContains(response, 'What people say')
 
     def test_quotes_rendered(self):
         response = self.client.get('/courses/testimonial-course')
@@ -1122,7 +1122,7 @@ class CourseTestimonialsViewTest(TestCase):
         )
         Module.objects.create(course=course, title='M', slug='m', sort_order=1)
         response = self.client.get('/courses/no-testimonials')
-        self.assertNotContains(response, 'What learners say')
+        self.assertNotContains(response, 'What people say')
 
     def test_context_has_testimonials(self):
         response = self.client.get('/courses/testimonial-course')

@@ -1,0 +1,25 @@
+{% comment %}
+How the course runs (pace, project, peer review, certificate), derived from
+the course settings in content/services/course_landing.py.
+{% endcomment %}
+{% if landing_steps %}
+<section class="mb-12" data-testid="course-how-it-works">
+  <h2 class="mb-4 text-2xl font-semibold tracking-tight">How it works</h2>
+  <ol class="space-y-4">
+    {% for step in landing_steps %}
+    <li class="flex items-start gap-4" data-testid="course-how-it-works-step">
+      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-sm font-medium text-accent">{{ forloop.counter }}</span>
+      <div class="min-w-0">
+        <p class="font-medium text-foreground">{{ step.title }}</p>
+        <p class="mt-1 text-sm leading-relaxed text-muted-foreground">{{ step.text }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if landing_review_guide %}
+  <p class="mt-4 text-sm text-muted-foreground">
+    <a href="{% url 'self_paced_peer_review_guide' %}" class="font-medium text-accent hover:underline" data-testid="how-it-works-guide-link">How self-paced peer review works</a>
+  </p>
+  {% endif %}
+</section>
+{% endif %}

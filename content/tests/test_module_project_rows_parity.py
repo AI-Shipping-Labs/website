@@ -86,10 +86,13 @@ class ModuleProjectRowsParityTest(TestCase):
         return self.client.get('/courses/parity-course/capstone/lesson').content.decode()
 
     def _syllabus_rows(self, content):
-        return re.findall(
-            r'data-testid="(syllabus-project-attempt|syllabus-criteria-row)"(.*?)</div>',
-            content, re.S,
-        )
+        return [
+            (kind, row) for row, _tag, kind in re.findall(
+                r'(<(a|div)\b[^>]*data-testid="(syllabus-project-attempt|syllabus-criteria-row)"'
+                r'.*?</\2>)',
+                content, re.S,
+            )
+        ]
 
     def test_service_rows_match_the_sidebar_rows(self):
         sidebar = project_rows(self.user, self.course, self.module)

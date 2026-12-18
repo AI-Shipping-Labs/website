@@ -1,4 +1,4 @@
-{% load curriculum_tags %}
+{% load curriculum_tags access_tags %}
 <aside id="content-sidebar-aside" class="lg:w-72 xl:w-80 flex-shrink-0 order-2 lg:order-1"{% if homework_stepper %} data-homework-autosave-nav{% endif %}>
   {% comment %}
     The back link and collapse control are desktop chrome. Below `lg` the
@@ -275,6 +275,24 @@
               {% endfor %}
             </ul>
             {% endif %}
+            {% comment %}
+              The module's project attempts and Evaluation criteria, listed
+              after its lessons as in the syllabus and the module-scoped
+              sidebar above. They are lesson rows (`_list_row.html`), so the
+              current one is highlighted the same way.
+            {% endcomment %}
+            {% with nav_project_rows=reader_module_project_rows|dict_get:nav_module.pk %}
+            {% if nav_project_rows %}
+            <ul class="reader-nav-list mt-1{% if nav_children %} ml-4{% endif %}" data-testid="reader-project-rows">
+              {% for row in nav_project_rows %}
+              <li>
+                {% include "includes/_list_row.html" with href=row.url title=row.title is_current=row.is_current marker_kind="custom" marker_html=row|project_row_marker_html trailing_icon="" testid=row.reader_testid extra_attrs=row.is_current|yesno:'aria-current="page",' status_meta=row.status %}
+                {% if row.nav_items %}{% include "content/reader/_attempt_step_nav.html" with items=row.nav_items %}{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% endwith %}
           </div>
         </details>
         {% endwith %}

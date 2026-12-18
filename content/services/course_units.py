@@ -400,7 +400,15 @@ def build_course_unit_navigation_context(
         if unit.kind == UNIT_KIND_EVENT else None
     )
 
-    from content.services.project_reader import criteria_row, project_rows
+    from content.services.project_reader import (
+        course_module_project_rows,
+        criteria_row,
+        project_rows,
+    )
+
+    reader_module_project_rows = {}
+    if scoped_module is None:
+        reader_module_project_rows = course_module_project_rows(user, course, modules)
 
     return {
         'course': course,
@@ -410,6 +418,7 @@ def build_course_unit_navigation_context(
         'scoped_module': scoped_module,
         'reader_project_rows': project_rows(user, course, scoped_module),
         'reader_criteria_row': criteria_row(course, scoped_module),
+        'reader_module_project_rows': reader_module_project_rows,
         'previous_module': previous_module,
         'next_module': next_module,
         'is_gated': False,

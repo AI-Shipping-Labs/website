@@ -127,10 +127,17 @@ class SelfPacedCourseHomeTests(CurrentModuleFixture):
                 response = self._get(f'/courses/{self.course.slug}/home/{tab}')
                 self._assert_no_calendar(response)
                 self.assertContains(response, title)
-                if tab != 'homework':
+                if tab == 'projects':
                     self.assertContains(response, NO_FIXED_SUBMISSION_DEADLINE)
+                if tab == 'syllabus':
+                    # The syllabus lists the attempt as a plain lesson row.
+                    self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
 
     def _assert_submitted_project_copy(self, response, path):
+        if path == 'home/syllabus':
+            self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
+            self.assertNotContains(response, OPEN_REVIEW_WINDOW)
+            return
         self.assertContains(response, NO_FIXED_SUBMISSION_DEADLINE)
         if path == 'home':
             project_row = next(

@@ -1240,7 +1240,7 @@ def _render_module_overview(request, course, module):
     context = {
         'course': course,
         'module': module,
-        **module_reader_navigation(course, module, children),
+        **module_reader_navigation(course, module, children, user=user),
         **module_home,
         'reader_cohort_param': cohort_param,
         'cohort_query': cohort_query,

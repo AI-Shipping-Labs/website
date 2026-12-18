@@ -15,6 +15,7 @@ from django.utils import timezone
 from content.models import CohortEnrollment, UserCourseProgress
 from content.services.course_commitments import build_course_commitments
 from content.services.current_module import session_item
+from content.services.project_reader import course_module_project_rows
 
 WORK_KINDS = ('Homework', 'Project')
 
@@ -46,7 +47,7 @@ def completed_course_unit_ids(user, course):
     ).values_list('unit_id', flat=True))
 
 
-def module_reader_navigation(course, module, children):
+def module_reader_navigation(course, module, children, user=None):
     """Sidebar scope, adjacent modules, and the expanded section for a module page.
 
     Module pages share the course reader shell. Keep the relevant section
@@ -62,6 +63,9 @@ def module_reader_navigation(course, module, children):
         'reader_active_submodule_id': _active_submodule_id(module, children),
     }
     if course.reader_navigation_scope not in ('module', 'submodule'):
+        navigation['reader_module_project_rows'] = course_module_project_rows(
+            user, course, modules,
+        )
         return navigation
     root_id = _root_module_id(module)
     for index, top_module in enumerate(modules):

@@ -31,10 +31,20 @@ class ProjectRow:
     has_submission: bool = False
     kind = 'attempt'
     icon = 'folder-git-2'
+    reader_testid = ''
 
     @property
     def status(self):
-        return self if self.phase is not None else None
+        """The right-aligned status label, or None for a plain row.
+
+        A self-paced attempt nobody has acted on stays a plain row like a
+        lesson: "Open" says nothing when there is no deadline to miss.
+        """
+        if self.phase is None:
+            return None
+        if self.project.is_self_paced and self.phase.badge_key == 'open':
+            return None
+        return self
 
     @property
     def label(self):
@@ -56,6 +66,7 @@ class CriteriaRow:
     is_current: bool
     kind = 'criteria'
     icon = 'list-checks'
+    reader_testid = 'reader-criteria-row'
     phase = None
     status = None
 
@@ -200,6 +211,48 @@ def module_project_rows(user, course, projects, *, preview_ids=frozenset(),
     return by_module
 
 
+def course_module_project_rows(user, course, modules, *, current_project=None,
+                               criteria_current=False, criteria_project=None,
+                               nav_page=None):
+    """Course-scope sidebar rows by top-level module: attempts, then criteria.
+
+    The full-outline sidebar (``reader_navigation_scope: course``) lists the
+    same rows under a module as the module-scoped sidebar and the syllabus.
+    """
+    if not course.peer_review_enabled:
+        return {}
+    roots = {}
+    for top_module in modules:
+        roots[top_module.pk] = top_module.pk
+        for child in top_module.children.all():
+            roots[child.pk] = top_module.pk
+    projects = list(
+        cohort_projects(course, learner_project_cohort(user, course))
+        .filter(module_id__in=roots)
+        .order_by('submission_due_at', 'pk')
+    )
+    if (
+        current_project is not None
+        and current_project.module_id in roots
+        and all(p.pk != current_project.pk for p in projects)
+    ):
+        projects.append(current_project)
+    by_module = {}
+    for row in attempt_rows(
+        user, course, projects, current_project=current_project, nav_page=nav_page,
+    ):
+        by_module.setdefault(roots[row.project.module_id], []).append(row)
+    criteria_root = roots.get(getattr(criteria_project, 'module_id', None))
+    criteria_roots = {roots[pk] for pk in criteria_module_ids(course) if pk in roots}
+    for root_id in criteria_roots:
+        here = root_id == criteria_root
+        by_module.setdefault(root_id, []).append(_criteria_row(
+            course, is_current=criteria_current and here,
+            project=criteria_project if here else None,
+        ))
+    return by_module
+
+
 def _anchor_unit(module):
     """First unit in the project's module tree, used to build reader navigation."""
     for unit in module.units.all():
@@ -236,6 +289,7 @@ def project_reader_context(request, course, project, *, criteria_current=False,
     context.update(
         unit=None,
         module=root,
+        reader_active_module=root,
         reader_cohort_param='',
         reader_project_rows=project_rows(
             request.user, course, context['scoped_module'],
@@ -246,5 +300,11 @@ def project_reader_context(request, course, project, *, criteria_current=False,
         ),
         reader_shell=True,
     )
+    if context['scoped_module'] is None:
+        context['reader_module_project_rows'] = course_module_project_rows(
+            request.user, course, context['modules'],
+            current_project=current_project, criteria_current=criteria_current,
+            criteria_project=project, nav_page=nav_page,
+        )
     return context
 

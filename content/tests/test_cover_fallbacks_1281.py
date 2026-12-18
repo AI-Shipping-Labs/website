@@ -59,7 +59,7 @@ class PublicPolishTemplateContractTest(SimpleTestCase):
         self.assertNotIn("lg:text-5xl", workshops)
         for detail in (
             "templates/content/blog_detail.html",
-            "templates/content/course_detail.html",
+            "templates/content/course_landing/_hero.html",
             "templates/content/marketing_page.html",
             "templates/content/project_detail.html",
             "templates/content/tutorial_detail.html",

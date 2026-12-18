@@ -41,9 +41,15 @@ class AiHeroSelfPacedTest(TestCase):
             ))
 
     def test_public_page_explains_self_paced_course(self):
+        # The explainer is derived from the course settings, not the slug:
+        # a self-paced cohort plus a certificate template.
+        Cohort.objects.create(course=self.course, name='Self-paced', mode='self_paced')
+        CourseExtension.objects.update_or_create(
+            course=self.course, defaults={'certificate_template': 'ai-hero-certificate'},
+        )
         page = self.client.get(self.course_url)
-        self.assertContains(page, 'Start any time, no cohort needed.')
-        self.assertContains(page, 'get a completion certificate after you submit your project.')
+        self.assertContains(page, 'Start any time. There is no cohort to wait for.')
+        self.assertContains(page, 'You get a certificate of completion when you finish the course.')
 
     def test_free_learner_enrolls_and_opens_all_seven_days_immediately(self):
         Cohort.objects.create(course=self.course, name='Self-paced', mode='self_paced')

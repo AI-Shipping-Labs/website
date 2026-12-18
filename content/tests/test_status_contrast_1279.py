@@ -194,8 +194,10 @@ class StatusPaletteContractTest(SimpleTestCase):
                 self.assertIn('member_badges', loaded_libraries(load_tag))
 
         checks = {
-            'templates/content/course_detail.html': (
+            'templates/content/course_landing/_hero.html': (
                 '{% member_badge "Free"',
+            ),
+            'templates/content/course_landing/_enrollment.html': (
                 '{% member_badge "Enrolled"',
                 'data-testid="continue-button"',
             ),

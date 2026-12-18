@@ -4,8 +4,9 @@ One compact deadline row. It is a list row with one action: below ``sm`` the
 action sits under the meta, and from ``sm`` up it is pinned right
 (_docs/design-system.md, Row actions). The eyebrow names the kind (unless ``hide_kind``: the tab already
 filters to one kind) and the module (unless the section already names it).
-The meta line is the due date, the homework question counts, and the status,
-which is always shown. ``deadline_preview`` (no linked cohort) keeps only the
+The meta line is the due date, the homework question counts, and the status;
+it is left out when a row has none of them (a self-paced project nobody has
+acted on is just its title and action). ``deadline_preview`` (no linked cohort) keeps only the
 title: stored dates are not this learner's deadlines.
 {% endcomment %}
 <li class="flex min-w-0 flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3" data-testid="course-home-deadline-row">
@@ -15,11 +16,13 @@ title: stored dates are not this learner's deadlines.
     {% endif %}
     <h4 class="break-words text-sm font-semibold text-foreground">{{ item.title }}</h4>
     {% if not deadline_preview %}
+    {% if cohort and item.when or item.question_label or item.status %}
     <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-5 text-muted-foreground" data-testid="course-home-deadline-meta">
       {% if cohort and item.when %}<span class="whitespace-nowrap">Due <time datetime="{{ item.when.isoformat }}" data-schedule-instant data-schedule-format="short">{{ item.when_short_label|default:item.when_label_without_timezone }}</time></span>{% endif %}
       {% if item.question_label %}{% if cohort and item.when %}<span aria-hidden="true">·</span>{% endif %}<span data-testid="course-home-deadline-questions">{{ item.question_label }}</span>{% endif %}
       {% if item.status %}{% member_label_badge item.status tone=item.status_tone size="xs" testid="course-home-deadline-status" %}{% endif %}
     </p>
+    {% endif %}
     {% if item.detail %}<p class="mt-0.5 text-xs text-muted-foreground" data-testid="course-home-deadline-detail">{{ item.detail }}</p>{% endif %}
     {% endif %}
   </div>

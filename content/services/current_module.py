@@ -396,9 +396,7 @@ def _display_row(row, *, unit, user, cohort, cohort_query, loader=None):
             row['status'] = 'Not started'
             row['status_tone'] = 'neutral'
     if row.get('show_open_review_window'):
-        row['detail'] = (
-            f"{row['detail']} · Reviews remain open until completed"
-        )
+        row['detail'] = 'Reviews remain open until completed'
     return row
 
 

@@ -115,7 +115,7 @@ class SelfPacedCourseHomeTests(CurrentModuleFixture):
         self.assertNotContains(response, 'data-testid="course-home-module-sessions"')
         self.assertContains(response, 'data-testid="course-home-deliverables"')
         self.assertContains(response, 'Self-paced retrieval homework')
-        self.assertContains(response, NO_FIXED_SUBMISSION_DEADLINE)
+        self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
 
     def test_homework_projects_and_syllabus_tabs_list_work_without_dates(self):
         for tab, title in (
@@ -127,24 +127,28 @@ class SelfPacedCourseHomeTests(CurrentModuleFixture):
                 response = self._get(f'/courses/{self.course.slug}/home/{tab}')
                 self._assert_no_calendar(response)
                 self.assertContains(response, title)
+                # A self-paced attempt nobody has acted on is a plain row:
+                # no deadline line and no "Open" badge.
+                self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
                 if tab == 'projects':
-                    self.assertContains(response, NO_FIXED_SUBMISSION_DEADLINE)
-                if tab == 'syllabus':
-                    # The syllabus lists the attempt as a plain lesson row.
-                    self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
+                    self.assertEqual(
+                        _texts_for_testid(response, 'course-home-deadline-status'), [],
+                    )
+                    self.assertEqual(
+                        _texts_for_testid(response, 'course-home-deadline-meta'), [],
+                    )
 
     def _assert_submitted_project_copy(self, response, path):
+        self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
         if path == 'home/syllabus':
-            self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
             self.assertNotContains(response, OPEN_REVIEW_WINDOW)
             return
-        self.assertContains(response, NO_FIXED_SUBMISSION_DEADLINE)
         if path == 'home':
             project_row = next(
                 row for row in response.context['current_module']['deliverables']
                 if row['kind'] == 'Project'
             )
-            detail = f'{NO_FIXED_SUBMISSION_DEADLINE} · {OPEN_REVIEW_WINDOW}'
+            detail = OPEN_REVIEW_WINDOW
             self.assertEqual(project_row['detail'], detail)
             self.assertIn(
                 detail,
@@ -182,7 +186,7 @@ class SelfPacedCourseHomeTests(CurrentModuleFixture):
         self.assertEqual(response.context['module_session_rows'], [])
         self.assertContains(response, 'data-testid="module-work-status"')
         self.assertContains(response, 'Self-paced retrieval homework')
-        self.assertContains(response, NO_FIXED_SUBMISSION_DEADLINE)
+        self.assertNotContains(response, NO_FIXED_SUBMISSION_DEADLINE)
 
     def test_dated_cohort_learner_keeps_sessions_due_dates_and_timezone_note(self):
         self.client.force_login(self.user)

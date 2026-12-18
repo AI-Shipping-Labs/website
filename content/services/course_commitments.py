@@ -419,7 +419,6 @@ def _project_rows(course, user, cohort, timezone_name, now):
         row = _row(
             'Project', project.title, when=fields['when'],
             status=fields['status'], url=fields['url'], action=fields['action'],
-            detail=_project_schedule_detail(project),
             complete=submission is not None,
             closed=submission is None and not project.is_submission_open(now),
             timezone_name=timezone_name,
@@ -487,12 +486,6 @@ def _project_rows(course, user, cohort, timezone_name, now):
         row['status_tone'] = PEER_REVIEW_ROW_TONES.get(action, 'muted')
         rows.append(row)
     return rows
-
-
-def _project_schedule_detail(project):
-    if project.is_self_paced:
-        return 'No fixed submission deadline'
-    return ''
 
 
 def _review_schedule_detail(project, completed, target):

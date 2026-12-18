@@ -116,8 +116,11 @@ def phase_row_fields(course, project, phase):
     if phase.key != MISSED:
         url = phase_url(course, project, phase)
         action = phase.action_label or 'View project'
+    # A self-paced attempt nobody has acted on has no deadline to miss, so
+    # "Open" says nothing: the row stays plain (same rule as ProjectRow.status).
+    plain = project.is_self_paced and phase.badge_key == 'open'
     return {
-        'status': phase.badge_label,
+        'status': '' if plain else phase.badge_label,
         'status_tone': phase.badge_tone,
         'url': url,
         'action': action,

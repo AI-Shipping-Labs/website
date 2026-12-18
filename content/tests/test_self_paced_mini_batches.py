@@ -314,7 +314,7 @@ class SelfPacedMiniBatchFlowTest(TestCase):
         # The guide is a docs page synced from the content repo.
         self.assertContains(
             resp,
-            'href="/docs/how-self-paced-peer-review-works/"',
+            'href="/docs/how-self-paced-peer-review-works"',
         )
 
     def test_guide_link_serves_the_synced_docs_page(self):

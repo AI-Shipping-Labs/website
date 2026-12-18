@@ -9,6 +9,7 @@ from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
 from content.challenge_sitemap import ChallengeSitemap
+from content.knowledge_base_urls import page_url
 from content.models import (
     Article,
     Course,
@@ -179,7 +180,7 @@ class KnowledgeBaseSitemap(Sitemap):
         return obj.updated_at
 
     def location(self, obj):
-        return obj.get_absolute_url()
+        return page_url(obj)
 
 
 class WikiPageSitemap(KnowledgeBaseSitemap):

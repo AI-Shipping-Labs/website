@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% load seo_tags %}
+{% load seo_tags knowledge_base_tags %}
 
 {% block title %}{{ page.title }} | AI Shipping Labs{% endblock %}
 {% block meta_description %}{% if page.summary %}{{ page.summary }}{% else %}{{ page.title }} — AI Shipping Labs knowledge base.{% endif %}{% endblock %}
-{% block page_head_metadata %}{% page_seo_tags page.title page.summary page.get_absolute_url %}{% endblock %}
+{% block page_head_metadata %}{% page_seo_tags page.title page.summary page|kb_page_url %}{% endblock %}
 
 {% block body %}
 {% include "includes/header.html" %}
@@ -20,7 +20,7 @@
           {% if page.section == 'docs' %}<a href="/docs" class="hover:text-accent">Documentation</a>{% else %}<a href="/wiki" class="hover:text-accent">Wiki</a>{% endif %}
           {% for ancestor in ancestors %}
             <span aria-hidden="true"> / </span>
-            <a href="{{ ancestor.get_absolute_url }}" class="hover:text-accent">{{ ancestor.title }}</a>
+            <a href="{{ ancestor|kb_page_url }}" class="hover:text-accent">{{ ancestor.title }}</a>
           {% endfor %}
         </nav>
 
@@ -36,13 +36,13 @@
         {% if previous or next %}
           <nav class="mt-12 flex flex-col gap-3 border-t pt-6 sm:flex-row sm:justify-between" aria-label="Page navigation">
             {% if previous %}
-              <a href="{{ previous.get_absolute_url }}" class="rounded-lg border px-4 py-3 text-sm hover:border-accent/60">
+              <a href="{{ previous|kb_page_url }}" class="rounded-lg border px-4 py-3 text-sm hover:border-accent/60">
                 <span class="block text-xs uppercase tracking-widest text-muted-foreground">Previous</span>
                 {{ previous.title }}
               </a>
             {% endif %}
             {% if next %}
-              <a href="{{ next.get_absolute_url }}" class="rounded-lg border px-4 py-3 text-sm hover:border-accent/60 sm:ml-auto sm:text-right">
+              <a href="{{ next|kb_page_url }}" class="rounded-lg border px-4 py-3 text-sm hover:border-accent/60 sm:ml-auto sm:text-right">
                 <span class="block text-xs uppercase tracking-widest text-muted-foreground">Next</span>
                 {{ next.title }}
               </a>
@@ -57,7 +57,7 @@
           <ul class="mt-4 space-y-2 border-l pl-4">
             {% for child in children %}
               <li>
-                <a href="{{ child.get_absolute_url }}" class="text-sm hover:text-accent">{{ child.title }}</a>
+                <a href="{{ child|kb_page_url }}" class="text-sm hover:text-accent">{{ child.title }}</a>
               </li>
             {% endfor %}
           </ul>

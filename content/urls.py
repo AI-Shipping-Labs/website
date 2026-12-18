@@ -108,7 +108,7 @@ urlpatterns = [
     # repo (docs/how-self-paced-peer-review-works.md). This alias gives the
     # templates one named URL for it; the package docs view serves the page.
     path(
-        'docs/how-self-paced-peer-review-works/',
+        'docs/how-self-paced-peer-review-works',
         docs_page,
         {'page_path': 'how-self-paced-peer-review-works'},
         name='self_paced_peer_review_guide',

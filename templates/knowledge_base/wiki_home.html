@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load seo_tags %}
+{% load seo_tags knowledge_base_tags %}
 {% load member_empty_state %}
 
 {% block title %}Wiki | AI Shipping Labs{% endblock %}
@@ -27,7 +27,7 @@
 
       <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="wiki-page-list">
         {% for page in pages %}
-          {% include "content/_content_card.html" with card_url=page.get_absolute_url card_body_template="content/_wiki_card_body.html" card_testid="wiki-page-card" card_aria_label=page.title %}
+          {% include "content/_content_card.html" with card_url=page|kb_page_url card_body_template="content/_wiki_card_body.html" card_testid="wiki-page-card" card_aria_label=page.title %}
         {% empty %}
           {% member_empty_state title='No wiki pages yet' body='Check back soon for community reference pages.' icon='notebook-pen' kind='fresh' testid='wiki-empty' %}
         {% endfor %}

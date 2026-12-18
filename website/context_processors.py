@@ -289,11 +289,11 @@ def _build_primary_nav(
     kb_nav = kb_nav or {}
     if kb_nav.get('docs'):
         learning_items.append(
-            {'label': 'Documentation', 'href': '/docs/', 'slug': 'docs'}
+            {'label': 'Documentation', 'href': '/docs', 'slug': 'docs'}
         )
     if kb_nav.get('wiki'):
         learning_items.append(
-            {'label': 'Wiki', 'href': '/wiki/', 'slug': 'wiki'}
+            {'label': 'Wiki', 'href': '/wiki', 'slug': 'wiki'}
         )
     # Issue #1688: the member Topics hub surfaces on its cached nav
     # availability flag, mirroring the KB sections above.

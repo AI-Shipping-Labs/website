@@ -1,4 +1,4 @@
-"""A Relay 404 between begin_native_queue and Relay creating the row is not an outage.
+"""Campaign stats reads for reserved Relay keys with no native campaign.
 
 begin_native_queue stores ``relay_campaign_key`` before the submit call, so a
 GET /api/campaigns/<id> in that window reads a key Relay does not know yet.
@@ -95,6 +95,32 @@ class CampaignDetailQueueRaceTests(TestCase):
         self.assertEqual(mock_request.call_count, 1)
         self.assertEqual(mock_request.call_args.args[0], "GET")
         self.assertIn("/api/campaigns/aishl-campaign-25?", mock_request.call_args.args[1])
+
+    @patch("email_app.services.relay_campaign_progress.alert_relay_campaign_failure")
+    def test_lists_include_cancelled_campaign_when_reserved_key_is_missing(self, mock_alert):
+        key = f"aishl-campaign-{self.campaign.pk}-wave-1"
+        begin_native_queue(self.campaign, key)
+        EmailCampaign.objects.filter(pk=self.campaign.pk).update(
+            status="cancelled", relay_campaign_state="cancelled",
+        )
+        draft = EmailCampaign.objects.create(subject="Draft", body="Body")
+        queries = (({}, {self.campaign.pk, draft.pk}), ({"status": "cancelled"}, {self.campaign.pk}))
+        for params, expected_ids in queries:
+            with self.subTest(params=params), self._relay_404() as mock_request:
+                response = self.client.get(
+                    "/api/campaigns", params, HTTP_AUTHORIZATION=f"Token {self.token.key}",
+                )
+                self.assertContains(response, '"campaigns":')
+                rows = {row["id"]: row for row in response.json()["campaigns"]}
+                self.assertEqual(set(rows), expected_ids)
+                cancelled = rows[self.campaign.pk]
+                self.assertEqual(cancelled["status"], "cancelled")
+                self.assertEqual(cancelled["relay_stats_status"], "not_available")
+                self.assertIsNone(cancelled["relay_stats"])
+                self.assertEqual(mock_request.call_count, 1)
+                self.assertEqual(mock_request.call_args.args[0], "GET")
+                self.assertIn(f"/api/campaigns/{key}?", mock_request.call_args.args[1])
+        mock_alert.assert_not_called()
 
     @patch("email_app.services.relay_campaign_progress.alert_relay_campaign_failure")
     def test_queued_state_missing_row_still_fails_loudly(self, mock_alert):

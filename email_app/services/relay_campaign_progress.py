@@ -18,6 +18,8 @@ _ERROR_OWNING_STATES = frozenset({"failed", "timed_out", "relay_failed"})
 # campaign row, so a Relay 404 there means "stats not ready yet", not an outage.
 # "queued" is only set after Relay accepted the submit, so a 404 stays loud.
 RELAY_QUEUE_PENDING_STATES = frozenset({"pending"})
+# Cancelling a campaign retains its reserved key even when Relay has no row.
+_MISSING_RELAY_KEY_STATES = _ERROR_OWNING_STATES | RELAY_QUEUE_PENDING_STATES | {"cancelled"}
 
 
 @dataclass(frozen=True)
@@ -137,11 +139,7 @@ def read_campaign_relay_progress(campaign, *, session=None):
     previous_sent = stored_relay_sent_total(campaign)
     totals = dict.fromkeys(_AGGREGATE_FIELDS, 0)
     per_key = []
-    allow_missing_key = (
-        len(keys) > 1
-        or campaign.relay_campaign_state in _ERROR_OWNING_STATES
-        or campaign.relay_campaign_state in RELAY_QUEUE_PENDING_STATES
-    )
+    allow_missing_key = len(keys) > 1 or campaign.relay_campaign_state in _MISSING_RELAY_KEY_STATES
     for key in keys:
         native = get_native_campaign_stats(
             key, session=session, allow_not_found=allow_missing_key,

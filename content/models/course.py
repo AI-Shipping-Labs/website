@@ -87,7 +87,7 @@ class CourseExtension(models.Model):
         help_text='Published Banner Generator template with a certificate PDF size.',
     )
     landing = models.JSONField(
-        default=dict, blank=True,
+        default=dict, blank=True, db_default={},
         help_text=(
             'Validated landing-page blocks synced from the landing: key of '
             'course.yaml (see content/sync_parsers/families/course_landing.py).'

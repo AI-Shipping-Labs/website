@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='courseextension',
             name='landing',
-            field=models.JSONField(blank=True, default=dict, help_text='Validated landing-page blocks synced from the landing: key of course.yaml (see content/sync_parsers/families/course_landing.py).'),
+            field=models.JSONField(blank=True, db_default={}, default=dict, help_text='Validated landing-page blocks synced from the landing: key of course.yaml (see content/sync_parsers/families/course_landing.py).'),
         ),
     ]

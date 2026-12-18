@@ -213,12 +213,13 @@ class CourseUnitCodeAnnotationRenderingTest(TestCase):
         self.assertIn('codehilite annotated-code-block', rendered)
         self.assertIn('<span class="n">first</span>', rendered)
         self.assertIn('class="code-line-gutter" aria-hidden="true"', rendered)
-        self.assertEqual(rendered.count('class="code-line-number"'), 4)
-        self.assertEqual(rendered.count('is-highlighted'), 3)
+        self.assertEqual(rendered.count('<span class="code-line-number'), 4)
+        self.assertEqual(rendered.count('class="code-annotation-line is-highlighted"'), 3)
+        self.assertEqual(rendered.count('class="code-line-number is-highlighted"'), 3)
         self.assertIn('<ol class="code-annotation-list">', rendered)
         self.assertLess(
-            rendered.index('Line 1:'),
-            rendered.index('Lines 2\N{EN DASH}3:'),
+            rendered.index('>Line </span>1</span>'),
+            rendered.index('>Lines </span>2\N{EN DASH}3</span>'),
         )
         self.assertNotIn('structured: true', rendered)
 
@@ -251,6 +252,78 @@ class CourseUnitCodeAnnotationRenderingTest(TestCase):
         self.assertIn('[Guide](https://example.com/note)', notes_html)
         self.assertIn('&lt;img src=x onerror=alert(1)&gt; &amp; explain', rendered)
         self.assertNotIn('<img src=x', rendered)
+
+    def test_annotated_lines_match_source_lines_without_spacer_lines(self):
+        rendered = render_course_unit_body(ANNOTATED_BODY)
+
+        code = re.search(r'<code>(?P<code>.*?)</code>', rendered, re.DOTALL).group('code')
+        lines = re.findall(
+            r'<span class="code-annotation-line[^"]*" data-line-number="(\d+)"',
+            code,
+        )
+        self.assertEqual(lines, ['1', '2', '3', '4'])
+        # Exactly one newline separates two line wrappers: a second one would
+        # show up as a blank row between every pair of code lines.
+        self.assertEqual(code.count('\n'), 3)
+        self.assertNotIn('\n\n', code)
+        # Every line wrapper is closed on its own line, so no token span
+        # leaks from one line into the next.
+        for line in code.split('\n'):
+            self.assertEqual(line.count('<span'), line.count('</span>'), line)
+
+    def test_multiline_token_is_split_into_well_formed_lines(self):
+        body = (
+            '```python\ndef f():\n    """first\n    second"""\n```\n'
+            '<!--\nstructured: true\ncode_annotations:\n'
+            '  - line: 2\n    text: Docstring start.\n-->\n'
+        )
+
+        rendered = render_course_unit_body(body)
+
+        code = re.search(r'<code>(?P<code>.*?)</code>', rendered, re.DOTALL).group('code')
+        lines = code.split('\n')
+        self.assertEqual(len(lines), 3)
+        for line in lines:
+            self.assertEqual(line.count('<span'), line.count('</span>'), line)
+        self.assertIn('<span class="sd">    second"""</span>', lines[2])
+        self.assertEqual(
+            html.unescape(re.sub(r'<[^>]+>', '', code)),
+            'def f():\n    """first\n    second"""',
+        )
+
+    def test_notes_are_paired_with_their_lines_inside_one_container(self):
+        rendered = render_course_unit_body(ANNOTATED_BODY)
+
+        self.assertEqual(rendered.count('<div class="annotated-code" '), 1)
+        container = rendered[rendered.index('<div class="annotated-code" '):]
+        self.assertLess(
+            container.index('annotated-code-block'),
+            container.index('<aside class="code-annotations"'),
+        )
+        self.assertIn('aria-label="Code annotations"', container)
+        self.assertNotIn('code-annotations-heading', rendered)
+        # Line 1 belongs to note 1, lines 2 and 3 to note 2, line 4 to none.
+        self.assertEqual(
+            re.findall(r'data-line-number="(\d+)"(?: data-note="(\d+)")?', container),
+            [('1', '1'), ('2', '2'), ('3', '2'), ('4', '')],
+        )
+        self.assertEqual(
+            re.findall(r'<li class="code-annotation-note"[^>]*data-note="(\d+)" tabindex="0"', container),
+            ['1', '2'],
+        )
+
+    def test_note_backticks_render_as_inline_code_from_escaped_text(self):
+        body = (
+            '```text\nvalue\n```\n<!--\nstructured: true\n'
+            'code_annotations:\n  - line: 1\n'
+            '    text: "Call `text_search` with `<b>&`."\n-->\n'
+        )
+
+        rendered = render_course_unit_body(body)
+
+        self.assertIn('Call <code>text_search</code> with', rendered)
+        self.assertIn('<code>&lt;b&gt;&amp;</code>', rendered)
+        self.assertNotIn('`text_search`', rendered)
 
     def test_unannotated_rendering_uses_canonical_markdown_output(self):
         body = 'Before.\n\n```python\nprint("same")\n```\n'

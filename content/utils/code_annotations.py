@@ -9,11 +9,10 @@ from html import escape
 import yaml
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
-from pygments.lexers import TextLexer, get_lexer_by_name
-from pygments.util import ClassNotFound
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 from yaml.tokens import AnchorToken, KeyToken, ScalarToken, TagToken
 
+from content.utils.code_highlight import get_lexer
 from content.utils.linkify import linkify_urls
 from content.utils.markdown import render_markdown
 
@@ -57,6 +56,8 @@ _CODEHILITE_RE = re.compile(
     r'<div class="codehilite">(?P<contents>.*?)</div>',
     re.DOTALL,
 )
+_HTML_PART_RE = re.compile(r'(<span[^>]*>|</span>|\n)')
+_INLINE_CODE_RE = re.compile(r'`([^`\n]+)`')
 _SPECIAL_FENCE_LANGUAGES = frozenset({'eventwidget', 'mermaid'})
 
 
@@ -482,68 +483,119 @@ def _source_code(lines, fence):
 
 
 def _highlight_code(code, language):
-    if language:
-        try:
-            lexer = get_lexer_by_name(language)
-        except ClassNotFound:
-            lexer = TextLexer()
-    else:
-        lexer = TextLexer()
-    highlighted = highlight(code, lexer, HtmlFormatter(nowrap=True))
+    highlighted = highlight(code, get_lexer(language), HtmlFormatter(nowrap=True))
     # Pygments appends a newline when the source does not have one. Remove
     # only that formatter-added character; a deliberate blank source line is
     # part of the authored code and must remain a visible numbered line.
     if highlighted.endswith('\n') and not code.endswith(('\n', '\r')):
         highlighted = highlighted[:-1]
-    return highlighted.split('\n')
+    return _split_highlighted_lines(highlighted)
+
+
+def _split_highlighted_lines(highlighted):
+    """Split highlighted HTML into lines, keeping every span well formed.
+
+    A token that spans several lines (a docstring, a YAML block scalar) is one
+    ``<span>`` with newlines inside. Cutting on the newline alone would leave
+    the span open at the end of one line and closed on a later one, which
+    breaks the per-line wrappers. Close the open spans at each line end and
+    reopen them on the next line.
+    """
+    lines = []
+    open_spans = []
+    current = []
+    for part in _HTML_PART_RE.split(highlighted):
+        if not part:
+            continue
+        if part == '\n':
+            current.append('</span>' * len(open_spans))
+            lines.append(''.join(current))
+            current = list(open_spans)
+        elif part.startswith('<span'):
+            open_spans.append(part)
+            current.append(part)
+        elif part == '</span>':
+            if open_spans:
+                open_spans.pop()
+            current.append(part)
+        else:
+            current.append(part)
+    lines.append(''.join(current))
+    return lines
+
+
+def _note_html(text):
+    """Escape a note and turn backtick spans into inline code.
+
+    Notes stay a plain-text field: links, raw HTML and other Markdown are
+    shown literally. Inline code is the one piece of markup a note about code
+    needs, and it is built from already-escaped text.
+    """
+    return _INLINE_CODE_RE.sub(r'<code>\1</code>', escape(text))
+
+
+def _range_label(annotation):
+    if annotation.start == annotation.end:
+        return 'Line', str(annotation.start)
+    return 'Lines', f'{annotation.start}\N{EN DASH}{annotation.end}'
 
 
 def _render_annotated_block(lines, fence, annotations, block_id):
     code = _source_code(lines, fence)
+    line_count = fence.end - fence.start - 1
     highlighted_lines = _highlight_code(code, fence.language)
-    highlighted_lines += [''] * (fence.end - fence.start - 1 - len(highlighted_lines))
-    highlighted_lines = highlighted_lines[:fence.end - fence.start - 1]
-    highlighted_numbers = {
-        number
-        for annotation in annotations
+    highlighted_lines += [''] * (line_count - len(highlighted_lines))
+    highlighted_lines = highlighted_lines[:line_count]
+    # Ranges never overlap (``_validate_ranges``), so a line has one note.
+    note_by_line = {
+        number: index
+        for index, annotation in enumerate(annotations, start=1)
         for number in range(annotation.start, annotation.end + 1)
     }
-    gutter = ''.join(
-        f'<span class="code-line-number">{number}</span>'
-        for number in range(1, len(highlighted_lines) + 1)
-    )
-    code_lines = '\n'.join(
-        f'<span class="code-annotation-line{(" is-highlighted" if number in highlighted_numbers else "")}" '
-        f'data-line-number="{number}">{line}</span>'
-        for number, line in enumerate(highlighted_lines, start=1)
-    )
+
+    def line_attrs(number):
+        note = note_by_line.get(number)
+        if note is None:
+            return '', ''
+        return ' is-highlighted', f' data-note="{note}"'
+
+    gutter_parts = []
+    code_parts = []
+    for number, line in enumerate(highlighted_lines, start=1):
+        state, note_attr = line_attrs(number)
+        gutter_parts.append(
+            f'<span class="code-line-number{state}"{note_attr}>{number}</span>'
+        )
+        code_parts.append(
+            f'<span class="code-annotation-line{state}" '
+            f'data-line-number="{number}"{note_attr}>{line}</span>'
+        )
     notes = []
-    for annotation in annotations:
-        if annotation.start == annotation.end:
-            label = f'Line {annotation.start}'
-        else:
-            label = f'Lines {annotation.start}\N{EN DASH}{annotation.end}'
+    for index, annotation in enumerate(annotations, start=1):
+        prefix, numbers = _range_label(annotation)
         notes.append(
-            '<li class="code-annotation-note" data-testid="code-annotation-note">'
-            f'<span class="code-annotation-label">{label}:</span>'
-            f'<span class="code-annotation-text">{escape(annotation.text)}</span>'
+            '<li class="code-annotation-note" data-testid="code-annotation-note" '
+            f'data-note="{index}" tabindex="0">'
+            '<span class="code-annotation-label">'
+            f'<span class="code-annotation-label-prefix">{prefix} </span>'
+            f'{numbers}</span>'
+            f'<span class="code-annotation-text">{_note_html(annotation.text)}</span>'
             '</li>'
         )
-    heading_id = f'code-annotations-{block_id}'
-    notes_html = (
-        f'<aside class="code-annotations" aria-labelledby="{heading_id}" '
+    # The lines sit in a grid, so the newlines between them take no space on
+    # screen but stay in the text a reader copies.
+    return (
+        f'<div class="annotated-code" id="annotated-code-{block_id}">'
+        '<div class="codehilite annotated-code-block">'
+        '<pre><span class="code-line-gutter" aria-hidden="true">'
+        f'{"".join(gutter_parts)}</span><code>{chr(10).join(code_parts)}</code></pre>'
+        '</div>'
+        '<aside class="code-annotations" aria-label="Code annotations" '
         'data-testid="code-annotations">'
-        f'<h3 id="{heading_id}" class="code-annotations-heading">'
-        'Code annotations</h3>'
         '<ol class="code-annotation-list">'
         + ''.join(notes)
         + '</ol></aside>'
-    )
-    return (
-        '<div class="codehilite annotated-code-block">'
-        '<pre><span class="code-line-gutter" aria-hidden="true">'
-        f'{gutter}</span><code>{code_lines}</code></pre>'
-        f'</div>{notes_html}'
+        '</div>'
     )
 
 
@@ -551,9 +603,10 @@ def render_course_unit_body(body):
     """Render a course-unit body, adding UI chrome for valid annotations."""
     parsed = parse_course_unit_body(body)
     # Preserve the Unit renderer's existing bare-URL behavior in lesson prose,
-    # but run it before inserting notes. Annotation text is an escaped plain-
-    # text field, so URL-looking or Markdown-looking note content must stay
-    # literal rather than being interpreted by the surrounding renderer.
+    # but run it before inserting notes. Annotation text is escaped plain
+    # text plus inline code, so URL-looking or Markdown-looking note content
+    # must stay literal rather than being interpreted by the surrounding
+    # renderer.
     rendered = linkify_urls(render_markdown(parsed.markdown))
     if not any(parsed.annotations_by_block):
         return rendered

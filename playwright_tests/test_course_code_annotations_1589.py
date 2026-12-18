@@ -114,11 +114,15 @@ class TestCourseCodeAnnotationsReader:
         assert page.get_by_role(
             'complementary', name='Code annotations'
         ).count() == 2
-        assert groups.nth(0).get_by_role('heading').inner_text() == 'Code annotations'
+        # The notes sit under the code inside the block's own container.
+        assert page.locator('.annotated-code').nth(0).get_by_test_id(
+            'code-annotations'
+        ).count() == 1
         first_notes = groups.nth(0).get_by_test_id('code-annotation-note')
         assert first_notes.count() == 2
-        assert first_notes.nth(0).inner_text().startswith('Line 1:')
-        assert first_notes.nth(1).inner_text().startswith('Lines 2–3:')
+        labels = groups.nth(0).locator('.code-annotation-label')
+        assert labels.nth(0).text_content() == 'Line 1'
+        assert labels.nth(1).text_content() == 'Lines 2–3'
         assert 'Run the completed program' not in groups.nth(0).inner_text()
         assert groups.nth(1).get_by_test_id('code-annotation-note').count() == 1
 

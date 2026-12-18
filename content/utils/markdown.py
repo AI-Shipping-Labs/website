@@ -13,6 +13,7 @@ from content.markdown_extensions import (
     ExternalLinksExtension,
     MermaidExtension,
 )
+from content.utils import code_highlight
 from content.utils.heading_ids import add_heading_ids
 from content.utils.linkify import linkify_urls
 
@@ -184,6 +185,9 @@ def sanitize_html(html):
         attributes=_SANITIZE_ATTRIBUTES,
         link_rel=None,  # keep the rel emitted by ExternalLinksExtension as-is
     )
+
+# Fenced ``markdown`` blocks highlight leading YAML frontmatter as YAML.
+code_highlight.install()
 
 MARKDOWN_CORE_EXTENSIONS = [
     'fenced_code',

@@ -324,80 +324,120 @@ div.mermaid:not([data-processed]) { white-space: pre; }
 .codehilite .ow { color: #FF4689 }
 
 /* Course-unit structured code annotations (issue #1589).
+   One bordered unit: the code on top, its notes underneath. The code part
+   keeps the look of an ordinary block (same type size, line height and
+   padding), so annotating a block never changes how the code reads.
    The gutter is separate from <code> so copied and accessible code stays raw.
-   The whole code surface scrolls together while notes remain in the reader
-   column below it. */
-.prose .annotated-code-block { padding: 0; }
+   The lines are grid rows: the newline between two line spans stays in the
+   copied text but takes no space on screen, so the gutter numbers and the
+   code lines share one row height. */
+.prose .annotated-code {
+  margin-top: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  background: hsl(var(--card));
+  overflow: hidden;
+}
+.prose .annotated-code .annotated-code-block {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
 .prose .annotated-code-block pre {
   display: grid;
   grid-template-columns: auto minmax(max-content, 1fr);
   width: max-content;
   min-width: 100%;
+  border-radius: 0;
+  overflow: visible;
 }
 .prose .annotated-code-block .code-line-gutter {
-  display: flex;
-  flex-direction: column;
-  padding: 1rem 0.75rem;
+  display: grid;
+  align-content: start;
+  padding: 1rem 0;
   color: hsl(var(--muted-foreground));
-  background: hsl(var(--muted) / 0.35);
   border-right: 1px solid hsl(var(--border));
   text-align: right;
   user-select: none;
 }
+.prose .annotated-code-block code {
+  display: grid;
+  align-content: start;
+  padding: 1rem 0;
+}
 .prose .annotated-code-block .code-line-number,
 .prose .annotated-code-block .code-annotation-line {
   display: block;
-  min-height: 1.5rem;
-  line-height: 1.5rem;
+  min-height: 1.3125rem;
+  min-height: 1lh;
+  white-space: pre;
 }
-.prose .annotated-code-block code {
-  display: block;
-  min-width: max-content;
-  padding: 1rem 3.75rem 1rem 1rem;
-}
-.prose .annotated-code-block .code-annotation-line {
-  padding: 0 0.5rem;
-}
-.prose .annotated-code-block .code-annotation-line.is-highlighted {
-  background: hsl(var(--accent) / 0.18);
-  box-shadow: inset 0.1875rem 0 0 hsl(var(--accent));
-}
+.prose .annotated-code-block .code-line-number { padding: 0 0.75rem 0 1rem; }
+.prose .annotated-code-block .code-annotation-line { padding: 0 1rem; }
+.prose .annotated-code-block .is-highlighted { background: hsl(var(--accent) / 0.12); }
+.prose .annotated-code-block .code-line-number.is-highlighted { color: hsl(var(--foreground)); }
+.prose .annotated-code-block .is-active { background: hsl(var(--accent) / 0.26); }
 .prose .code-annotations {
-  margin: 0.75rem 0 1.5rem;
-  padding: 1rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
-  background: hsl(var(--card) / 0.55);
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.35);
 }
-.prose .code-annotations-heading {
-  margin: 0 0 0.75rem;
-  color: hsl(var(--foreground));
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.25rem;
-}
+/* One badge column for the whole list, as wide as its widest range, so
+   the note texts share a left edge. */
 .prose .code-annotation-list {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr);
   margin: 0;
-  padding: 0;
+  padding: 0.5rem;
   list-style: none;
 }
 .prose .code-annotation-note {
   display: grid;
-  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  grid-template-columns: subgrid;
   gap: 0.75rem;
+  align-items: baseline;
   margin: 0;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.375rem;
   color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.prose .code-annotation-note.is-active { background: hsl(var(--accent) / 0.12); color: hsl(var(--foreground)); }
+.prose .code-annotation-note:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
 }
 .prose .code-annotation-label {
+  justify-self: start;
+  padding: 0 0.375rem;
+  border-radius: 0.25rem;
+  background: hsl(var(--accent) / 0.12);
   color: hsl(var(--foreground));
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-variant-ligatures: none;
+  white-space: nowrap;
+}
+/* The badge shows the numbers the gutter shows; "Line" / "Lines" is read
+   by screen readers and kept in copied text. */
+.prose .code-annotation-label-prefix {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
 .prose .code-annotation-text { min-width: 0; }
+.prose .code-annotation-text code { font-size: 0.8125rem; }
+@media print {
+  .prose .annotated-code { break-inside: avoid; }
+  .prose .annotated-code-block pre { width: auto; min-width: 0; }
+  .prose .annotated-code-block .code-annotation-line { white-space: pre-wrap; }
+}
 
 /* Light theme overrides for syntax highlighting */
 :root:not(.dark) .codehilite .c { color: #6a737d }
@@ -525,10 +565,10 @@ select.studio-select {
   }
   .code-copy-wrapper > pre,
   .code-copy-wrapper > .codehilite { padding-right: 4.5rem; }
+  /* An annotated block has no padding of its own (its highlight runs edge
+     to edge), so the room for the always-visible button goes on the lines. */
+  .prose .annotated-code-block .code-annotation-line { padding-right: 4.5rem; }
 }
 @media (max-width: 639px) {
-  .prose .code-annotation-note {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
-  }
+  .prose .code-annotation-note { gap: 0.5rem; }
 }

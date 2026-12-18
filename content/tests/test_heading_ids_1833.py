@@ -218,7 +218,7 @@ class CourseUnitAnnotatedBodyHeadingIdsTest(TestCase):
         self.assertIn('data-testid="code-annotations"', html)
         self.assertIn('class="codehilite annotated-code-block"', html)
         self.assertIn(
-            '<h3 id="code-annotations-1" class="code-annotations-heading">', html,
+            '<aside class="code-annotations" aria-label="Code annotations"', html,
         )
         self.assertIn(
             '<h2 id="streaming-responses">Streaming Responses</h2>', html,

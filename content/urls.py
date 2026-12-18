@@ -1,3 +1,4 @@
+from community_base.knowledge_base.views import docs_page
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
@@ -59,7 +60,6 @@ from content.views.peer_review import (
     project_submit,
     review_dashboard,
     review_form,
-    self_paced_peer_review_guide,
 )
 from content.views.product_shipping import product_shipping_hub
 from content.views.project_criteria_page import course_project_criteria
@@ -104,9 +104,13 @@ urlpatterns = [
     path('request-a-call', request_a_call, name='request_a_call'),
     path('sprints', sprints_index, name='sprints_index'),
     path('faq', faq, name='faq'),
+    # The self-paced peer review guide is a docs page synced from the content
+    # repo (docs/how-self-paced-peer-review-works.md). This alias gives the
+    # templates one named URL for it; the package docs view serves the page.
     path(
-        'how-self-paced-peer-review-works',
-        cache_anonymous_page()(self_paced_peer_review_guide),
+        'docs/how-self-paced-peer-review-works/',
+        docs_page,
+        {'page_path': 'how-self-paced-peer-review-works'},
         name='self_paced_peer_review_guide',
     ),
     path('blog', blog_list, name='blog_list'),

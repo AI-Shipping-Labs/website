@@ -285,11 +285,6 @@ def certificate_page(request, certificate_id):
     return render(request, 'content/peer_review/certificate.html', context)
 
 
-def self_paced_peer_review_guide(request):
-    """Public guide explaining how self-paced peer review mini-batches work."""
-    return render(request, 'content/peer_review/self_paced_guide.html')
-
-
 # --- API endpoints ---
 
 

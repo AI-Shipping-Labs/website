@@ -3,6 +3,7 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+from community_base.knowledge_base.models import SECTION_DOCS, KnowledgeBasePage
 from community_base.mail.jobs import deliver as deliver_job
 from community_base.mail.models import EmailDelivery
 from django.contrib.auth import get_user_model
@@ -310,15 +311,28 @@ class SelfPacedMiniBatchFlowTest(TestCase):
         self.assertContains(resp, '1 of 3 peer reviews received')
         self.assertContains(resp, 'Complete your 3 peer reviews')
         self.assertNotContains(resp, 'Secret until u1 reviews')
-        guide_url = reverse('self_paced_peer_review_guide')
-        self.assertContains(resp, guide_url)
+        # The guide is a docs page synced from the content repo.
+        self.assertContains(
+            resp,
+            'href="/docs/how-self-paced-peer-review-works/"',
+        )
 
-        # Public article page works anonymously
+    def test_guide_link_serves_the_synced_docs_page(self):
+        KnowledgeBasePage.objects.create(
+            section=SECTION_DOCS,
+            slug='how-self-paced-peer-review-works',
+            title='How self-paced peer review works',
+            body='## Mini-batches of 4\n\nReview 3 peers.',
+            body_html='<h2>Mini-batches of 4</h2><p>Review 3 peers.</p>',
+        )
         self.client.logout()
-        guide = self.client.get(guide_url)
-        self.assertContains(guide, 'data-testid="guide-title"')
-        self.assertContains(guide, 'peer review works')
-        self.assertContains(guide, 'Mini-batches of 4')
+        guide = self.client.get(reverse('self_paced_peer_review_guide'))
+        self.assertContains(guide, 'Review 3 peers.')
+
+    def test_old_guide_url_is_gone(self):
+        self.client.logout()
+        resp = self.client.get('/how-self-paced-peer-review-works')
+        self.assertEqual(resp.status_code, 404)
 
     def test_course_detail_renders_guide_link_with_configured_projects(self):
         self.client.logout()

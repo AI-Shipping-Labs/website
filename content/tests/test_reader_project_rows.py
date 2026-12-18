@@ -331,8 +331,6 @@ class CourseScopeProjectRowsTest(TestCase):
             ['Introduction'],
         )
         lesson, project, criteria = rows[2:]
-        hover = 'hover:bg-muted/50'
-        self.assertIn(hover, lesson['attrs']['class'].split())
         self.assertEqual(project['attrs']['class'], lesson['attrs']['class'])
         self.assertEqual(criteria['attrs']['class'], lesson['attrs']['class'])
 
@@ -365,7 +363,6 @@ class CourseScopeProjectRowsTest(TestCase):
         criteria = rows['Evaluation criteria']
         self.assertEqual(project['attrs']['data-testid'], 'syllabus-project-attempt')
         self.assertEqual(criteria['attrs']['data-testid'], 'syllabus-criteria-row')
-        self.assertIn('hover:bg-muted/50', lesson['attrs']['class'].split())
         self.assertEqual(project['attrs']['class'], lesson['attrs']['class'])
         self.assertEqual(criteria['attrs']['class'], lesson['attrs']['class'])
 

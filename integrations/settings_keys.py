@@ -175,6 +175,7 @@ _KEY_ORDER = {
         "RELAY_UNSUBSCRIBE_EMAIL",
         "EMAIL_BATCH_SIZE", "CAMPAIGN_DELIVERY_MAX_ATTEMPTS",
         "CAMPAIGN_BATCH_INTERVAL_SECONDS", "CAMPAIGN_TEST_RECIPIENTS",
+        "AIHERO_SEQUENCE_PILOT_EMAIL",
         "RELAY_CAMPAIGN_STALL_TIMEOUT_MINUTES",
         "RECORDING_AVAILABLE_SUBJECT_TEMPLATE", "RECORDING_AVAILABLE_BODY_TEMPLATE",
     ),
@@ -643,6 +644,18 @@ RELAY_PROMOTIONAL_FROM_EMAIL = declare(
     secret=False,
     docs_url="_docs/integrations/relay.md#relay_promotional_from_email",
     optional=True,
+)
+AIHERO_SEQUENCE_PILOT_EMAIL = declare(
+    key="AIHERO_SEQUENCE_PILOT_EMAIL",
+    group="relay",
+    label="AI Hero sequence pilot recipient",
+    description="One primary account email authorized for the AI Hero sequence. Clear the override to disable sends.",
+    value_type="str",
+    default="",
+    secret=True,
+    optional=True,
+    is_email=True,
+    docs_url="_docs/integrations/relay.md#aihero_sequence_pilot_email",
 )
 RELAY_CALENDAR_FROM_EMAIL = declare(
     key="RELAY_CALENDAR_FROM_EMAIL",

@@ -15,6 +15,7 @@ call.
 
 from django.urls import path, register_converter
 
+from api.views.aihero_sequence import aihero_pilot_start, aihero_schedule
 from api.views.aliases import user_aliases_add, user_aliases_remove
 from api.views.articles import (
     article_preview_link,
@@ -342,6 +343,8 @@ from api.views.recording_source import (
 )
 
 urlpatterns = [
+    path("aihero-sequence/pilot-start", aihero_pilot_start, name="api_aihero_sequence_pilot_start"),
+    path("aihero-sequence/schedule", aihero_schedule, name="api_aihero_sequence_schedule"),
     path("events/<slug:slug>/preparation", recording_preparation_status, name="api_recording_preparation_status"),
     path("events/<slug:slug>/preparation-source", recording_preparation_source, name="api_recording_preparation_source"),
     path("events/<slug:slug>/workshop-draft", workshop_review_draft, name="api_workshop_review_draft"),

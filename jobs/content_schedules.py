@@ -1,8 +1,14 @@
-"""Recurring schedules for site and shared coursework review pools."""
+"""Recurring schedules for course email and coursework."""
 
 
 def content_schedule_definitions(definition):
     return (
+        definition(
+            'aihero-sequence-dispatch',
+            'email_app.services.aihero_sequence.dispatch_due',
+            '* * * * *',
+            description='every minute',
+        ),
         definition(
             'coursework-deadline-reminders',
             'community_base.coursework.deadline_reminders.queue_due_reminders',

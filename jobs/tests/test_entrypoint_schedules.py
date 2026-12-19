@@ -54,6 +54,7 @@ class EntrypointRegistersSchedulesTest(TestCase):
 
         names = set(Schedule.objects.values_list('name', flat=True))
         expected = {
+            'aihero-sequence-dispatch',
             'health-check',
             'campaign-delivery-recovery',
             'campaign-scheduled-dispatch',
@@ -91,6 +92,13 @@ class EntrypointRegistersSchedulesTest(TestCase):
             'relay-campaign-watchdog',
         }
         self.assertEqual(names, expected)
+
+    def test_registers_aihero_sequence_dispatch_each_minute(self):
+        _register_schedules()
+
+        schedule = Schedule.objects.get(name='aihero-sequence-dispatch')
+        self.assertEqual(schedule.func, 'email_app.services.aihero_sequence.dispatch_due')
+        self.assertEqual(schedule.cron, '* * * * *')
 
     def test_r1_deletes_previously_registered_r2_only_schedules(self):
         for name in R2_ONLY_SCHEDULE_NAMES:

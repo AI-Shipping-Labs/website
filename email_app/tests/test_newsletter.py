@@ -122,9 +122,10 @@ class SubscribeAPITest(TestCase):
             content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("You're subscribed", response.json()["message"])
-        self.assertEqual(response.json()["redirect_to"], "/resources/")
+        result = response.json()
+        self.assertEqual(result["status"], "ok")
+        self.assertIn("You're subscribed", result["message"])
+        self.assertEqual(result["redirect_to"], "/resources/")
         user.refresh_from_db()
         self.assertFalse(user.unsubscribed)
         self.assertTrue(user.email_preferences["newsletter"])

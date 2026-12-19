@@ -325,6 +325,7 @@ class SetupSchedulesCommandTest(TestCase):
         call_command('setup_schedules', stdout=StringIO())
         names = set(Schedule.objects.values_list('name', flat=True))
         expected = {
+            'aihero-sequence-dispatch',
             'health-check',
             'campaign-delivery-recovery',
             'campaign-scheduled-dispatch',

@@ -270,23 +270,9 @@ def unsubscribe_api(request):
             },
         )
 
-    # Issue #1593: mirror the preference the same way ``email_preferences_view``
-    # does. ``unsubscribed`` is the enforced flag, but ``email_preferences
-    # ["newsletter"]`` is what the users API and the CRM export publish; now
-    # that Maven writes ``newsletter: True`` at creation, leaving the mirror
-    # stale would publish a contradiction. Only the newsletter key is touched —
-    # scoped preferences such as ``maven_emails`` are the member's separate
-    # choice and are left exactly as they are.
-    preferences = dict(user.email_preferences or {})
-    if not user.unsubscribed or preferences.get("newsletter") is not False:
-        preferences["newsletter"] = False
-        user.unsubscribed = True
-        user.email_preferences = preferences
-        with transaction.atomic():
-            user.save(update_fields=["unsubscribed", "email_preferences"])
-            # A6.2 step 2: the opt-out reaches Relay through a job handler
-            # after commit; the network call never runs inside the request.
-            relay_sync.dispatch_unsubscribe(user.pk)
+    from email_app.services.newsletter_preferences import unsubscribe
+
+    unsubscribe(user)
 
     if request.method == "POST":
         return HttpResponse("Unsubscribed", content_type="text/plain")

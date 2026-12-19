@@ -68,23 +68,18 @@ def ensure_enrollment(user, course, source: str = SOURCE_MANUAL):
     if not is_authenticated_user(user):
         return None, False
 
-    existing = get_active_enrollment(user, course)
-    if existing is not None:
-        return existing, False
-
-    enrollment = Enrollment.objects.create(
-        user=user,
-        course=course,
-        source=source,
-    )
-
-    # Record a `course_enroll` activity row for the CRM timeline
-    # (issue #853). Defensive — never raises into the enroll path.
     from analytics.activity import record_course_enroll
+    from email_app.services.aihero_sequence import start_for_new_enrollment
 
-    record_course_enroll(user, course)
-
-    return enrollment, True
+    with transaction.atomic():
+        enrollment, created = Enrollment.objects.get_or_create(
+            user=user, course=course, unenrolled_at=None, defaults={"source": source},
+        )
+        if created:
+            start_for_new_enrollment(enrollment)
+    if created:
+        record_course_enroll(user, course)
+    return enrollment, created
 
 
 def ensure_provider_enrollment(user, course, *, source):

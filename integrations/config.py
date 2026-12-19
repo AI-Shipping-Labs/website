@@ -94,7 +94,7 @@ _cache_populated = False
 _cache_stamp = None
 
 
-def get_config(key, default="", *, use_settings=True, use_cache=True):
+def get_config(key, default="", *, use_settings=True, use_cache=True, database_only=False):
     """Get config value: DB first, then Django settings, then env var, then default.
 
     Args:
@@ -102,11 +102,14 @@ def get_config(key, default="", *, use_settings=True, use_cache=True):
         default: Default value if not found anywhere.
         use_settings: When False, skip the Django settings layer.
         use_cache: When False, avoid shared-cache writes and expiry cleanup.
+        database_only: Read an explicit, current DB override without other fallbacks.
 
     Returns:
         str: The setting value.
     """
     global _cache, _cache_populated, _cache_stamp
+    if database_only:
+        return _get_config_uncached(key, default, database_only=True)
     if not use_cache or running_in_worker_process():
         return _get_config_uncached(key, default, use_settings=use_settings)
 
@@ -334,7 +337,7 @@ def _db_configured(key):
     return False
 
 
-def _get_config_uncached(key, default="", *, use_settings=True):
+def _get_config_uncached(key, default="", *, use_settings=True, database_only=False):
     """Read one config key without touching the in-process DB cache."""
     try:
         db_value = _read_db_value(key)
@@ -348,6 +351,9 @@ def _get_config_uncached(key, default="", *, use_settings=True):
             exc_info=True,
             extra={"config_key": key},
         )
+
+    if database_only:
+        return default
 
     from django.conf import settings  # noqa: PLC0415
 

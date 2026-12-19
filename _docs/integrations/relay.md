@@ -164,6 +164,25 @@ Relay has no start timestamp, so msg/s is computed by the reader:
 - In-progress rate: `sent_count / (updated_at - created_at)`, valid only while
   `status` is `sending`.
 
+## AIHERO_SEQUENCE_PILOT_EMAIL
+
+Set this override in Studio under Email (Relay) to the pilot member's primary account email.
+The pilot accepts one valid address. Clearing this override disables new schedules and delivery.
+
+An eligible pilot member's new AI Hero enrollment schedules eight daily emails. The first is due
+immediately, and delivery waits for email confirmation. For a member with an older active AI Hero
+enrollment, call `POST /api/aihero-sequence/pilot-start` with `{"recipient": "<pilot email>"}`.
+This action requires a confirmed address and a newsletter subscription. A repeated request returns
+the original schedule.
+
+The published `campaign-broadcast` v2 template renders the subject and Markdown body. Mail clients
+generate their inbox preview snippets from the rendered message.
+
+Read the schedule with `GET /api/aihero-sequence/schedule?recipient=<pilot email>`. Both endpoints
+require a staff API token. `scheduled_at` is the nominal due time for each day, and `next_at` is
+the next dispatch time after consent checks and delivery pacing. The schedule shows the Relay ID
+when Relay accepts the message.
+
 ## RELAY_CAMPAIGN_STALL_TIMEOUT_MINUTES
 
 Minutes a native Relay campaign may go without progress before the

@@ -145,6 +145,7 @@ TRANSACTIONAL_EMAIL_TYPES = {
 }
 
 PROMOTIONAL_EMAIL_TYPES = {
+    "aihero_sequence",
     "campaign",
     "campaign_repermission",
     "campaign_verify_deadline",

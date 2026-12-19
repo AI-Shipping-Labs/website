@@ -39,6 +39,87 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/aihero-sequence/pilot-start": {
+      "post": {
+        "description": "Requires an active, confirmed, subscribed AI Hero learner. Repeats preserve the original schedule.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "recipient": {
+                    "format": "email",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "recipient"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sequence start, next eligible dispatch time, and ordered step delivery states."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "403": {
+            "description": "The requested address is outside the configured pilot."
+          },
+          "409": {
+            "description": "The learner is ineligible for the pilot."
+          },
+          "422": {
+            "description": "Exactly one recipient address is required."
+          }
+        },
+        "summary": "Start the authorized AI Hero pilot",
+        "tags": [
+          "AI Hero"
+        ]
+      }
+    },
+    "/api/aihero-sequence/schedule": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "recipient",
+            "required": true,
+            "schema": {
+              "format": "email",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sequence start, next eligible dispatch time, and ordered step delivery states."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "403": {
+            "description": "The requested address is outside the configured pilot."
+          },
+          "404": {
+            "description": "No pilot sequence was found."
+          },
+          "422": {
+            "description": "Exactly one recipient address is required."
+          }
+        },
+        "summary": "Read the authorized AI Hero pilot schedule",
+        "tags": [
+          "AI Hero"
+        ]
+      }
+    },
     "/api/articles/{content_id}/preview-link": {
       "get": {
         "parameters": [

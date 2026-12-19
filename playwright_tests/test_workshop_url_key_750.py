@@ -173,8 +173,8 @@ class TestSitemapShape:
         assert response is not None and response.status == 200
         body = response.text()
 
-        assert f'/workshops/{WORKSHOP_SLUG}' in body
-        assert f'/workshops/{WORKSHOP_SLUG}/intro' in body
+        assert f'/workshops/{WORKSHOP_SLUG}</loc>' in body
+        assert f'/workshops/{WORKSHOP_SLUG}/intro</loc>' not in body
         assert f'<loc>https://aishippinglabs.com/workshops/{DATE_SLUG}</loc>' not in body
 
 

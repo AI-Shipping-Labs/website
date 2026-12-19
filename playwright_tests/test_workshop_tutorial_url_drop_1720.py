@@ -578,6 +578,7 @@ class TestSitemapUsesNewShape:
         assert response is not None and response.status == 200
         body = response.text()
 
-        assert '/workshops/sitemap-shape-ws/intro' in body
-        assert '/tutorial/' not in body
-        assert '2026-04-21-sitemap-shape-ws' not in body
+        assert '/workshops/sitemap-shape-ws</loc>' in body
+        assert '/workshops/sitemap-shape-ws/intro</loc>' not in body
+        assert '/workshops/sitemap-shape-ws/tutorial/intro</loc>' not in body
+        assert '/workshops/2026-04-21-sitemap-shape-ws' not in body

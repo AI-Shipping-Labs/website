@@ -255,11 +255,11 @@ class SitemapEmitsSlugOnlyUrlsTest(TestCase):
 
     def test_sitemap_contains_canonical_landing(self):
         response = self.client.get('/sitemap.xml')
-        self.assertContains(response, '/workshops/sit-ws')
+        self.assertContains(response, '<loc>https://aishippinglabs.com/workshops/sit-ws</loc>')
 
-    def test_sitemap_contains_canonical_tutorial(self):
+    def test_sitemap_omits_lesson_with_open_gate(self):
         response = self.client.get('/sitemap.xml')
-        self.assertContains(response, '/workshops/sit-ws/intro')
+        self.assertNotContains(response, f'{self.page.get_absolute_url()}</loc>')
 
     def test_sitemap_omits_dated_landing(self):
         response = self.client.get('/sitemap.xml')

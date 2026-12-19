@@ -913,7 +913,7 @@ class TestEventsPastCardLinksToWorkshop:
 
 
 # ----------------------------------------------------------------------
-# Scenario 5: Sitemap exposes published workshop landing + pages.
+# Scenario 5: Sitemap lists published workshop landings.
 # ----------------------------------------------------------------------
 
 
@@ -927,11 +927,10 @@ class TestWorkshopSitemap:
             pages_data=[('only-page', 'Only', 'body')],
         )
 
-        page.goto(f'{django_server}/sitemap.xml')
-        # response.text() doesn't exist on the page object — read content.
-        body = page.content()
-        assert '/workshops/ws-sitemap' in body
-        assert '/workshops/ws-sitemap/only-page' in body
+        response = page.goto(f'{django_server}/sitemap.xml')
+        body = response.text()
+        assert '/workshops/ws-sitemap</loc>' in body
+        assert '/workshops/ws-sitemap/only-page</loc>' not in body
 
 
 # ----------------------------------------------------------------------

@@ -18,7 +18,6 @@ from content.models import (
     Project,
     Tutorial,
     Workshop,
-    WorkshopPage,
 )
 from content.utils.tags import collect_tag_names
 from events.models import Event
@@ -121,23 +120,6 @@ class WorkshopSitemap(Sitemap):
         return Workshop.objects.filter(
             status='published',
         ).order_by('-date')
-
-    def lastmod(self, obj):
-        return obj.updated_at
-
-    def location(self, obj):
-        return obj.get_absolute_url()
-
-
-class WorkshopPageSitemap(Sitemap):
-    """Sitemap for tutorial pages of published workshops."""
-    changefreq = 'weekly'
-    priority = 0.6
-
-    def items(self):
-        return WorkshopPage.objects.filter(
-            workshop__status='published',
-        ).select_related('workshop').order_by('workshop_id', 'sort_order')
 
     def lastmod(self, obj):
         return obj.updated_at
@@ -284,8 +266,8 @@ sitemaps = {
     'events': EventSitemap,
     'projects': ProjectSitemap,
     'tutorials': TutorialSitemap,
+    # List workshop landings only. Lessons are outside the public sitemap.
     'workshops': WorkshopSitemap,
-    'workshop_pages': WorkshopPageSitemap,
     'marketing_pages': MarketingPageSitemap,
     'wiki_pages': WikiPageSitemap,
     'docs_pages': DocsPageSitemap,

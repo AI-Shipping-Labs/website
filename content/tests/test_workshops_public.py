@@ -11,7 +11,7 @@ Covers:
 - ``/workshops/<slug>/<page_slug>`` page detail (404 on bad
   page slug, prev/next ordering, gated visitors get the paywall not a
   403, body rendered when accessible).
-- Sitemap includes workshops + pages, draft workshops excluded.
+- Sitemap includes published workshop landings and excludes lessons.
 - Cross-links: events_list past cards switch to /workshops/<slug> when a
   workshop is linked, event_detail surfaces the writeup card.
 - Workshop JSON-LD (Course schema) emitted on the landing page.
@@ -1864,7 +1864,7 @@ class EventWorkshopCrossLinksTest(TierSetupMixin, TestCase):
 
 
 class WorkshopSitemapTest(TierSetupMixin, TestCase):
-    """Sitemap exposes published workshops and their pages."""
+    """Sitemap exposes published workshop landings."""
 
     @classmethod
     def setUpTestData(cls):
@@ -1872,7 +1872,7 @@ class WorkshopSitemapTest(TierSetupMixin, TestCase):
         cls.workshop = _make_workshop(
             slug='ws-pub', title='Pub WS',
         )
-        _make_page(cls.workshop, 'page-one', 'Page One', 1)
+        cls.member_page = _make_page(cls.workshop, 'page-one', 'Page One', 1)
         cls.draft = _make_workshop(
             slug='ws-draft', title='Draft WS', status='draft',
         )
@@ -1881,19 +1881,16 @@ class WorkshopSitemapTest(TierSetupMixin, TestCase):
     def test_sitemap_contains_published_workshop_landing(self):
         response = self.client.get('/sitemap.xml')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '/workshops/ws-pub')
+        self.assertContains(response, '<loc>https://aishippinglabs.com/workshops/ws-pub</loc>')
         self.assertNotContains(
             response,
             '<loc>https://aishippinglabs.com/workshops/2026-04-21-ws-pub</loc>',
         )
 
-    def test_sitemap_contains_published_workshop_page(self):
+    def test_sitemap_omits_published_member_workshop_lesson(self):
         response = self.client.get('/sitemap.xml')
-        self.assertContains(
-            response, '/workshops/ws-pub/page-one',
-        )
         self.assertNotContains(
-            response, '/workshops/2026-04-21-ws-pub/page-one',
+            response, f'{self.member_page.get_absolute_url()}</loc>',
         )
 
     def test_sitemap_excludes_draft_workshop(self):

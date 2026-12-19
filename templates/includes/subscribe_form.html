@@ -20,6 +20,7 @@
   </p>
   <form class="subscribe-form mt-8 flex flex-col gap-4 sm:flex-row sm:items-center" onsubmit="return handleSubscribeForm(event, this)">
     <input type="email" name="email" required
+           {% if account_email %}value="{{ account_email }}" readonly{% endif %}
            placeholder="Enter your email address"
            class="w-full rounded-md border border-border bg-background px-4 py-3 text-sm text-foreground placeholder-muted-foreground focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent sm:flex-1">
     <button type="submit"
@@ -82,10 +83,14 @@ function handleSubscribeForm(event, form) {
   .then(function(resp) { return resp.json(); })
   .then(function(data) {
     if (data.status === 'ok') {
+      if (data.redirect_to) {
+        window.location.assign(data.redirect_to);
+        return;
+      }
       messageEl.textContent = data.message;
       messageEl.className = 'subscribe-message mt-3 text-sm text-green-400';
       messageEl.classList.remove('hidden');
-      emailInput.value = '';
+      if (!emailInput.readOnly) emailInput.value = '';
       if (analytics && typeof analytics.trackSignup === 'function') {
         analytics.trackSignup('sign_up', {
           method: 'newsletter',

@@ -86,9 +86,10 @@ class SubscribeAPITest(TestCase):
     @patch("email_app.views.newsletter._send_subscribe_verification_email")
     def test_subscribe_existing_verified_email_no_resend(self, mock_send):
         """If existing user is already verified, don't re-send verification."""
-        User.objects.create_user(
+        user = User.objects.create_user(
             email="verified@example.com",
             email_verified=True,
+            unsubscribed=True,
         )
 
         response = self.client.post(
@@ -99,6 +100,38 @@ class SubscribeAPITest(TestCase):
         self.assertEqual(response.status_code, 200)
         # Should NOT send verification email (already verified)
         mock_send.assert_not_called()
+        user.refresh_from_db()
+        self.assertTrue(user.unsubscribed)
+        self.assertFalse(
+            JobIntent.objects.filter(handler__startswith="email_app.relay_sync.").exists()
+        )
+
+    @patch("email_app.views.newsletter._send_subscribe_verification_email")
+    def test_verified_owner_subscribes_and_gets_resource_immediately(self, mock_send):
+        user = User.objects.create_user(
+            email="verified@example.com",
+            email_verified=True,
+            unsubscribed=True,
+            email_preferences={"newsletter": False},
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            "/api/subscribe",
+            data=json.dumps({"email": "VERIFIED@example.com", "redirect_to": "/resources/"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("You're subscribed", response.json()["message"])
+        self.assertEqual(response.json()["redirect_to"], "/resources/")
+        user.refresh_from_db()
+        self.assertFalse(user.unsubscribed)
+        self.assertTrue(user.email_preferences["newsletter"])
+        mock_send.assert_not_called()
+        job = JobIntent.objects.get(handler__startswith="email_app.relay_sync.")
+        self.assertEqual(job.handler, "email_app.relay_sync.sync_contact")
+        self.assertTrue(job.payload["allow_subscribe"])
 
     @patch("email_app.views.newsletter._send_subscribe_verification_email")
     def test_subscribe_existing_unverified_resends_email(self, mock_send):
@@ -527,6 +560,15 @@ class UnsubscribeAPITest(TestCase):
 
 
 class SubscribePageTest(TestCase):
+    def test_signed_in_member_can_subscribe_with_their_account_email(self):
+        user = User.objects.create_user(email="verified@example.com", email_verified=True)
+        self.client.force_login(user)
+
+        page = self.client.get("/subscribe")
+
+        self.assertContains(page, 'name="email"')
+        self.assertContains(page, 'value="verified@example.com" readonly')
+
     """Test the /subscribe dedicated page."""
 
     def test_subscribe_page_uses_correct_template(self):

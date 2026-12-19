@@ -120,7 +120,8 @@ def subscribe_api(request):
     Optionally include "redirect_to" for lead magnet flow.
 
     If new email: creates user with tier=free, sends verification email.
-    If existing email: returns 200 with same message (no information leak).
+    A signed-in member can subscribe their own verified address immediately.
+    Public submissions get the same response regardless of account state.
     """
     try:
         data = json.loads(request.body)
@@ -166,6 +167,30 @@ def subscribe_api(request):
             signup_source=SIGNUP_SOURCE_NEWSLETTER,
         )
 
+    if request.user.is_authenticated and user.pk == request.user.pk and user.email_verified:
+        # Recheck the address under the write lock in case an email change
+        # or an account preference update raced with this request.
+        with transaction.atomic():
+            member = (
+                User.objects.select_for_update()
+                .filter(pk=user.pk, email__iexact=email, email_verified=True)
+                .first()
+            )
+            if member is not None:
+                preferences = dict(member.email_preferences or {})
+                preferences["newsletter"] = True
+                member.email_preferences = preferences
+                member.unsubscribed = False
+                member.save(update_fields=["email_preferences", "unsubscribed"])
+                relay_sync.dispatch_contact_sync(member.pk, allow_subscribe=True)
+                result = {
+                    "status": "ok",
+                    "message": "You're subscribed to the AI Shipping Labs newsletter.",
+                }
+                if redirect_to:
+                    result["redirect_to"] = redirect_to
+                return JsonResponse(result)
+
     if created or not user.email_verified:
         # A collision loser follows the same resend semantics as the sequential
         # existing-user path. Never extend the winner's original purge window.
@@ -191,9 +216,9 @@ def subscribe_api(request):
             # the user is not surprised when the verification email also
             # tells them an account was created.
             "message": (
-                "Thanks! We've created a free account and emailed a "
-                "verification link. Click it to confirm your subscription "
-                "and activate your account."
+                "For a new or unverified account, check your inbox for the link "
+                "to activate your account and confirm your subscription. "
+                "If your email is already verified, sign in and subscribe."
             ),
         }
     )

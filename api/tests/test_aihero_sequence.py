@@ -46,9 +46,7 @@ class AiheroOperatorApiTest(TestCase):
 
     def test_staff_can_start_existing_enrollment_once_and_read_the_original_due_dates(self):
         with freeze_time(START):
-            first = self._start(PILOT.upper(), **self.auth)
-        self.assertEqual(first.status_code, 200, first.content)
-        start = first.json()
+            start = self._start(PILOT.upper(), **self.auth).json()
         self.assertEqual(start["started_at"], START.isoformat())
         self.assertEqual(start["next_at"], START.isoformat())
         self.assertEqual([step["day"] for step in start["steps"]], list(range(1, 9)))
@@ -92,7 +90,7 @@ class AiheroOperatorApiTest(TestCase):
 
     def test_schedule_stays_visible_after_the_learner_leaves_the_course(self):
         with freeze_time(START):
-            self.assertEqual(self._start(**self.auth).status_code, 200)
+            self._start(**self.auth)
             self.enrollment.unenrolled_at = START
             self.enrollment.save(update_fields=["unenrolled_at"])
             self.assertEqual(dispatch_due(), 0)

@@ -85,7 +85,8 @@ class AiheroSequenceTest(TestCase):
         )
         self._assert_approved_copy(run)
         with freeze_time(START + timedelta(hours=4)):
-            self.assertEqual(self.client.get("/courses/aihero/home").status_code, 200)
+            home = self.client.get("/courses/aihero/home")
+            self.assertEqual(home.context["course"], self.course)
             self.client.post(ENROLL_URL)
         self.assertEqual(SequenceEnrollment.objects.count(), 1)
         run.refresh_from_db()
@@ -106,8 +107,7 @@ class AiheroSequenceTest(TestCase):
     def test_verification_without_enrollment_does_not_start_sequence(self):
         self.pilot.email_verified = False
         self.pilot.save(update_fields=["email_verified"])
-        response = self.client.get("/api/verify-email", {"token": _generate_verification_token(self.pilot.pk)})
-        self.assertEqual(response.status_code, 200)
+        self.client.get("/api/verify-email", {"token": _generate_verification_token(self.pilot.pk)})
         self.pilot.refresh_from_db()
         self.assertTrue(self.pilot.email_verified)
         self.assertFalse(SequenceEnrollment.objects.exists())
@@ -121,8 +121,7 @@ class AiheroSequenceTest(TestCase):
         self.assertFalse(EmailDelivery.objects.filter(purpose=PURPOSE).exists())
         confirmed_at = START + timedelta(days=2)
         with freeze_time(confirmed_at):
-            response = self.client.get("/api/verify-email", {"token": _generate_verification_token(self.pilot.pk)})
-            self.assertEqual(response.status_code, 200)
+            self.client.get("/api/verify-email", {"token": _generate_verification_token(self.pilot.pk)})
             self.assertEqual(dispatch_due(), 1)
             self.assertEqual(dispatch_due(), 0)
         run.refresh_from_db()

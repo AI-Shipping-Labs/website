@@ -212,11 +212,11 @@ def subscribe_api(request):
     return JsonResponse(
         {
             "status": "ok",
-            # Issue #513: the on-site message must mention "account" so
-            # the user is not surprised when the verification email also
-            # tells them an account was created.
+            # Issue #513: disclose account creation to a first-time visitor
+            # without exposing whether a submitted email already has an account.
             "message": (
-                "For a new or unverified account, check your inbox for the link "
+                "If this is your first signup, we created a free account for you. "
+                "If your email still needs verification, check your inbox for the link "
                 "to activate your account and confirm your subscription. "
                 "If your email is already verified, sign in and subscribe."
             ),

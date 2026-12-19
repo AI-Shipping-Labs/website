@@ -20,7 +20,8 @@ FAST_PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 REGISTER_URL = "/api/register"
 SUBSCRIBE_URL = "/api/subscribe"
 SUBSCRIBE_SUCCESS = (
-    "For a new or unverified account, check your inbox for the link "
+    "If this is your first signup, we created a free account for you. "
+    "If your email still needs verification, check your inbox for the link "
     "to activate your account and confirm your subscription. "
     "If your email is already verified, sign in and subscribe."
 )

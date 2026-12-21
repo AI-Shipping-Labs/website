@@ -34,7 +34,7 @@ from content.models import (
     WorkshopPage,
 )
 from content.templatetags.seo_tags import build_seo_description
-from events.models import Event, EventHost, Host
+from events.models import Event, EventHost, EventSeries, Host
 
 
 def _meta_content(content, attr, key):
@@ -2018,71 +2018,49 @@ class SitemapGatedContentExclusionTest(TestCase):
         self.assertIn('/blog/free-article', content)
 
 
-class SitemapTagPagesTest(TestCase):
-    """Test that tag pages are included in the sitemap."""
-
-    def test_sitemap_includes_tags_index(self):
-        response = self.client.get('/sitemap.xml')
-        content = response.content.decode()
-        self.assertIn('/tags</loc>', content)
-
-    def test_sitemap_includes_tag_detail_pages(self):
+class SitemapHygieneTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
         Article.objects.create(
-            title='Tagged Article',
-            slug='tagged-article',
-            date=date(2025, 6, 1),
-            published=True,
-            required_level=0,
-            tags=['python', 'ai-engineering'],
+            title='Tagged Article', slug='tagged-article', date=date(2025, 6, 1),
+            published=True, tags=['unreviewed-tag'],
         )
-        response = self.client.get('/sitemap.xml')
-        content = response.content.decode()
-        self.assertIn('/tags/python', content)
-        self.assertIn('/tags/ai-engineering', content)
+        Project.objects.create(
+            title='Habit Builder Agent', slug='habit-builder-agent',
+            date=date(2025, 6, 1), published=True, required_level=0,
+        )
+        hidden_series = EventSeries.objects.create(
+            name='Private office hours', slug='private-office-hours', visibility='hidden',
+        )
+        cls.hidden_event = Event.objects.create(
+            title='Office Hours', slug='office-hours', event_series=hidden_series,
+            status='completed', published=True, start_datetime=timezone.now(),
+        )
+        cls.retired_event = Event.objects.create(
+            title='Retired Duplicate', slug='retired-duplicate',
+            status='cancelled', published=False, start_datetime=timezone.now(),
+        )
+        cls.public_cancelled_event = Event.objects.create(
+            title='Public Cancellation', slug='public-cancellation',
+            status='cancelled', published=True, start_datetime=timezone.now(),
+        )
 
-    def test_sitemap_tag_pages_from_multiple_content_types(self):
-        Article.objects.create(
-            title='Article With Tag',
-            slug='article-tag',
-            date=date(2025, 6, 1),
-            published=True,
-            required_level=0,
-            tags=['shared-tag'],
-        )
-        Event.objects.create(
-            title='Recording With Tag',
-            slug='recording-tag',
-            start_datetime=timezone.make_aware(timezone.datetime(2025, 5, 10, 12, 0)), status='completed',
-            published=True,
-            required_level=0,
-            tags=['recording-only-tag'],
-        )
-        response = self.client.get('/sitemap.xml')
-        content = response.content.decode()
-        self.assertIn('/tags/shared-tag', content)
-        self.assertIn('/tags/recording-only-tag', content)
+    def test_sitemap_carries_curated_faq_instead_of_generated_tags(self):
+        entries = _sitemap_entries_by_path(self.client.get('/sitemap.xml'))
+        self.assertIn('/faq', entries)
+        self.assertNotIn('/tags', entries)
+        self.assertNotIn('/tags/unreviewed-tag', entries)
 
-    def test_sitemap_no_duplicate_tag_pages(self):
-        """Tags from multiple content types should not create duplicates."""
-        Article.objects.create(
-            title='Article A',
-            slug='article-a',
-            date=date(2025, 6, 1),
-            published=True,
-            tags=['duplicate-tag'],
-        )
-        Event.objects.create(
-            title='Recording A',
-            slug='recording-a',
-            start_datetime=timezone.make_aware(timezone.datetime(2025, 5, 10, 12, 0)), status='completed',
-            published=True,
-            tags=['duplicate-tag'],
-        )
-        response = self.client.get('/sitemap.xml')
-        content = response.content.decode()
-        # Count occurrences of the tag URL
-        count = content.count('/tags/duplicate-tag</loc>')
-        self.assertEqual(count, 1)
+    def test_sitemap_uses_final_student_showcase_project_path(self):
+        entries = _sitemap_entries_by_path(self.client.get('/sitemap.xml'))
+        self.assertNotIn('/projects/habit-builder-agent', entries)
+        self.assertIn('/student-projects/habit-builder-agent', entries)
+
+    def test_sitemap_excludes_events_whose_detail_pages_are_hidden(self):
+        entries = _sitemap_entries_by_path(self.client.get('/sitemap.xml'))
+        self.assertNotIn(self.hidden_event.get_absolute_url(), entries)
+        self.assertNotIn(self.retired_event.get_absolute_url(), entries)
+        self.assertIn(self.public_cancelled_event.get_absolute_url(), entries)
 
 
 class OgTagsImageDimensionsTest(TestCase):

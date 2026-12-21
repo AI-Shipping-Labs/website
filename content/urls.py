@@ -4,6 +4,7 @@ from django.views.generic import RedirectView
 
 from content.api_urls import api_urlpatterns
 from content.caching import cache_anonymous_page
+from content.student_projects import LEGACY_COHORT_1_PROJECT_SLUGS
 from content.views.aihero import aihero_project_submit
 from content.views.challenges import (
     challenge_detail,
@@ -122,34 +123,16 @@ urlpatterns = [
     ),
     path('blog/<slug:slug>', blog_detail, name='blog_detail'),
     path('projects', projects_list, name='projects_list'),
-    path(
-        'projects/cybersecurity-disclosure-agent',
-        RedirectView.as_view(
-            url='/student-projects/cybersecurity-disclosure-agent',
-            permanent=True,
-        ),
-    ),
-    path(
-        'projects/habit-builder-agent',
-        RedirectView.as_view(
-            url='/student-projects/habit-builder-agent',
-            permanent=True,
-        ),
-    ),
-    path(
-        'projects/intelligent-email-agent',
-        RedirectView.as_view(
-            url='/student-projects/intelligent-email-agent',
-            permanent=True,
-        ),
-    ),
-    path(
-        'projects/user-satisfaction-analyst-agent',
-        RedirectView.as_view(
-            url='/student-projects/user-satisfaction-analyst-agent',
-            permanent=True,
-        ),
-    ),
+    *[
+        path(
+            f'projects/{slug}',
+            RedirectView.as_view(
+                url=f'/student-projects/{slug}',
+                permanent=True,
+            ),
+        )
+        for slug in LEGACY_COHORT_1_PROJECT_SLUGS
+    ],
     path('projects/<slug:slug>', project_detail, name='project_detail'),
     path('student-projects', student_projects_list, name='student_projects_list'),
     path('student-projects/<slug:slug>', student_project_detail, name='student_project_detail'),

@@ -421,19 +421,6 @@ class PublicTagQueryPerformanceTest(TestCase):
         for query in queries:
             self.assertEqual(self._selected_columns(query['sql']), {'tags'})
 
-    def test_sitemap_uses_six_tags_only_queries_and_sorted_unique_names(self):
-        from content.sitemaps import _collect_all_tags
-
-        with CaptureQueriesContext(connection) as queries:
-            tags = _collect_all_tags()
-
-        self.assertEqual(len(queries), 6)
-        self.assertEqual(tags, sorted(set(tags)))
-        self.assertIn('tutorial-only', tags)
-        self.assertEqual(tags.count('shared'), 1)
-        for query in queries:
-            self.assertEqual(self._selected_columns(query['sql']), {'tags'})
-
     def test_tag_detail_projects_exact_rendered_fields_without_followups(self):
         expected_columns = {
             'content_article': {

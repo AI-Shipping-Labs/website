@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load learning_links %}
 {% load access_tags %}
 {% load accounts_extras %}
 {% load member_badges %}
@@ -201,6 +202,10 @@
       </div>
       {% endif %}
 
+      {% endif %}
+
+      {% if workshop|has_zoomcamp_workshop_link %}
+        {% include "includes/llm_zoomcamp_link.html" %}
       {% endif %}
 
       {% include "content/_related_content_rail.html" %}

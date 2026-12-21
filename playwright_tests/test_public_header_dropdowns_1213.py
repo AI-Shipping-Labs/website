@@ -128,8 +128,10 @@ def test_anonymous_keyboard_resources_menu_reaches_workshops(
             "nav-learning-link-workshops",
             "nav-learning-link-learning-paths",
             "nav-learning-link-interview",
+            "nav-learning-link-buildcamp",
         ],
     )
+    page.keyboard.press("Shift+Tab")
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Shift+Tab")
     assert _active_test_id(page) == "nav-learning-link-workshops"
@@ -153,6 +155,7 @@ def test_resources_menu_stays_open_until_focus_leaves_or_escape(
             "nav-learning-link-workshops",
             "nav-learning-link-learning-paths",
             "nav-learning-link-interview",
+            "nav-learning-link-buildcamp",
         ],
     )
 

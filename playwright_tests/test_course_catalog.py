@@ -821,8 +821,11 @@ class TestScenario7EmptyCatalog:
         # Empty state message
         assert "No courses available yet" in body
 
-        # No course cards rendered
-        cards = page.locator("article")
+        # No course cards rendered (promo cards outside the course grids may still appear)
+        cards = page.locator(
+            '[data-testid="courses-grid"] article, '
+            '[data-testid="sold-separately-grid"] article'
+        )
         assert cards.count() == 0
 
         # Heading still shows

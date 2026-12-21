@@ -183,15 +183,14 @@ class GuestLayoutPolish1190Test(TestCase):
             self.assertIsNotNone(match)
             return match.group(1).split()
 
-        # Team card icon button: 44px tap target plus focus ring.
-        card_classes = link_classes("https://linkedin.com/in/agrigorev")
-        self.assertIn("h-11", card_classes)
-        self.assertIn("w-11", card_classes)
-        self.assertIn("items-center", card_classes)
-        self.assertIn("justify-center", card_classes)
-        self.assertIn("focus-visible:ring-2", card_classes)
-
-        # Co-founder credit (#2177) LinkedIn link renders. Its 44px tap target
-        # and focus ring are asserted on real geometry by the core Playwright
-        # test test_about_linkedin_mobile_tap_targets, so no class tokens here.
-        link_classes("https://linkedin.com/in/valeriia-kuka")
+        # Team card icon buttons (#2177): 44px tap target plus focus ring.
+        for href in (
+            "https://linkedin.com/in/agrigorev",
+            "https://linkedin.com/in/valeriia-kuka",
+        ):
+            card_classes = link_classes(href)
+            self.assertIn("h-11", card_classes)
+            self.assertIn("w-11", card_classes)
+            self.assertIn("items-center", card_classes)
+            self.assertIn("justify-center", card_classes)
+            self.assertIn("focus-visible:ring-2", card_classes)

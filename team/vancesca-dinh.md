@@ -1,7 +1,6 @@
 ---
 name: Vancesca Dinh
 role: Teaching Assistant & Community Lead
-section: team
 order: 2
 photo: team/vancesca-dinh.jpg
 ---

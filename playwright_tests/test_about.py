@@ -34,7 +34,7 @@ class TestAboutPageBrandIcons:
         )
 
         # One LinkedIn anchor per team/*.md entry with a ``linkedin`` field
-        # (issue #2177): Alexey's card button and Valeriia's co-founder credit.
+        # (issue #2177): Alexey's and Valeriia's card buttons.
         linkedin_links = page.locator('a[aria-label="LinkedIn"]')
         assert linkedin_links.count() == 2, (
             f"Expected 2 LinkedIn links on /about, "

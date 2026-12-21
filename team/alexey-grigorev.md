@@ -1,7 +1,6 @@
 ---
 name: Alexey Grigorev
 role: Co-founder & ML Engineer
-section: team
 order: 1
 photo: alexey.png
 linkedin: https://linkedin.com/in/agrigorev

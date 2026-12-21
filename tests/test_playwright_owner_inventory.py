@@ -1944,8 +1944,8 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
 
     issue_2177_owners = frozenset({
         "playwright_tests/test_about_team_2177.py::test_header_team_link_lands_on_the_current_team",
-        "playwright_tests/test_about_team_2177.py::test_vancesca_card_shows_bio_and_initials_avatar",
-        "playwright_tests/test_about_team_2177.py::test_cofounder_is_credited_not_shown_as_active_staff",
+        "playwright_tests/test_about_team_2177.py::test_vancesca_card_shows_bio_and_photo",
+        "playwright_tests/test_about_team_2177.py::test_former_cofounder_is_listed_as_no_longer_active",
         "playwright_tests/test_about_team_2177.py::test_linkedin_links_open_in_a_new_tab",
         "playwright_tests/test_about_team_2177.py::test_reader_continues_from_team_to_membership",
         "playwright_tests/test_about_team_2177.py::test_mobile_menu_reaches_team_section",

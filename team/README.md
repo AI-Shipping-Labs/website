@@ -10,7 +10,6 @@ Each file is named after the person, for example `vancesca-dinh.md`. It has YAML
 ---
 name: Vancesca Dinh
 role: Teaching Assistant & Community Lead
-section: team
 order: 2
 photo: team/vancesca-dinh.jpg
 ---
@@ -24,11 +23,10 @@ Second bio paragraph.
 |---|---|---|---|
 | `name` | string | yes | Display name, rendered as the card heading |
 | `role` | string | yes | Role line under the name |
-| `section` | `team` or `cofounder` | yes | `team` is an active team card; `cofounder` is a compact co-founder credit |
-| `order` | integer | yes | Sort key within its section, ascending; must be unique within the section |
+| `order` | integer | yes | Sort key, ascending; must be unique |
 | `photo` | string | no | Path relative to `static/`, for example `team/vancesca-dinh.jpg` or `alexey.png` |
 | `linkedin` | URL | no | Must start with `https://`; shows a LinkedIn link |
-| `credit` | string | no | One short line, used only by `cofounder` entries |
+| `status` | string | no | Short plain-text label shown as a muted badge next to the role, for example `No longer active` |
 
 This `README.md` is documentation and is never shown as a team member.
 
@@ -41,23 +39,25 @@ This `README.md` is documentation and is never shown as a team member.
 
 Changes appear on the site after the next deploy. A push to `main` triggers the Deploy Dev workflow, which deploys both runtimes.
 
-The test `content.tests.test_team` runs in CI and checks every file here. It flags a file that cannot be parsed, is missing a required field, has an invalid `section`, a non-integer or duplicate `order`, a `linkedin` that does not start with `https://`, or a `photo` path that is absolute or contains `..`. If a malformed file reaches the site anyway, the About page skips it and still loads.
+The test `content.tests.test_team` runs in CI and checks every file here. It flags a file that cannot be parsed, is missing a required field, has a non-integer or duplicate `order`, a `linkedin` that does not start with `https://`, or a `photo` path that is absolute or contains `..`. If a malformed file reaches the site anyway, the About page skips it and still loads.
 
 ## Add a photo
 
-1. Upload a square JPEG to `static/team/<slug>.jpg`, for example `static/team/vancesca-dinh.jpg`.
+1. Upload a square JPEG to `static/team/<slug>.jpg`, for example `static/team/vancesca-dinh.jpg`. Match the other portraits: 640x640, JPEG quality about 85, no EXIF.
 2. Set `photo: team/<slug>.jpg` in your file.
 
-Vancesca's file already points at `team/vancesca-dinh.jpg`, so uploading `static/team/vancesca-dinh.jpg` is all that is needed for her photo to appear. Until a photo file exists, the card shows the person's initials instead.
+Until a photo file exists, the card shows the person's initials instead.
+
+Keep the full-size original photo in `team/originals/<slug>.jpg`, for example `team/originals/vancesca-dinh.jpg`. It is outside `static/`, so it is never published, and the loader reads only `team/*.md`, so the directory is ignored.
 
 Alexey's photo stays at `static/alexey.png` because event hosts and call hosts use the same file. Do not move or rename it.
 
 ## Add a new person
 
 1. Create `team/<first-name>-<last-name>.md` with the frontmatter above.
-2. Use `section: team` and the next free `order` number in that section.
+2. Use the next free `order` number.
 3. Optionally add a photo as described above.
 
-## Co-founder credits
+## People who are no longer active
 
-`section: cofounder` is for co-founders who are no longer on the active team. They appear below the team cards as one compact line with their name, `role`, the `credit` line, and an optional LinkedIn link. They have no photo or bio, so the body of a `cofounder` file is not shown.
+Everyone stays in the one Team list. When someone is no longer an active participant, keep their file and add `status: No longer active`. The card stays the same and shows that label next to the role. Write the parts of the bio about their AI Shipping Labs work in the past tense.

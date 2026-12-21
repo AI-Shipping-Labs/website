@@ -1,14 +1,15 @@
 """Load the About page team from one markdown file per person.
 
 Each ``team/<slug>.md`` file in the repository root holds YAML frontmatter
-(``name``, ``role``, ``section``, ``order``, optional ``photo``,
-``linkedin``, ``credit``) and a markdown bio body. ``team/README.md`` is the
+(``name``, ``role``, ``order``, optional ``photo``, ``linkedin``,
+``status``) and a markdown bio body. Only top-level ``*.md`` files are
+read, so ``team/originals/`` (full-size source photos) is ignored. ``team/README.md`` is the
 editing guide, not an entry. The files are edited directly in git; they are
 not part of content sync. See ``team/README.md``.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 import frontmatter
@@ -21,9 +22,6 @@ from content.utils.markdown import render_markdown, sanitize_html
 
 logger = logging.getLogger(__name__)
 
-TEAM_SECTION = 'team'
-COFOUNDER_SECTION = 'cofounder'
-VALID_SECTIONS = (TEAM_SECTION, COFOUNDER_SECTION)
 REQUIRED_TEXT_FIELDS = ('name', 'role')
 README_FILENAME = 'README.md'
 
@@ -37,22 +35,15 @@ class TeamEntry:
     slug: str
     name: str
     role: str
-    section: str
     order: int
     bio_html: str = ''
     photo_url: str | None = None
     linkedin: str = ''
-    credit: str = ''
+    status: str = ''
 
     @property
     def initials(self):
         return name_initials(self.name)
-
-
-@dataclass
-class Team:
-    members: list = field(default_factory=list)
-    cofounders: list = field(default_factory=list)
 
 
 def team_directory():
@@ -127,8 +118,9 @@ def _validate_metadata(metadata):
         value = metadata.get(key)
         if not isinstance(value, str) or not value.strip():
             raise TeamEntryError(f'missing required field {key!r}')
-    if metadata.get('section') not in VALID_SECTIONS:
-        raise TeamEntryError(f'section must be one of {VALID_SECTIONS}')
+    status = metadata.get('status')
+    if status is not None and not isinstance(status, str):
+        raise TeamEntryError('status must be a string')
     order = metadata.get('order')
     if isinstance(order, bool) or not isinstance(order, int):
         raise TeamEntryError('order must be an integer')
@@ -160,12 +152,11 @@ def parse_team_file(path):
         slug=path.stem,
         name=metadata['name'].strip(),
         role=metadata['role'].strip(),
-        section=metadata['section'],
         order=metadata['order'],
         bio_html=render_bio(body),
         photo_url=resolve_photo_url(str(metadata.get('photo') or '')),
         linkedin=str(metadata.get('linkedin') or ''),
-        credit=str(metadata.get('credit') or '').strip(),
+        status=(metadata.get('status') or '').strip(),
     )
 
 
@@ -174,24 +165,18 @@ def _sort_key(entry):
 
 
 def load_team(directory=None):
-    """Return the valid entries split into active members and co-founders.
+    """Return the valid team entries sorted by ``order`` then ``name``.
 
     A malformed file is skipped with a warning naming it, so one bad edit
-    never takes down ``/about``. A missing directory yields an empty team.
+    never takes down ``/about``. A missing directory yields an empty list.
     """
     if directory is None:
         directory = team_directory()
-    team = Team()
+    members = []
     for path in team_entry_files(directory):
         try:
-            entry = parse_team_file(path)
+            members.append(parse_team_file(path))
         except TeamEntryError as exc:
             logger.warning('Skipping team file %s: %s', path.name, exc)
-            continue
-        if entry.section == TEAM_SECTION:
-            team.members.append(entry)
-        else:
-            team.cofounders.append(entry)
-    team.members.sort(key=_sort_key)
-    team.cofounders.sort(key=_sort_key)
-    return team
+    members.sort(key=_sort_key)
+    return members

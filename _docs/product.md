@@ -229,7 +229,7 @@ This taxonomy is the source of truth for public navigation, page copy, and futur
 
 | Feature | URL | Description | Access | State |
 |---------|-----|-------------|--------|-------|
-| About page | `/about` | Community introduction, Team (Alexey Grigorev, Vancesca Dinh) with bios and LinkedIn links, co-founder credit for Valeriia Kuka, "Why AI Shipping Labs?" CTA. Team entries come from `team/*.md` in this repo (see `team/README.md`) | Everyone | Shipped |
+| About page | `/about` | Community introduction, Team (Alexey Grigorev, Vancesca Dinh, Valeriia Kuka) with photos, bios, and LinkedIn links; a former co-founder stays listed with a `No longer active` label, "Why AI Shipping Labs?" CTA. Team entries come from `team/*.md` in this repo (see `team/README.md`) | Everyone | Shipped |
 | Community sprints index | `/sprints` | Public discovery page for current, future, and past community sprint cohorts with tier requirements and next-step CTAs | Everyone (joining requires authentication/tier access) | Shipped |
 | Skill-gap analysis | `/skill-gap` | Pick one of five backgrounds; get strengths, ordered gaps, suggested path, timeline, and 3 platform next steps | Any signed-in member (anonymous: sign-in card) | Shipped |
 | Sitemap | `/sitemap.xml` | XML sitemap for search engines | Everyone | Shipped |

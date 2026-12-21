@@ -20728,16 +20728,24 @@
                       "email": "member@example.com",
                       "first_tracked_landing_path": "/pricing",
                       "last_tracked_pre_signup_path": "/accounts/register/",
+                      "referrer_host": "www.linkedin.com",
+                      "referrer_source": "linkedin",
                       "signed_up_at": "2026-07-09T12:00:00+00:00",
                       "signup_path": "email_password",
                       "signup_path_label": "Email + password",
+                      "signup_referrer": "https://www.linkedin.com/feed/update/123",
                       "top_categories": [
                         "Pricing"
                       ],
                       "top_categories_label": "Pricing",
                       "tracked_visit_count": 3,
                       "user_id": 42,
-                      "user_studio_url": "/studio/users/42/"
+                      "user_studio_url": "/studio/users/42/",
+                      "utm_campaign": "spring_launch",
+                      "utm_content": "",
+                      "utm_medium": "social",
+                      "utm_source": "linkedin",
+                      "utm_term": ""
                     }
                   ],
                   "window_total": 12

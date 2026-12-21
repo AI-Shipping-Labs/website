@@ -146,6 +146,12 @@ def serialize_user_state(
         "subscription_id": membership.subscription_id or "",
         "date_joined": isoformat_or_none(user.date_joined),
         "last_login": isoformat_or_none(user.last_login),
+        "signup_referrer": user.signup_referrer or "",
+        "signup_utm_source": user.signup_utm_source or "",
+        "signup_utm_medium": user.signup_utm_medium or "",
+        "signup_utm_campaign": user.signup_utm_campaign or "",
+        "signup_utm_content": user.signup_utm_content or "",
+        "signup_utm_term": user.signup_utm_term or "",
         **lifecycle_payload(user),
     }
     if not compact:

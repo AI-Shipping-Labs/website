@@ -259,13 +259,28 @@
       });
     }
 
+    var footerBody = { email: emailInput.value };
+    try {
+      var footerParams = new URLSearchParams(window.location.search || '');
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function(k) {
+        var v = (footerParams.get(k) || '').trim();
+        if (v) { footerBody[k] = v; }
+      });
+      if (document.referrer) {
+        var footerRef = new URL(document.referrer);
+        if (footerRef.hostname && footerRef.hostname !== window.location.hostname) {
+          footerBody.referrer = footerRef.origin + footerRef.pathname;
+        }
+      }
+    } catch (e) {}
+
     fetch('/api/subscribe', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-CSRFToken': csrfToken,
       },
-      body: JSON.stringify({ email: emailInput.value }),
+      body: JSON.stringify(footerBody),
     })
     .then(function(resp) { return resp.json(); })
     .then(function(data) {

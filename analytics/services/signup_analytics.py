@@ -14,6 +14,7 @@ from accounts.lifecycle import (
     derive_account_lifecycle,
 )
 from analytics.models import SIGNUP_PATH_CHOICES, CampaignVisit, UserAttribution
+from analytics.signup_context import referrer_host_and_source
 from integrations.models import UtmCampaign
 
 SIGNUP_PATH_VALUES = [value for value, _label in SIGNUP_PATH_CHOICES]
@@ -267,6 +268,30 @@ def build_signup_analytics_report(filters, *, now=None, has_referrer_data=True):
     }
 
 
+def _effective_attr_utm(attr, field):
+    value = (getattr(attr, f'first_touch_{field}', '') or '').strip()
+    if value:
+        return value
+    user = getattr(attr, 'user', None)
+    if user is None:
+        return ''
+    return (getattr(user, f'signup_{field}', '') or '').strip()
+
+
+def _effective_attr_referrer(attr):
+    host = (getattr(attr, 'first_touch_referrer_host', '') or '').strip()
+    source = (getattr(attr, 'first_touch_referrer_source', '') or '').strip()
+    if host or (source and source != 'direct'):
+        return host, source
+    user = getattr(attr, 'user', None)
+    if user is None:
+        return host, source
+    raw_ref = (getattr(user, 'signup_referrer', '') or '').strip()
+    if not raw_ref:
+        return host, source
+    return referrer_host_and_source(raw_ref)
+
+
 def actionable_source_for_attribution(
     attr,
     campaigns_by_slug,
@@ -274,7 +299,7 @@ def actionable_source_for_attribution(
     has_referrer_data=True,
 ):
     """Resolve the actionable source for one signup using the issue priority."""
-    campaign_slug = (attr.first_touch_utm_campaign or '').strip()
+    campaign_slug = _effective_attr_utm(attr, 'utm_campaign')
     campaign = getattr(attr, 'first_touch_campaign', None)
     if not campaign and campaign_slug:
         campaign = campaigns_by_slug.get(campaign_slug)
@@ -300,8 +325,8 @@ def actionable_source_for_attribution(
             'has_campaign': False,
         }
 
-    source = (attr.first_touch_utm_source or '').strip()
-    medium = (attr.first_touch_utm_medium or '').strip()
+    source = _effective_attr_utm(attr, 'utm_source')
+    medium = _effective_attr_utm(attr, 'utm_medium')
     if source or medium:
         if source and medium:
             label = f'{source} / {medium}'
@@ -318,10 +343,7 @@ def actionable_source_for_attribution(
         }
 
     if has_referrer_data:
-        host = (getattr(attr, 'first_touch_referrer_host', '') or '').strip()
-        referrer_source = (
-            getattr(attr, 'first_touch_referrer_source', '') or ''
-        ).strip()
+        host, referrer_source = _effective_attr_referrer(attr)
         if host or (referrer_source and referrer_source != 'direct'):
             label = _referrer_label(attr, host, referrer_source)
             return {
@@ -730,11 +752,21 @@ def _serialize_lifecycle_row(row):
 
 
 def _serialize_recent_signup(attr):
+    user = attr.user if attr.user_id and attr.user else None
+    ref_host, ref_source = _effective_attr_referrer(attr)
     return {
         'user_id': attr.user_id,
-        'email': attr.user.email if attr.user_id and attr.user else '',
+        'email': user.email if user else '',
         'user_studio_url': f'/studio/users/{attr.user_id}/' if attr.user_id else '',
         'actionable_source': attr.actionable_source,
+        'signup_referrer': (user.signup_referrer or '') if user else '',
+        'utm_source': _effective_attr_utm(attr, 'utm_source'),
+        'utm_medium': _effective_attr_utm(attr, 'utm_medium'),
+        'utm_campaign': _effective_attr_utm(attr, 'utm_campaign'),
+        'utm_content': _effective_attr_utm(attr, 'utm_content'),
+        'utm_term': _effective_attr_utm(attr, 'utm_term'),
+        'referrer_host': ref_host,
+        'referrer_source': ref_source,
         'first_tracked_landing_path': attr.first_tracked_landing_path,
         'last_tracked_pre_signup_path': attr.last_tracked_pre_signup_path,
         'tracked_visit_count': attr.tracked_visit_count,

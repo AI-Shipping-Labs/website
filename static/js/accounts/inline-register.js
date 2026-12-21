@@ -62,13 +62,21 @@
       });
     }
 
+    var registerPayload = { email: email, password: password, next: authNextUrl };
+    if (window.authHelpers && typeof window.authHelpers.collectSignupAttribution === 'function') {
+      var attr = window.authHelpers.collectSignupAttribution();
+      Object.keys(attr).forEach(function (key) {
+        registerPayload[key] = attr[key];
+      });
+    }
+
     fetch('/api/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-CSRFToken': window.authHelpers.getCsrfToken(),
       },
-      body: JSON.stringify({ email: email, password: password, next: authNextUrl }),
+      body: JSON.stringify(registerPayload),
     })
       .then(window.authHelpers.parseJsonResponse)
       .then(function (result) {

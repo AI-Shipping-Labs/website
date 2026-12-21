@@ -94,6 +94,24 @@ opens with a dangling "or" that refers to nothing.
           return;
         }
 
+        try {
+          var oauthUrl = new URL(href, window.location.origin);
+          var pageParams = new URLSearchParams(window.location.search || '');
+          ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function(k) {
+            var v = (pageParams.get(k) || '').trim();
+            if (v && !oauthUrl.searchParams.has(k)) {
+              oauthUrl.searchParams.set(k, v);
+            }
+          });
+          if (document.referrer && !oauthUrl.searchParams.has('referrer')) {
+            var oauthRef = new URL(document.referrer);
+            if (oauthRef.hostname && oauthRef.hostname !== window.location.hostname) {
+              oauthUrl.searchParams.set('referrer', oauthRef.origin + oauthRef.pathname);
+            }
+          }
+          href = oauthUrl.pathname + oauthUrl.search;
+        } catch (e) {}
+
         event.preventDefault();
         var analytics = window.aslabAnalytics;
         var provider = target.dataset.gaOauthProvider || '';

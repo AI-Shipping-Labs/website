@@ -191,9 +191,7 @@ class GuestLayoutPolish1190Test(TestCase):
         self.assertIn("justify-center", card_classes)
         self.assertIn("focus-visible:ring-2", card_classes)
 
-        # Co-founder credit (#2177) is an inline text link: the design-system
-        # tap-target table exempts inline prose links from the 44px minimum,
-        # but it still keeps the focus ring.
-        credit_classes = link_classes("https://linkedin.com/in/valeriia-kuka")
-        self.assertNotIn("h-11", credit_classes)
-        self.assertIn("focus-visible:ring-2", credit_classes)
+        # Co-founder credit (#2177) LinkedIn link renders. Its 44px tap target
+        # and focus ring are asserted on real geometry by the core Playwright
+        # test test_about_linkedin_mobile_tap_targets, so no class tokens here.
+        link_classes("https://linkedin.com/in/valeriia-kuka")

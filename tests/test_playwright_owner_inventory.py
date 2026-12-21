@@ -1942,6 +1942,17 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
         "TestScenario11ProjectMentorship::test_mentorship_member_sees_review_email_cta_on_account",
     })
 
+    issue_2177_owners = frozenset({
+        "playwright_tests/test_about_team_2177.py::test_header_team_link_lands_on_the_current_team",
+        "playwright_tests/test_about_team_2177.py::test_vancesca_card_shows_bio_and_initials_avatar",
+        "playwright_tests/test_about_team_2177.py::test_cofounder_is_credited_not_shown_as_active_staff",
+        "playwright_tests/test_about_team_2177.py::test_linkedin_links_open_in_a_new_tab",
+        "playwright_tests/test_about_team_2177.py::test_reader_continues_from_team_to_membership",
+        "playwright_tests/test_about_team_2177.py::test_mobile_menu_reaches_team_section",
+        "playwright_tests/test_static_page_design_1229.py::"
+        "test_about_keeps_team_and_safe_linkedin_handoff",
+    })
+
     booking_month_end_owners = frozenset({
         "playwright_tests/test_booking_month_end_auto_advance.py::"
         "TestBookingCalendarSkipsEmptyMonths::"
@@ -2233,7 +2244,7 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             self.assertNotIn(owner, manifest["LEGACY_NON_BROWSER"])
             self.assertNotIn(owner, manifest["LEGACY_DECLARED_BROWSER"])
             self.assertIn(owner, LEGACY_NON_BROWSER_CEILING)
-        self.assertEqual(len(manifest["LEGACY_DECLARED_BROWSER"]), 2235)
+        self.assertEqual(len(manifest["LEGACY_DECLARED_BROWSER"]), 2234)
         self.assertEqual(len(manifest["LEGACY_NON_BROWSER"]), 0)
         self.assertEqual(len(LEGACY_DECLARED_BROWSER_CEILING), 2258)
         self.assertEqual(len(LEGACY_NON_BROWSER_CEILING), 81)
@@ -2301,8 +2312,8 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             declared_owners=inventory.declared_owners,
         )
 
-        self.assertEqual(inventory.item_count, 2963)
-        self.assertEqual(len(inventory.owners), 2758)
+        self.assertEqual(inventory.item_count, 2969)
+        self.assertEqual(len(inventory.owners), 2764)
         self.assertEqual(
             inventory.declared_owners,
             {self.migrated_owner, self.campaign_owner, self.tag_cache_isolation_owner}
@@ -2333,6 +2344,7 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             | self.issue_1948_owners
             | self.issue_1953_owners
             | self.mentorship_owners
+            | self.issue_2177_owners
             | self.booking_month_end_owners
             | self.issue_1959_owners
             | self.issue_1962_owners

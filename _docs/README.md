@@ -24,7 +24,7 @@ other links to it. Current code, configuration, and tests outrank any prose.
 | Linting | [`lint.md`](lint.md) |
 | Operator bring-up and Studio settings | [`configuration.md`](configuration.md), with per-integration runbooks in [`integrations/`](integrations/) |
 | Infrastructure, deploy, recovery | [`setup.md`](setup.md), [`expand-contract-releases.md`](expand-contract-releases.md), [`boot-profiling.md`](boot-profiling.md), [`coolify-networking.md`](coolify-networking.md), [`coolify-dual-deploy.md`](coolify-dual-deploy.md), [`coolify-deployment.md`](coolify-deployment.md) |
-| Content authoring and sync | [`content.md`](content.md), [`course_yaml.md`](course_yaml.md), [`content-kinds.md`](content-kinds.md), [`event-widgets.md`](event-widgets.md) |
+| Content authoring and sync | [`content.md`](content.md), [`course_yaml.md`](course_yaml.md), [`content-kinds.md`](content-kinds.md), [`event-widgets.md`](event-widgets.md); About page team bios in [`../team/README.md`](../team/README.md) (edited in this repo, not part of content sync) |
 | APIs | [`api.md`](api.md), [`api-delete-policy.md`](api-delete-policy.md), [`api-export-sprint-plans.md`](api-export-sprint-plans.md), member API in [`../docs/member-api/plans.md`](../docs/member-api/plans.md), CLI in [`../asl_cli/README.md`](../asl_cli/README.md) |
 | Operator field guides | [`studio-user-statuses.md`](studio-user-statuses.md), [`utm_links.md`](utm_links.md), [`course-db-import.md`](course-db-import.md), [`take-home-of-the-week.md`](take-home-of-the-week.md) |
 
@@ -41,7 +41,7 @@ integration runbook documents its group's keys.
 | Product decision record | `specs/` | Original requirements and decisions. Code and `product.md` describe current behavior; see [`../specs/README.md`](../specs/README.md). |
 | Role guidance | `.claude/agents/<role>.md` | Role-specific steps only; shared lifecycle and test policy link to `PROCESS.md`, `testing-guidelines.md`, and `testing-operations.md`. |
 | Skill | `.agents/skills/<name>/SKILL.md` (`.claude/skills` is a symlink); member API skill in `skills/` | Self-contained enough to execute safely: auth, production-data limits, and destructive-action guards stay at the point of use. |
-| Component reference | Next to the component (`asl_cli/README.md`, `integrations/services/ai_eval/README.md`, `docs/member-api/`) | Kept current with that component. |
+| Component reference | Next to the component (`asl_cli/README.md`, `integrations/services/ai_eval/README.md`, `docs/member-api/`, `team/README.md`) | Kept current with that component. |
 
 Excluded from this map: generated files (`static/css/tailwind.css`, `_docs/openapi.json`,
 `_docs/member-openapi.json` are regenerated, not hand-edited), and

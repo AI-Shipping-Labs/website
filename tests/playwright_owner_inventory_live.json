@@ -1462,7 +1462,6 @@
     "playwright_tests/test_stacked_headers_1278.py::test_member_dashboard_header_links_keep_destinations_and_order",
     "playwright_tests/test_stacked_headers_1278.py::test_notification_stacked_read_all_and_anonymous_guard",
     "playwright_tests/test_stacked_headers_1278.py::test_stacked_header_visual_matrix",
-    "playwright_tests/test_static_page_design_1229.py::test_about_keeps_both_founders_and_safe_linkedin_handoff",
     "playwright_tests/test_static_page_design_1229.py::test_capture_static_page_review_matrix",
     "playwright_tests/test_static_page_design_1229.py::test_footer_impressum_journey_keeps_operator_sections",
     "playwright_tests/test_static_page_design_1229.py::test_home_social_proof_leads_into_working_faq",

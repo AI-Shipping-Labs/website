@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from playwright_tests.conftest import ensure_tiers
+from scripts.browser_journey_policy import browser_journey
 
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
@@ -79,12 +80,16 @@ def test_mobile_home_footer_handles_valid_then_invalid_email(django_server, page
     assert page.url.rstrip("/") == django_server.rstrip("/")
 
 
-def test_about_keeps_both_founders_and_safe_linkedin_handoff(django_server, page):
+@browser_journey
+def test_about_keeps_team_and_safe_linkedin_handoff(django_server, page):
     response = page.goto(f"{django_server}/about", wait_until="domcontentloaded")
     assert response.status == 200
-    expect(page.get_by_role("heading", name="Founders", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Team", exact=True)).to_be_visible()
     expect(page.get_by_role("heading", name="Alexey Grigorev")).to_be_visible()
-    expect(page.get_by_role("heading", name="Valeriia Kuka")).to_be_visible()
+    expect(page.get_by_role("heading", name="Vancesca Dinh")).to_be_visible()
+    expect(page.locator('[data-testid="team-cofounder-credit"]')).to_contain_text(
+        "Valeriia Kuka"
+    )
 
     linkedin = page.locator('a[aria-label="LinkedIn"]').first
     expect(linkedin).to_have_attribute("target", "_blank")

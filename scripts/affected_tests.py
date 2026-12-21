@@ -281,6 +281,17 @@ FOCUSED_CONTRACT_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "tests.test_retire_agent_branches",
         ),
     ),
+    # About page team entries (#2177): one markdown file per person, read at
+    # request time by content/services/team.py. A bio edit is not app source
+    # and has no owning app, so without this row it would fall to unmapped.
+    (
+        "team/*",
+        (
+            "content.tests.test_team",
+            "content.tests.test_views",
+            "content.tests.test_static_page_design_1229",
+        ),
+    ),
     ("scripts/retire-agent-branches.py", ("tests.test_retire_agent_branches",)),
     ("scripts/playwright_owner_inventory.py", ("tests.test_playwright_owner_inventory",)),
     (

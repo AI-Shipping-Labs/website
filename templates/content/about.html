@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% load static %}
 {% load seo_tags %}
 {% load product_shipping %}
+{% load member_empty_state %}
 
 {% block title %}About | AI Shipping Labs{% endblock %}
-{% block meta_description %}Learn about AI Shipping Labs, its founders, and membership options for builders shipping AI projects.{% endblock %}
-{% block page_head_metadata %}{% page_seo_tags "About | AI Shipping Labs" "Learn about AI Shipping Labs, its founders, and membership options for builders shipping AI projects." "/about" %}{% endblock %}
+{% block meta_description %}Learn about AI Shipping Labs, the team behind it, and membership options for builders shipping AI projects.{% endblock %}
+{% block page_head_metadata %}{% page_seo_tags "About | AI Shipping Labs" "Learn about AI Shipping Labs, the team behind it, and membership options for builders shipping AI projects." "/about" %}{% endblock %}
 
 {% block body %}
 <main class="min-h-screen">
@@ -30,84 +30,23 @@
         </div>
       </div>
 
-      <!-- Founders Section -->
+      <!-- Team Section: one file per person under team/ (see team/README.md) -->
       <div id="team" class="mb-16 scroll-mt-24">
-        <h2 class="text-2xl font-semibold tracking-tight mb-8">Founders</h2>
+        <h2 class="text-2xl font-semibold tracking-tight mb-8">Team</h2>
 
-        <!-- Alexey Grigorev -->
-        <div class="mb-16 flex flex-col gap-8 lg:flex-row lg:gap-16">
-          <div class="flex-shrink-0">
-            <div class="h-48 w-48 rounded-2xl overflow-hidden">
-              <img src="{% static 'alexey.png' %}" alt="Alexey Grigorev" width="192" height="192" class="h-full w-full object-cover">
-            </div>
-            <div class="mt-6 flex gap-3">
-              <a href="https://linkedin.com/in/agrigorev" target="_blank" rel="noopener noreferrer"
-                 class="flex h-11 w-11 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                 aria-label="LinkedIn">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5" aria-hidden="true">
-                  <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.36V9h3.4v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/>
-                </svg>
-              </a>
-            </div>
-          </div>
-
-          <div class="flex-1">
-            <h3 class="text-2xl font-semibold tracking-tight">Alexey Grigorev</h3>
-            <p class="mt-2 text-lg text-accent">Co-founder & ML Engineer</p>
-            <div class="mt-6 space-y-4 text-muted-foreground leading-relaxed">
-              <p>
-                Software engineer and machine learning practitioner with 15+ years of experience building production ML systems.
-                I focus on practical, production-grade ML and AI systems, from early prototypes to reliable systems in production.
-              </p>
-              <p>
-                I'm the founder of DataTalks.Club, a free community that connects tens of thousands
-                of practitioners worldwide, and the creator of the Zoomcamp series, free, code-first
-                programs that have reached 100,000+ learners globally.
-              </p>
-              <p>
-                At AI Shipping Labs, I'm building the kind of environment that would have accelerated my own career growth.
-                After years of teaching at scale, I wanted something more focused: a space for action-oriented builders who
-                want to turn AI ideas into real projects. The community gives members the structure, accountability, and peer
-                support to ship practical AI products consistently, even alongside their main jobs.
-              </p>
-            </div>
-          </div>
+        {% if team_members or cofounder_credits %}
+        {% for member in team_members %}
+        <div{% if not forloop.first %} class="mt-16"{% endif %}>
+          {% include "content/_team_member_card.html" with member=member %}
         </div>
+        {% endfor %}
 
-        <!-- Valeriia Kuka -->
-        <div class="flex flex-col gap-8 lg:flex-row lg:gap-16">
-          <div class="flex-shrink-0">
-            <div class="h-48 w-48 rounded-2xl overflow-hidden">
-              <img src="{% static 'valeriia.png' %}" alt="Valeriia Kuka" width="192" height="192" class="h-full w-full object-cover">
-            </div>
-            <div class="mt-6 flex gap-3">
-              <a href="https://linkedin.com/in/valeriia-kuka" target="_blank" rel="noopener noreferrer"
-                 class="flex h-11 w-11 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                 aria-label="LinkedIn">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5" aria-hidden="true">
-                  <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.36V9h3.4v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/>
-                </svg>
-              </a>
-            </div>
-          </div>
-
-          <div class="flex-1">
-            <h3 class="text-2xl font-semibold tracking-tight">Valeriia Kuka</h3>
-            <p class="mt-2 text-lg text-accent">Co-founder & Content Strategist (currently inactive)</p>
-            <div class="mt-6 space-y-4 text-muted-foreground leading-relaxed">
-              <p>
-                Content strategist and technical writer specializing in AI/ML education. I focus on making complex
-                technical concepts accessible and helping builders learn through clear, practical content.
-              </p>
-              <p>
-                At AI Shipping Labs, I work alongside Alexey to shape the community's content strategy and member experience.
-                I ensure that motivated learners have the resources, frameworks, and clear direction they need to make
-                consistent progress on their AI projects. My goal is to help builders bridge the gap from ideas to
-                shipped products by providing structure and removing friction from the learning-by-doing process.
-              </p>
-            </div>
-          </div>
-        </div>
+        {% if cofounder_credits %}
+        {% include "content/_team_cofounder_credits.html" with cofounder_credits=cofounder_credits %}
+        {% endif %}
+        {% else %}
+        {% member_empty_state title="Team details are coming soon." body="Check back soon to meet the people behind AI Shipping Labs." icon="users" testid="team-empty-state" %}
+        {% endif %}
       </div>
 
       {% product_shipping_course_block placement="about" %}

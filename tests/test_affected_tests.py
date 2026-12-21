@@ -2415,6 +2415,13 @@ class AgentTreeSpellingTest(SimpleTestCase):
 
 @tag("core")
 class ContractPathTest(SimpleTestCase):
+    def test_team_bio_files_select_the_about_team_tests(self):
+        for path in ("team/vancesca-dinh.md", "team/README.md"):
+            with self.subTest(path=path):
+                plan = plan_for([path])
+                self.assertIn("content.tests.test_team", plan.django_labels)
+                self.assertEqual(plan.unmapped, [])
+
     def test_focused_contracts_target_exact_django_test_modules(self):
         for glob, labels in FOCUSED_CONTRACT_PATHS:
             with self.subTest(glob=glob):

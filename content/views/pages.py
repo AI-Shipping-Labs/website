@@ -33,6 +33,9 @@ from content.utils.tags import (
     filter_items_by_tags,
     resolve_bounded_selected_tags,
 )
+
+# Re-exported so ``content.urls`` keeps importing ``about`` from this module.
+from content.views.about import about  # noqa: F401
 from events.models.event import PUBLIC_EVENT_STATUSES
 from plans.models import Plan, Sprint, SprintEnrollment
 
@@ -300,12 +303,6 @@ def _build_sprints_index_sections(user):
         for key, label, empty_message, section_sprints in section_defs
     ]
     return sections, list(plans_by_sprint.values()), enrollments
-
-
-@cache_anonymous_page()
-def about(request):
-    """About page."""
-    return render(request, 'content/about.html')
 
 
 def activities(request):

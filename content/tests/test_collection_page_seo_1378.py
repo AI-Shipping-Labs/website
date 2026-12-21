@@ -65,7 +65,7 @@ class CollectionPageMetadataTest(TestCase):
     ROUTES = {
         '/about': (
             'About | AI Shipping Labs',
-            'Learn about AI Shipping Labs, its founders, and membership '
+            'Learn about AI Shipping Labs, the team behind it, and membership '
             'options for builders shipping AI projects.',
         ),
         '/blog': (

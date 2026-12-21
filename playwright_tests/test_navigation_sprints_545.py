@@ -209,6 +209,7 @@ def test_learning_dropdown_lists_current_learning_destinations(django_server, pa
         "nav-learning-link-workshops",
         "nav-learning-link-learning-paths",
         "nav-learning-link-interview",
+        "nav-learning-link-buildcamp",
     ]
 
     # Verify the Learning Paths label is plural even though the route is singular.
@@ -398,6 +399,7 @@ def test_mobile_learning_accordion_lists_current_destinations(django_server, bro
         "mobile-nav-learning-link-workshops",
         "mobile-nav-learning-link-learning-paths",
         "mobile-nav-learning-link-interview",
+        "mobile-nav-learning-link-buildcamp",
     ]
     learning_link = page.get_by_test_id("mobile-nav-learning-link-learning-paths")
     assert learning_link.inner_text().strip() == "Learning Paths"
@@ -509,6 +511,7 @@ def test_mobile_320px_has_no_horizontal_overflow(django_server, browser):
         "mobile-nav-community-link-sprints",
         "mobile-nav-learning-link-courses",
         "mobile-nav-learning-link-interview",
+        "mobile-nav-learning-link-buildcamp",
     ]:
         link = page.get_by_test_id(test_id)
         link.scroll_into_view_if_needed()

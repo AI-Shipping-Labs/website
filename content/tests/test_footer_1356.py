@@ -131,6 +131,7 @@ class FooterInformationArchitectureTest(TestCase):
         self.assertIn('href="/workshops"', col)
         self.assertIn('href="/learning-path/ai-engineer"', col)
         self.assertIn('href="/interview"', col)
+        self.assertIn('href="/courses/ai-buildcamp"', col)
 
     def test_downloadables_conditional_on_published_downloads(self):
         set_published_downloads_nav_available(False)

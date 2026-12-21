@@ -36,6 +36,7 @@ LEARNING_LINKS = [
     ('Workshops', '/workshops'),
     ('Learning Paths', '/learning-path/ai-engineer'),
     ('Interview Prep', '/interview'),
+    ('AI Engineering Buildcamp', '/courses/ai-buildcamp'),
 ]
 
 
@@ -166,6 +167,7 @@ class HeaderTextNavigationIssue580Test(TestCase):
                 'nav-learning-link-workshops',
                 'nav-learning-link-learning-paths',
                 'nav-learning-link-interview',
+                'nav-learning-link-buildcamp',
             ],
         )
         for label, href in LEARNING_LINKS:
@@ -222,12 +224,13 @@ class HeaderTextNavigationIssue580Test(TestCase):
             mobile_learning,
         )
         self.assertEqual(
-            mobile_learning_link_ids[:4],
+            mobile_learning_link_ids[:5],
             [
                 'mobile-nav-learning-link-courses',
                 'mobile-nav-learning-link-workshops',
                 'mobile-nav-learning-link-learning-paths',
                 'mobile-nav-learning-link-interview',
+                'mobile-nav-learning-link-buildcamp',
             ],
         )
         self.assertNotIn('Past Recordings', mobile_section)

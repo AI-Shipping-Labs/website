@@ -278,6 +278,11 @@ def _build_primary_nav(
             'slug': 'learning-paths',
         },
         {'label': 'Interview Prep', 'href': '/interview', 'slug': 'interview'},
+        {
+            'label': 'AI Engineering Buildcamp',
+            'href': '/courses/ai-buildcamp',
+            'slug': 'buildcamp',
+        },
     ]
     if has_published_downloads:
         learning_items.append(

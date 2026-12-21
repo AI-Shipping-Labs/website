@@ -13,13 +13,18 @@ from content.knowledge_base_urls import page_url
 from content.models import (
     Article,
     Course,
-    Download,
     MarketingPage,
     Project,
     Tutorial,
     Workshop,
 )
-from content.utils.tags import collect_tag_names
+from content.student_projects import (
+    LEGACY_COHORT_1_PROJECT_SLUGS,
+    STUDENT_PROJECTS,
+    filter_opted_out_projects,
+    get_student_project,
+)
+from content.student_projects.visibility import opted_out_repo_urls
 from events.models import Event
 from topics.models import STATUS_PUBLISHED, TopicPage
 
@@ -59,13 +64,17 @@ class CourseSitemap(Sitemap):
 
 
 class EventSitemap(Sitemap):
-    """Sitemap for all non-draft events."""
+    """Sitemap for event detail pages reachable by anonymous visitors."""
     changefreq = 'daily'
     priority = 0.7
 
     def items(self):
         return Event.objects.exclude(
             status='draft',
+        ).exclude(
+            status='cancelled', published=False,
+        ).exclude(
+            event_series__visibility='hidden',
         ).order_by('-start_datetime')
 
     def lastmod(self, obj):
@@ -81,15 +90,19 @@ class ProjectSitemap(Sitemap):
     priority = 0.6
 
     def items(self):
-        return Project.objects.filter(
-            published=True,
-            required_level=0,
-        ).order_by('-date')
+        projects = Project.objects.filter(published=True, required_level=0)
+        visible_showcase_slugs = {
+            project.slug for project in filter_opted_out_projects(STUDENT_PROJECTS, opted_out_repo_urls())
+        }
+        hidden_redirect_slugs = set(LEGACY_COHORT_1_PROJECT_SLUGS) - visible_showcase_slugs
+        return projects.exclude(slug__in=hidden_redirect_slugs).order_by('-date')
 
     def lastmod(self, obj):
         return obj.updated_at
 
     def location(self, obj):
+        if obj.slug in LEGACY_COHORT_1_PROJECT_SLUGS:
+            return get_student_project(obj.slug).get_absolute_url()
         return obj.get_absolute_url()
 
 
@@ -214,7 +227,7 @@ class StaticViewSitemap(Sitemap):
             'tutorials_list',
             'workshops_list',
             'collection_list',
-            'tags_index',
+            'faq',
             # Issue #1712: the company-interviews list is open; the gated
             # /interview/companies/<slug> detail pages stay out (open-only
             # sitemap convention; #1723 owns the gated-URL policy).
@@ -226,36 +239,6 @@ class StaticViewSitemap(Sitemap):
 
     def location(self, item):
         return reverse(item)
-
-
-TAG_CONTENT_CONFIGS = (
-    (Article, {'published': True}),
-    (Project, {'published': True}),
-    (Tutorial, {'published': True}),
-    (Course, {'status': 'published'}),
-    (Download, {'published': True}),
-    (Event, {}),
-)
-
-
-def _collect_all_tags():
-    """Collect all unique tags from all published content types.
-
-    Returns a sorted list of unique tag strings.
-    """
-    return sorted(set(collect_tag_names(TAG_CONTENT_CONFIGS)))
-
-
-class TagSitemap(Sitemap):
-    """Sitemap for individual tag pages (/tags/{tag})."""
-    changefreq = 'weekly'
-    priority = 0.4
-
-    def items(self):
-        return _collect_all_tags()
-
-    def location(self, item):
-        return reverse('tags_detail', kwargs={'tag': item})
 
 
 # Collected sitemaps dict for use in urls.py
@@ -272,6 +255,5 @@ sitemaps = {
     'wiki_pages': WikiPageSitemap,
     'docs_pages': DocsPageSitemap,
     'topics': TopicsSitemap,
-    'tags': TagSitemap,
     'static': StaticViewSitemap,
 }

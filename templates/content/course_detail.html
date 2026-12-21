@@ -6,6 +6,7 @@
 {% load teaser_tags %}
 {% load accounts_extras %}
 {% load course_landing_tags %}
+{% load learning_links %}
 
 {% block title %}{{ course.title }} | AI Shipping Labs{% endblock %}
 {% block meta_description %}{% seo_description course %}{% endblock %}
@@ -63,6 +64,17 @@
       {% include "content/course_landing/_final_cta.html" %}
 
       {% include "content/course_landing/_next_step.html" with next_step=landing_next_step %}
+
+      {% if course|has_zoomcamp_course_link %}
+        {% include "includes/llm_zoomcamp_link.html" %}
+      {% endif %}
+
+      {% if course.slug == "aihero" %}
+      <section class="mt-12 border-t border-border pt-6" aria-labelledby="aihero-buildcamp-heading">
+        <h2 id="aihero-buildcamp-heading" class="text-2xl font-semibold tracking-tight">Continue learning in a live cohort</h2>
+        <p class="mt-2 text-muted-foreground">Go deeper into retrieval, evaluation, and agents in the <a href="{% url 'course_detail' slug='ai-buildcamp' %}" class="font-medium text-accent underline">AI Engineering Buildcamp: the full cohort</a>.</p>
+      </section>
+      {% endif %}
     </div>
   </article>
 </main>

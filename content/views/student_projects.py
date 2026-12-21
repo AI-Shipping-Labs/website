@@ -1,10 +1,8 @@
 """Public showcase pages for student capstone projects."""
-from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import render
 from django.templatetags.static import static
 
-from content.models.peer_review import ProjectSubmission
 from content.student_projects import (
     COHORT_NAME,
     COURSE_NAME,
@@ -16,6 +14,7 @@ from content.student_projects import (
     get_student_project,
     normalize_repo_url,
 )
+from content.student_projects.visibility import opted_out_repo_urls
 from integrations.config import site_base_url
 
 _COURSE_CONTEXT = {
@@ -57,29 +56,9 @@ def _badge_context(project):
     }
 
 
-def _opted_out_repo_urls():
-    """Normalized repository keys whose latest learner submission opted out."""
-    rows = ProjectSubmission.objects.filter(
-        Q(publish_opted_out_at__isnull=False)
-        | Q(publish_consent=True, publish_consent_at__isnull=False),
-    ).order_by('submitted_at', 'pk').values_list(
-        'project_url', 'publish_consent', 'publish_opted_out_at',
-    )
-    opted_out = set()
-    for project_url, publish_consent, publish_opted_out_at in rows:
-        repo_key = normalize_repo_url(project_url)
-        if not repo_key:
-            continue
-        if publish_consent:
-            opted_out.discard(repo_key)
-        elif publish_opted_out_at is not None:
-            opted_out.add(repo_key)
-    return opted_out
-
-
 def student_projects_list(request):
     visible_projects = filter_opted_out_projects(
-        STUDENT_PROJECTS, _opted_out_repo_urls(),
+        STUDENT_PROJECTS, opted_out_repo_urls(),
     )
     return render(request, 'content/student_projects_list.html', {
         'projects': visible_projects,
@@ -92,7 +71,7 @@ def student_project_detail(request, slug):
     project = get_student_project(slug)
     if project is None:
         raise Http404('Student project not found')
-    opted_out = _opted_out_repo_urls()
+    opted_out = opted_out_repo_urls()
     repo_key = normalize_repo_url(project.repo_url)
     if repo_key and repo_key in opted_out:
         raise Http404('Student project not found')

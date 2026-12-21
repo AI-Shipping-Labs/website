@@ -112,12 +112,6 @@ NEW_TEMPLATES = (
     'product_shipping_hub.html', '_product_shipping_course_block.html', '_product_shipping_link.html',
 )
 LINK_LABEL = 'See the Product Shipping with AI course'
-HOME_BLOCK = (
-    'Course',
-    'Build and launch a product with an AI coding assistant',
-    'Product Shipping with AI is a live cohort course by Alexey Grigorev. It runs from 11 January to '
-    '21 March 2027 and has 20 places by application.',
-)
 ABOUT_BLOCK = (
     'Product Shipping with AI',
     'This live cohort course on building and launching a product with an AI coding assistant is run by '
@@ -475,20 +469,6 @@ class ProductShippingSeoTest(_PageTestCase):
 
 
 class ProductShippingEntryPointTest(_TwoOpenArticlesMixin, _PageTestCase):
-    def test_homepage_block_links_to_the_hub_after_workshops(self):
-        html = _html(self.get_page('/'))
-        block = _fragment(html, 'product-shipping-course-block')
-        self.assertEqual(_text(_fragment(block, 'product-shipping-course-link')), LINK_LABEL)
-        eyebrow, heading, body = HOME_BLOCK
-        self.assertEqual(_text(re.search(r'<p\b[^>]*>.*?</p>', block, re.DOTALL).group(0)), eyebrow)
-        self.assertEqual(_text(re.search(r'<h2\b[^>]*>.*?</h2>', block, re.DOTALL).group(0)), heading)
-        self.assertEqual(_text(re.search(r'</h2>\s*<p\b[^>]*>(.*?)</p>', block, re.DOTALL).group(1)), body)
-        self.assertIn(f'href="{HUB_PATH}"', block)
-        block_start = html.index('data-testid="product-shipping-course-block"')
-        self.assertLess(html.index('id="workshops"'), block_start)
-        self.assertLess(block_start, html.index('id="faq"'))
-        self.assertEqual(html.count(f'href="{HUB_PATH}"'), 1)
-
     def test_about_block_links_to_the_hub_before_the_membership_cta(self):
         html = _html(self.get_page('/about'))
         block = _fragment(html, 'product-shipping-course-block')
@@ -552,7 +532,6 @@ class ProductShippingCopyGuardTest(_TwoOpenArticlesMixin, _PageTestCase):
 
     def test_entry_point_copy_has_no_forbidden_phrases_or_punctuation(self):
         pages = (
-            ('home block', '/', 'product-shipping-course-block'),
             ('about block', '/about', 'product-shipping-course-block'),
             ('blog list link', '/blog', 'product-shipping-link'),
             ('article link', f'/blog/{self.articles[0].slug}', 'product-shipping-link'),

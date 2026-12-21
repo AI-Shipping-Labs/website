@@ -545,7 +545,7 @@ DATAOPS_API_URL = _dataops_queue_setting('DATAOPS_API_URL') or (
     'https://ops.dtcdev.click' if _dataops_queue_setting('DATAOPS_API_TOKEN') else ''
 )
 DATAOPS_API_TOKEN = _dataops_queue_setting('DATAOPS_API_TOKEN')
-SITE_DESCRIPTION = 'An invite-only community for action-oriented builders who want to turn AI ideas into real projects.'
+SITE_DESCRIPTION = 'AI Shipping Labs is an open community, free to join, for builders who want to turn AI ideas into real projects.'
 
 # Stripe payment links
 STRIPE_PAYMENT_LINKS = {

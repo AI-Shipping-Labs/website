@@ -116,14 +116,14 @@ class AboutPageSocialIconTest(TestCase):
         """LinkedIn icons on about page use h-11 w-11 (44px)."""
         response = self.client.get("/about")
         content = response.content.decode()
-        linkedin_links = re.findall(
-            r'aria-label="LinkedIn"[^>]*class="([^"]*)"', content
-        )
-        # If class comes before aria-label
-        if not linkedin_links:
-            linkedin_links = re.findall(
-                r'class="([^"]*)"[^>]*aria-label="LinkedIn"', content
-            )
+        # Match every <a> tag carrying aria-label="LinkedIn", whatever the
+        # attribute order: the team card puts class first, the co-founder
+        # credit (#2177) puts aria-label first.
+        linkedin_links = [
+            re.search(r'class="([^"]*)"', tag).group(1)
+            for tag in re.findall(r'<a\b[^>]*>', content)
+            if 'aria-label="LinkedIn"' in tag
+        ]
         self.assertTrue(len(linkedin_links) >= 2, "Expected at least 2 LinkedIn links")
         for classes in linkedin_links:
             self.assertIn("h-11", classes, "LinkedIn icon should be h-11 (44px)")

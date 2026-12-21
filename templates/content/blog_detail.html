@@ -4,7 +4,6 @@
 {% load download_tags %}
 {% load teaser_tags %}
 {% load article_images %}
-{% load product_shipping %}
 {% load tag_filters %}
 
 {% block title %}{{ article.title }} | AI Shipping Labs{% endblock %}
@@ -92,8 +91,6 @@
       {% include "content/_article_source_event.html" %}
 
       {% include "content/_related_content_rail.html" %}
-
-      {% product_shipping_link %}
     </div>
   </article>
 </main>

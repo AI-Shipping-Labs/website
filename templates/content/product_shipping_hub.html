@@ -18,15 +18,25 @@
         <h1 class="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl" style="text-wrap: balance;" data-testid="product-shipping-title">{{ hero.title }}</h1>
         <p class="mt-4 text-lg leading-relaxed text-foreground" data-testid="product-shipping-answer">{{ hero.answer }}</p>
         <p class="mt-4 text-lg leading-relaxed text-muted-foreground" data-testid="product-shipping-lead">{{ hero.lead }}</p>
+        <div class="mt-6 overflow-x-auto">
+          <table class="min-w-full divide-y divide-border text-left text-sm" data-testid="product-shipping-facts">
+            <caption class="sr-only">{{ hero.facts_caption }}</caption>
+            <tbody class="divide-y divide-border">
+              {% for fact in hero.facts %}
+              <tr>
+                <th scope="row" class="py-2.5 pr-4 align-top font-medium text-muted-foreground sm:w-48">{{ fact.label }}</th>
+                <td class="py-2.5 pl-4 align-top font-medium text-foreground">{{ fact.value }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
         <div class="mt-6">
           <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <a href="{{ hero.apply_url }}" target="_blank" rel="noopener noreferrer" class="{% button_classes 'primary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-apply-cta">{{ hero.apply_label }} <i data-lucide="external-link" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
             <a href="{{ hero.maven_url }}" target="_blank" rel="noopener noreferrer" class="{% button_classes 'secondary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-maven-cta">{{ hero.maven_label }} <i data-lucide="external-link" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
           </div>
         </div>
-        <dl class="mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2" data-testid="product-shipping-facts">
-          {% for fact in hero.facts %}<div class="flex items-baseline gap-x-1.5"><dt class="text-muted-foreground">{{ fact.label }}</dt><dd class="font-medium text-foreground">{{ fact.value }}</dd></div>{% endfor %}
-        </dl>
       </header>
 
       <div class="space-y-12">
@@ -59,32 +69,12 @@
           </ul>
         </section>
 
-        <section aria-labelledby="ps-price-heading">
-          <h2 id="ps-price-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ price.heading }}</h2>
-          {% for paragraph in price.intro %}<p class="{% if forloop.first %}mt-4{% else %}mt-2{% endif %} text-base leading-relaxed text-muted-foreground">{{ paragraph }}</p>{% endfor %}
-          <div class="mt-6 overflow-x-auto">
-            <table class="min-w-full divide-y divide-border text-left text-sm" data-testid="product-shipping-price">
-              <caption class="sr-only">{{ price.caption }}</caption>
-              <thead class="text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" class="py-3 pr-4 font-medium">{{ price.columns.route }}</th>
-                  <th scope="col" class="px-4 py-3 text-right font-medium">{{ price.columns.tuition }}</th>
-                  <th scope="col" class="py-3 pl-4 font-medium">{{ price.columns.equity }}</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-border">
-                {% for row in price.rows %}
-                <tr>
-                  <th scope="row" class="py-3 pr-4 align-top font-medium text-foreground">{{ row.route }}</th>
-                  <td class="whitespace-nowrap px-4 py-3 text-right align-top tabular-nums text-foreground">{{ row.price }}</td>
-                  <td class="py-3 pl-4 align-top text-muted-foreground">{{ row.equity }}</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          <p class="mt-3 text-sm text-muted-foreground">{{ price.currency_note }}</p>
-          {% for note in price.notes %}<p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ note }}</p>{% endfor %}
+        <section aria-labelledby="ps-outcomes-heading" data-testid="product-shipping-outcomes">
+          <h2 id="ps-outcomes-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ outcomes.heading }}</h2>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ outcomes.intro }}</p>
+          <ul class="mt-4 list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-accent">
+            {% for item in outcomes.items %}<li>{{ item }}</li>{% endfor %}
+          </ul>
         </section>
 
         <section aria-labelledby="ps-requirements-heading">
@@ -125,7 +115,30 @@
 
         <section class="rounded-lg border border-border bg-card p-5 sm:p-8" aria-labelledby="ps-closing-heading" data-testid="product-shipping-closing">
           <h2 id="ps-closing-heading" class="text-2xl font-semibold tracking-tight sm:text-3xl" style="text-wrap: balance;">{{ closing.heading }}</h2>
-          <p class="mt-3 text-base leading-relaxed text-muted-foreground">{{ closing.body }}</p>
+          {% for paragraph in price.intro %}<p class="{% if forloop.first %}mt-4{% else %}mt-2{% endif %} text-base leading-relaxed text-muted-foreground">{{ paragraph }}</p>{% endfor %}
+          <div class="mt-6 overflow-x-auto">
+            <table class="min-w-full divide-y divide-border text-left text-sm" data-testid="product-shipping-price">
+              <caption class="sr-only">{{ price.caption }}</caption>
+              <thead class="text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" class="py-3 pr-4 font-medium">{{ price.columns.route }}</th>
+                  <th scope="col" class="px-4 py-3 text-right font-medium">{{ price.columns.tuition }}</th>
+                  <th scope="col" class="py-3 pl-4 font-medium">{{ price.columns.equity }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                {% for row in price.rows %}
+                <tr>
+                  <th scope="row" class="py-3 pr-4 align-top font-medium text-foreground">{{ row.route }}</th>
+                  <td class="whitespace-nowrap px-4 py-3 text-right align-top tabular-nums text-foreground">{{ row.price }}</td>
+                  <td class="py-3 pl-4 align-top text-muted-foreground">{{ row.equity }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-3 text-sm text-muted-foreground">{{ price.currency_note }}</p>
+          {% for note in price.notes %}<p class="mt-4 text-base leading-relaxed text-muted-foreground">{{ note }}</p>{% endfor %}
           <div class="mt-6">
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <a href="{{ hero.apply_url }}" target="_blank" rel="noopener noreferrer" class="{% button_classes 'primary' size='lg' extra='w-full sm:w-auto' %}" data-testid="product-shipping-apply-cta-closing">{{ hero.apply_label }} <i data-lucide="external-link" class="h-3.5 w-3.5" aria-hidden="true"></i></a>

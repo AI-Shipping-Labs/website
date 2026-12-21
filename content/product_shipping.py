@@ -38,7 +38,6 @@ APPLY_LABEL = 'Apply for a place'
 MAVEN_URL = 'https://maven.com/alexey-grigorev/product-shipping'
 MAVEN_LABEL = 'Enroll directly on Maven'
 PROFILE_URL = 'https://maven.com/alexey-grigorev'
-COURSE_LINK_LABEL = 'See the Product Shipping with AI course'
 
 HERO = {
     'eyebrow': EYEBROW,
@@ -49,11 +48,21 @@ HERO = {
     'apply_label': APPLY_LABEL,
     'maven_url': MAVEN_URL,
     'maven_label': MAVEN_LABEL,
+    'facts_caption': 'Key facts for Product Shipping with AI Cohort 1',
     'facts': (
-        {'label': 'Dates:', 'value': '11 January to 21 March 2027'},
-        {'label': 'Live sessions:', 'value': '17:00 Europe/Berlin'},
-        {'label': 'Places:', 'value': '20, by application'},
-        {'label': 'Checkout:', 'value': 'Maven'},
+        {'label': 'Cohort', 'value': COHORT_NAME},
+        {'label': 'Dates', 'value': '11 January to 21 March 2027'},
+        {'label': 'Live sessions', 'value': 'Tuesdays 17:00 Europe/Berlin'},
+        {'label': 'Places', 'value': '20, by application'},
+        {
+            'label': 'Price',
+            'value': (
+                '$3,000 direct enrollment on Maven, or $1,599, $799 + 5% equity, '
+                'or $100 + 10% equity for selected places'
+            ),
+        },
+        {'label': 'Checkout', 'value': 'Maven'},
+        {'label': 'Materials and communication', 'value': SITE_NAME},
     ),
 }
 
@@ -128,6 +137,21 @@ OUTPUTS = {
         'A deployed product other people can try.',
         'Personal and peer feedback that you use to improve the product.',
         'A launch attempt and a decision about what to do next.',
+    ),
+}
+
+OUTCOMES = {
+    'heading': 'Outcomes',
+    'intro': (
+        'Each module ends with a concrete deliverable on your own product. '
+        'By the end of Cohort 1, you finish with five artifacts.'
+    ),
+    'items': (
+        'A short product brief with the audience, one main scenario, first-version scope, and validation criteria.',
+        'A deployed product with an accessible link, run instructions, automated checks, and a clear explanation for a new user.',
+        'A tested new version shaped by peer reviews and group office hours feedback, documented with a changelog.',
+        'Usage tracking for the main scenario, a review of errors, costs and service limits, and a launch checklist.',
+        'A launch attempt across chosen channels and a final launch report with the observed response and your next step.',
     ),
 }
 
@@ -259,35 +283,10 @@ INSTRUCTOR_SECTION = {
 }
 
 CLOSING = {
-    'heading': f'{COHORT_NAME} starts on 11 January 2027',
+    'heading': f'Enrollment: {COHORT_NAME} starts on 11 January 2027',
     'body': 'Apply for one of the 20 places, or enroll directly on Maven.',
 }
-LAST_UPDATED = {'prefix': 'Last updated ', 'iso_date': '2026-12-14', 'date': '14 December 2026'}
-
-HOME_BLOCK = {
-    'eyebrow': 'Course',
-    'heading': 'Build and launch a product with an AI coding assistant',
-    'body': (
-        'Product Shipping with AI is a live cohort course by Alexey Grigorev. It runs from 11 January to '
-        '21 March 2027 and has 20 places by application.'
-    ),
-    'link_label': COURSE_LINK_LABEL,
-}
-ABOUT_BLOCK = {
-    'heading': SHORT_NAME,
-    'body': (
-        'This live cohort course on building and launching a product with an AI coding assistant is run by '
-        'Alexey Grigorev. Checkout is on Maven, and the course materials and communication are on AI Shipping '
-        'Labs.'
-    ),
-    'link_label': COURSE_LINK_LABEL,
-}
-BLOG_LINK = {
-    'sentence': 'Alexey Grigorev also teaches a live cohort course on building and launching a product with an '
-                'AI coding assistant.',
-    'link_label': COURSE_LINK_LABEL,
-}
-BLOCKS = {'home': HOME_BLOCK, 'about': ABOUT_BLOCK}
+LAST_UPDATED = {'prefix': 'Last updated ', 'iso_date': '2026-12-21', 'date': '21 December 2026'}
 
 
 def build_hub_context():
@@ -301,6 +300,7 @@ def build_hub_context():
         'cohort': COHORT,
         'modules': MODULES,
         'outputs': OUTPUTS,
+        'outcomes': OUTCOMES,
         'price': PRICE,
         'requirements': REQUIREMENTS,
         'faq': FAQ,
@@ -308,15 +308,3 @@ def build_hub_context():
         'closing': CLOSING,
         'last_updated': LAST_UPDATED,
     }
-
-
-def course_block_context(placement):
-    """Return the course block context for the ``home`` or ``about`` placement."""
-    if placement not in BLOCKS:
-        raise ValueError(f'Unknown course block placement: {placement!r}')
-    return {'placement': placement, 'hub_url': HUB_PATH, **BLOCKS[placement]}
-
-
-def blog_link_context():
-    """Return the context of the compact course link used on the blog."""
-    return {'hub_url': HUB_PATH, **BLOG_LINK}

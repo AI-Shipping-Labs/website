@@ -35,15 +35,16 @@ LEAD = (
     'with live sessions at 17:00 Europe/Berlin. There are 20 places by application, and checkout is on Maven.'
 )
 H2_HEADINGS = (
-    'Who it is for', 'How the cohort works', 'The six modules', 'What you work on', 'Places and price',
+    'Who it is for', 'How the cohort works', 'The six modules', 'What you work on', 'Outcomes',
     'What you need to start', 'Frequently asked questions', 'Your instructor',
-    'Cohort 1 starts on 11 January 2027',
+    'Enrollment: Cohort 1 starts on 11 January 2027',
 )
 SECTION_TESTIDS = (
     'product-shipping-audience', 'product-shipping-cohort', 'product-shipping-modules',
-    'product-shipping-outputs', 'product-shipping-price', 'product-shipping-required',
-    'product-shipping-recommended', 'product-shipping-not-required', 'product-shipping-faq',
-    'product-shipping-instructor', 'product-shipping-closing', 'product-shipping-last-updated',
+    'product-shipping-outputs', 'product-shipping-outcomes', 'product-shipping-price',
+    'product-shipping-required', 'product-shipping-recommended', 'product-shipping-not-required',
+    'product-shipping-faq', 'product-shipping-instructor', 'product-shipping-closing',
+    'product-shipping-last-updated',
 )
 HERO_TESTIDS = (
     'product-shipping-title', 'product-shipping-answer', 'product-shipping-lead', 'product-shipping-facts',
@@ -51,10 +52,24 @@ HERO_TESTIDS = (
     'product-shipping-maven-cta-closing', 'product-shipping-instructor-profile',
 )
 FACTS = (
-    ('Dates:', '11 January to 21 March 2027'),
-    ('Live sessions:', '17:00 Europe/Berlin'),
-    ('Places:', '20, by application'),
-    ('Checkout:', 'Maven'),
+    ('Cohort', 'Cohort 1'),
+    ('Dates', '11 January to 21 March 2027'),
+    ('Live sessions', 'Tuesdays 17:00 Europe/Berlin'),
+    ('Places', '20, by application'),
+    (
+        'Price',
+        '$3,000 direct enrollment on Maven, or $1,599, $799 + 5% equity, '
+        'or $100 + 10% equity for selected places',
+    ),
+    ('Checkout', 'Maven'),
+    ('Materials and communication', 'AI Shipping Labs'),
+)
+OUTCOMES = (
+    'A short product brief with the audience, one main scenario, first-version scope, and validation criteria.',
+    'A deployed product with an accessible link, run instructions, automated checks, and a clear explanation for a new user.',
+    'A tested new version shaped by peer reviews and group office hours feedback, documented with a changelog.',
+    'Usage tracking for the main scenario, a review of errors, costs and service limits, and a launch checklist.',
+    'A launch attempt across chosen channels and a final launch report with the observed response and your next step.',
 )
 COHORT_STATEMENTS = (
     'Alexey reviews every submitted midterm and final project in group office hours', 'Monday 11 January',
@@ -106,18 +121,9 @@ CTA_VARIANTS = {
     'product-shipping-apply-cta-closing': 'primary',
     'product-shipping-maven-cta': 'secondary',
     'product-shipping-maven-cta-closing': 'secondary',
-    'product-shipping-course-link': 'secondary',
 }
-NEW_TEMPLATES = (
-    'product_shipping_hub.html', '_product_shipping_course_block.html', '_product_shipping_link.html',
-)
-LINK_LABEL = 'See the Product Shipping with AI course'
-ABOUT_BLOCK = (
-    'Product Shipping with AI',
-    'This live cohort course on building and launching a product with an AI coding assistant is run by '
-    'Alexey Grigorev. Checkout is on Maven, and the course materials and communication are on AI Shipping Labs.',
-)
-BLOG_SENTENCE = (
+NEW_TEMPLATES = ('product_shipping_hub.html',)
+REMOVED_BLOG_SENTENCE = (
     'Alexey Grigorev also teaches a live cohort course on building and launching a product with an AI '
     'coding assistant.'
 )
@@ -323,7 +329,12 @@ class ProductShippingHubTest(_PageTestCase):
         self.assertIn('data-testid="product-shipping-answer"', first_paragraphs[0])
         self.assertIn('data-testid="product-shipping-lead"', first_paragraphs[1])
         facts = _fragment(html, 'product-shipping-facts')
-        pairs = re.findall(r'<dt\b[^>]*>(.*?)</dt>\s*<dd\b[^>]*>(.*?)</dd>', facts)
+        self.assertTrue(facts.startswith('<table'))
+        self.assertLess(html.index('data-testid="product-shipping-lead"'),
+                        html.index('data-testid="product-shipping-facts"'))
+        self.assertLess(html.index('data-testid="product-shipping-facts"'),
+                        html.index('data-testid="product-shipping-apply-cta"'))
+        pairs = re.findall(r'<th scope="row"[^>]*>(.*?)</th>\s*<td[^>]*>(.*?)</td>', facts, re.DOTALL)
         self.assertEqual([(_text(label), _text(value)) for label, value in pairs], list(FACTS))
 
     def test_page_lists_every_section_in_order(self):
@@ -350,17 +361,28 @@ class ProductShippingHubTest(_PageTestCase):
         items = re.findall(r'<li\b[^>]*>(.*?)</li>', modules)
         self.assertEqual([_text(item) for item in items], list(MODULES))
 
-    def test_price_table_shows_all_four_routes_with_equity_terms(self):
+    def test_outcomes_section_follows_what_you_work_on(self):
         html = _html(self.get_page(HUB_PATH))
-        rows = re.findall(r'<th scope="row"[^>]*>.*?</tr>', _fragment(html, 'product-shipping-price'), re.DOTALL)
+        self.assertLess(html.index('data-testid="product-shipping-outputs"'),
+                        html.index('data-testid="product-shipping-outcomes"'))
+        outcomes = _fragment(html, 'product-shipping-outcomes')
+        items = re.findall(r'<li\b[^>]*>(.*?)</li>', outcomes)
+        self.assertEqual([_text(item) for item in items], list(OUTCOMES))
+
+    def test_closing_enrollment_block_combines_price_table_and_ctas(self):
+        html = _html(self.get_page(HUB_PATH))
+        closing = _fragment(html, 'product-shipping-closing')
+        rows = re.findall(r'<th scope="row"[^>]*>.*?</tr>', _fragment(closing, 'product-shipping-price'), re.DOTALL)
         self.assertEqual(len(rows), len(PRICE_ROWS))
         for (route, price, equity), row in zip(PRICE_ROWS, rows):
             with self.subTest(route=route):
                 for expected in (route, price, equity):
                     self.assertIn(expected, _text(row))
-        text = _text(_enclosing_section(html, 'product-shipping-price'))
+        text = _text(closing)
         self.assertIn('within 12 months after finishing', text)
         self.assertIn('no equity is owed', text)
+        self.assertIn('data-testid="product-shipping-apply-cta-closing"', closing)
+        self.assertIn('data-testid="product-shipping-maven-cta-closing"', closing)
 
     def test_requirements_keep_not_required_items_out_of_the_required_list(self):
         html = _html(self.get_page(HUB_PATH))
@@ -409,8 +431,8 @@ class ProductShippingHubTest(_PageTestCase):
 
     def test_page_shows_the_last_updated_date(self):
         updated = _fragment(_html(self.get_page(HUB_PATH)), 'product-shipping-last-updated')
-        self.assertEqual(_text(updated), 'Last updated 14 December 2026')
-        self.assertIn('<time datetime="2026-12-14">', updated)
+        self.assertEqual(_text(updated), 'Last updated 21 December 2026')
+        self.assertIn('<time datetime="2026-12-21">', updated)
 
     def test_ctas_use_the_button_owner(self):
         source = '\n'.join(_template_source(name) for name in NEW_TEMPLATES)
@@ -468,35 +490,28 @@ class ProductShippingSeoTest(_PageTestCase):
         self.assertNotContains(response, 'FAQPage')
 
 
-class ProductShippingEntryPointTest(_TwoOpenArticlesMixin, _PageTestCase):
-    def test_about_block_links_to_the_hub_before_the_membership_cta(self):
+class ProductShippingRemovedPlacementsTest(_TwoOpenArticlesMixin, _PageTestCase):
+    def test_about_page_has_no_product_shipping_section(self):
         html = _html(self.get_page('/about'))
-        block = _fragment(html, 'product-shipping-course-block')
-        self.assertEqual(_text(_fragment(block, 'product-shipping-course-link')), LINK_LABEL)
-        heading, body = ABOUT_BLOCK
-        self.assertEqual(_text(re.search(r'<h2\b[^>]*>.*?</h2>', block, re.DOTALL).group(0)), heading)
-        self.assertEqual(_text(re.search(r'</h2>\s*<p\b[^>]*>(.*?)</p>', block, re.DOTALL).group(1)), body)
-        block_start = html.index('data-testid="product-shipping-course-block"')
-        self.assertLess(html.index('id="team"'), block_start)
-        self.assertLess(block_start, html.index('data-testid="about-pricing-cta"'))
-        self.assertEqual(html.count(f'href="{HUB_PATH}"'), 1)
+        self.assertNotIn('data-testid="product-shipping-course-block"', html)
+        self.assertNotIn(HUB_PATH, html)
+        self.assertNotIn('Product Shipping with AI', html)
+        self.assertIn('id="team"', html)
+        self.assertIn('data-testid="about-pricing-cta"', html)
 
-    def test_blog_list_ends_with_the_hub_link(self):
-        html = _html(self.get_page('/blog'))
-        link = _fragment(html, 'product-shipping-link')
-        self.assertEqual(_text(link), f'{BLOG_SENTENCE} {LINK_LABEL}')
-        self.assertIn(f'href="{HUB_PATH}"', link)
-        self.assertLess(html.rindex('data-testid="blog-card"'), html.index('data-testid="product-shipping-link"'))
-        empty = _html(self.get_page('/blog?tag=no-such-tag'))
-        self.assertEqual(empty.count('data-testid="product-shipping-link"'), 1)
-        self.assertLess(empty.index('data-testid="member-empty-state"'),
-                        empty.index('data-testid="product-shipping-link"'))
+    def test_blog_list_has_no_product_shipping_byline_block(self):
+        for path in ('/blog', '/blog?tag=no-such-tag'):
+            with self.subTest(path=path):
+                html = _html(self.get_page(path))
+                self.assertNotIn('data-testid="product-shipping-link"', html)
+                self.assertNotIn(REMOVED_BLOG_SENTENCE, html)
+                self.assertNotIn(HUB_PATH, html)
 
-    def test_blog_article_shows_the_hub_link_after_the_related_rail(self):
+    def test_blog_article_has_no_product_shipping_byline_block(self):
         html = _html(self.get_page(f'/blog/{self.articles[0].slug}'))
-        self.assertEqual(html.count(f'href="{HUB_PATH}"'), 1)
-        self.assertLess(html.index('data-testid="related-content-rail"'),
-                        html.index('data-testid="product-shipping-link"'))
+        self.assertNotIn('data-testid="product-shipping-link"', html)
+        self.assertNotIn(REMOVED_BLOG_SENTENCE, html)
+        self.assertNotIn(HUB_PATH, html)
 
 
 class ProductShippingCopyGuardTest(_TwoOpenArticlesMixin, _PageTestCase):
@@ -529,13 +544,3 @@ class ProductShippingCopyGuardTest(_TwoOpenArticlesMixin, _PageTestCase):
             for text in texts:
                 with self.subTest(heading=heading, text=text):
                     self.assertNotIn('?', text)
-
-    def test_entry_point_copy_has_no_forbidden_phrases_or_punctuation(self):
-        pages = (
-            ('about block', '/about', 'product-shipping-course-block'),
-            ('blog list link', '/blog', 'product-shipping-link'),
-            ('article link', f'/blog/{self.articles[0].slug}', 'product-shipping-link'),
-        )
-        for label, path, testid in pages:
-            with self.subTest(fragment=label):
-                self.assert_clean_copy(label, _fragment(_html(self.get_page(path)), testid))

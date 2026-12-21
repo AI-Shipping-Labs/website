@@ -11,7 +11,7 @@ no photo, no ``h3``, one row per person.
     <span class="font-medium text-foreground">{{ credit.name }}</span>, {{ credit.role }}.{% if credit.credit %} {{ credit.credit }}{% endif %}
     {% if credit.linkedin %}
     <a href="{{ credit.linkedin }}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"
-       class="ml-1 inline-flex items-center gap-1 font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+       class="ml-1 inline-flex min-h-11 min-w-11 items-center gap-1 align-middle font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background">
       {% include "content/_icon_linkedin.html" with css="h-3.5 w-3.5 flex-shrink-0" %}
       LinkedIn
     </a>

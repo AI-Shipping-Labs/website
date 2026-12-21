@@ -13,31 +13,31 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='user',
             name='signup_referrer',
-            field=models.CharField(blank=True, default='', help_text='External HTTP referrer URL or host captured at signup time.', max_length=500),
+            field=models.CharField(blank=True, db_default='', default='', help_text='External HTTP referrer URL or host captured at signup time.', max_length=500),
         ),
         migrations.AddField(
             model_name='user',
             name='signup_utm_campaign',
-            field=models.CharField(blank=True, db_index=True, default='', help_text='UTM campaign captured at signup time.', max_length=255),
+            field=models.CharField(blank=True, db_default='', db_index=True, default='', help_text='UTM campaign captured at signup time.', max_length=255),
         ),
         migrations.AddField(
             model_name='user',
             name='signup_utm_content',
-            field=models.CharField(blank=True, default='', help_text='UTM content captured at signup time.', max_length=255),
+            field=models.CharField(blank=True, db_default='', default='', help_text='UTM content captured at signup time.', max_length=255),
         ),
         migrations.AddField(
             model_name='user',
             name='signup_utm_medium',
-            field=models.CharField(blank=True, default='', help_text='UTM medium captured at signup time.', max_length=255),
+            field=models.CharField(blank=True, db_default='', default='', help_text='UTM medium captured at signup time.', max_length=255),
         ),
         migrations.AddField(
             model_name='user',
             name='signup_utm_source',
-            field=models.CharField(blank=True, db_index=True, default='', help_text='UTM source captured at signup time.', max_length=255),
+            field=models.CharField(blank=True, db_default='', db_index=True, default='', help_text='UTM source captured at signup time.', max_length=255),
         ),
         migrations.AddField(
             model_name='user',
             name='signup_utm_term',
-            field=models.CharField(blank=True, default='', help_text='UTM term captured at signup time.', max_length=255),
+            field=models.CharField(blank=True, db_default='', default='', help_text='UTM term captured at signup time.', max_length=255),
         ),
     ]

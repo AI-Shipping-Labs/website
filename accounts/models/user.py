@@ -344,12 +344,14 @@ class User(AbstractUser):
         max_length=500,
         blank=True,
         default="",
+        db_default="",
         help_text="External HTTP referrer URL or host captured at signup time.",
     )
     signup_utm_source = models.CharField(
         max_length=255,
         blank=True,
         default="",
+        db_default="",
         db_index=True,
         help_text="UTM source captured at signup time.",
     )
@@ -357,12 +359,14 @@ class User(AbstractUser):
         max_length=255,
         blank=True,
         default="",
+        db_default="",
         help_text="UTM medium captured at signup time.",
     )
     signup_utm_campaign = models.CharField(
         max_length=255,
         blank=True,
         default="",
+        db_default="",
         db_index=True,
         help_text="UTM campaign captured at signup time.",
     )
@@ -370,12 +374,14 @@ class User(AbstractUser):
         max_length=255,
         blank=True,
         default="",
+        db_default="",
         help_text="UTM content captured at signup time.",
     )
     signup_utm_term = models.CharField(
         max_length=255,
         blank=True,
         default="",
+        db_default="",
         help_text="UTM term captured at signup time.",
     )
     # Flips True the first time the user does a platform action

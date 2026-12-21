@@ -63,6 +63,19 @@ function handleSubscribeForm(event, form) {
   if (redirectTo) {
     body.redirect_to = redirectTo;
   }
+  try {
+    var sp = new URLSearchParams(window.location.search || '');
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function(k) {
+      var v = (sp.get(k) || '').trim();
+      if (v) { body[k] = v; }
+    });
+    if (document.referrer) {
+      var refUrl = new URL(document.referrer);
+      if (refUrl.hostname && refUrl.hostname !== window.location.hostname) {
+        body.referrer = refUrl.origin + refUrl.pathname;
+      }
+    }
+  } catch (e) {}
 
   var analytics = window.aslabAnalytics;
   if (analytics && typeof analytics.trackSignup === 'function') {

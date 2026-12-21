@@ -46,11 +46,36 @@
     element.classList.add('hidden');
   }
 
+  function collectSignupAttribution() {
+    var result = {};
+    try {
+      var params = new URLSearchParams(window.location.search || '');
+      var keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+      for (var i = 0; i < keys.length; i++) {
+        var val = (params.get(keys[i]) || '').trim();
+        if (val) {
+          result[keys[i]] = val;
+        }
+      }
+      var ref = (document.referrer || '').trim();
+      if (ref) {
+        var refUrl = new URL(ref);
+        if (refUrl.hostname && refUrl.hostname !== window.location.hostname) {
+          result.referrer = refUrl.origin + refUrl.pathname;
+        }
+      }
+    } catch (e) {
+      // Ignore malformed URL or referrer values.
+    }
+    return result;
+  }
+
   window.authHelpers = {
     getCsrfToken: getCsrfToken,
     parseJsonResponse: parseJsonResponse,
     setPendingState: setPendingState,
     showMessage: showMessage,
     hideMessage: hideMessage,
+    collectSignupAttribution: collectSignupAttribution,
   };
 })();

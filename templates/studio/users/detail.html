@@ -360,6 +360,20 @@
               data-signup-source="{{ detail_user.signup_source }}">{{ detail_user.get_signup_source_display }}</span>
       </dd>
     </div>
+    {% if detail_user.signup_referrer %}
+    <div class="flex justify-between gap-4">
+      <dt class="text-muted-foreground">Signup referrer</dt>
+      <dd class="text-foreground font-mono text-xs break-all text-right" data-testid="user-detail-signup-referrer">{{ detail_user.signup_referrer }}</dd>
+    </div>
+    {% endif %}
+    {% if detail_user.signup_utm_source or detail_user.signup_utm_medium or detail_user.signup_utm_campaign %}
+    <div class="flex justify-between gap-4">
+      <dt class="text-muted-foreground">Signup UTM</dt>
+      <dd class="text-foreground font-mono text-xs break-all text-right" data-testid="user-detail-signup-utm">
+        {% if detail_user.signup_utm_source %}source={{ detail_user.signup_utm_source }}{% endif %}{% if detail_user.signup_utm_medium %} medium={{ detail_user.signup_utm_medium }}{% endif %}{% if detail_user.signup_utm_campaign %} campaign={{ detail_user.signup_utm_campaign }}{% endif %}{% if detail_user.signup_utm_content %} content={{ detail_user.signup_utm_content }}{% endif %}{% if detail_user.signup_utm_term %} term={{ detail_user.signup_utm_term }}{% endif %}
+      </dd>
+    </div>
+    {% endif %}
     <div class="flex justify-between gap-4">
       <dt class="text-muted-foreground inline-flex items-center gap-1"
           title="Yes once the user has taken any platform action (verified email, paid, registered for an event, completed a course unit, or linked Slack). No = newsletter-only / never engaged.">

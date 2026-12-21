@@ -58,6 +58,10 @@ from analytics.request_context import (
     consume_stripe_user_creation,
     get_current_request,
 )
+from analytics.signup_context import (
+    persist_user_signup_attribution,
+    resolve_signup_attribution,
+)
 from integrations.models import UtmCampaign
 
 logger = logging.getLogger(__name__)
@@ -166,10 +170,20 @@ def create_user_attribution(sender, instance, created, **kwargs):
     request = get_current_request()
     stripe_flag = consume_stripe_user_creation()
 
-    first_touch = _read_first_touch(request) or {}
-    last_touch = _read_last_touch(request) or {}
-    first_touch_ref = _read_first_touch_referrer(request) or {}
-    last_touch_ref = _read_last_touch_referrer(request) or {}
+    (
+        first_touch,
+        last_touch,
+        first_touch_ref,
+        last_touch_ref,
+        user_attr_updates,
+    ) = resolve_signup_attribution(
+        request,
+        instance,
+        _read_first_touch(request) or {},
+        _read_last_touch(request) or {},
+        _read_first_touch_referrer(request) or {},
+        _read_last_touch_referrer(request) or {},
+    )
     anon_id = _read_anonymous_id(request)
     signup_path = _resolve_signup_path(request, stripe_flag)
 
@@ -222,6 +236,8 @@ def create_user_attribution(sender, instance, created, **kwargs):
             'Failed to create UserAttribution for user_id=%s', instance.pk
         )
         return
+
+    persist_user_signup_attribution(instance, user_attr_updates)
 
     # Record a `signup` activity row for the CRM timeline (issue #853).
     # Same chokepoint as UserAttribution so the two stay in sync. Uses

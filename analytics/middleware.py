@@ -27,6 +27,10 @@ from analytics.request_context import (
     clear_current_request,
     set_current_request,
 )
+from analytics.signup_context import (
+    is_oauth_login_path,
+    stash_oauth_signup_attribution,
+)
 from website.request_ip import client_ip_from_request
 from website.request_paths import is_recording_intake_post
 
@@ -231,6 +235,11 @@ class CampaignTrackingMiddleware:
             clear_current_request()
 
     def _dispatch(self, request):
+        # Capture signup-time UTM/referrer across OAuth provider redirects
+        # even when optional browsing analytics cookies are not enabled.
+        if is_oauth_login_path(request.path or ''):
+            stash_oauth_signup_attribution(request)
+
         # Optional analytics fail closed. Before an affirmative choice we do
         # not create a visitor identity, persist attribution, or enqueue a
         # visit. Expiring legacy cookies also handles visitors who arrived
@@ -369,16 +378,6 @@ class CampaignTrackingMiddleware:
         if not raw:
             return None
 
-        # Login/register pages must not become referrers themselves. Even
-        # if the user is on `/accounts/login` linked from LinkedIn, the
-        # next click within the site will carry `/accounts/login` as its
-        # Referer — we skip the write to avoid clobbering an earlier
-        # legitimate external referrer.
-        path = request.path or ''
-        for prefix in REFERRER_SKIP_PATH_PREFIXES:
-            if path.startswith(prefix):
-                return None
-
         try:
             host = (urlparse(raw).hostname or '').lower()
         except (ValueError, TypeError):
@@ -386,8 +385,9 @@ class CampaignTrackingMiddleware:
         if not host:
             return None
 
-        # Same-origin filter: internal navigations must not pollute first
-        # or last touch.
+        # Same-origin filter: internal navigations (including /accounts/login
+        # and /accounts/register) must not pollute first or last touch, while
+        # external referrers landing directly on /accounts/register are kept.
         own_host = request.get_host().split(':')[0].lower()
         if host == own_host:
             return None

@@ -1,0 +1,36 @@
+{% comment %}
+Active team card on the About page (issue #2177).
+
+Context: ``member`` -- a ``content.services.team.TeamEntry``. Without a
+resolvable ``photo_url`` the 192px frame shows the member's initials
+instead of an ``<img>``, so a not-yet-uploaded photo never renders a
+broken image.
+{% endcomment %}
+<div class="flex flex-col gap-8 lg:flex-row lg:gap-16" data-testid="team-member-card">
+  <div class="flex-shrink-0">
+    {% if member.photo_url %}
+    <div class="h-48 w-48 rounded-2xl overflow-hidden">
+      <img src="{{ member.photo_url }}" alt="{{ member.name }}" width="192" height="192" class="h-full w-full object-cover">
+    </div>
+    {% else %}
+    <div class="flex h-48 w-48 items-center justify-center rounded-2xl bg-secondary text-4xl font-semibold text-muted-foreground" role="img" aria-label="{{ member.name }}" data-testid="team-member-initials">{{ member.initials }}</div>
+    {% endif %}
+    {% if member.linkedin %}
+    <div class="mt-6 flex gap-3">
+      <a href="{{ member.linkedin }}" target="_blank" rel="noopener noreferrer"
+         class="flex h-11 w-11 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+         aria-label="LinkedIn">
+        {% include "content/_icon_linkedin.html" with css="h-5 w-5" %}
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="flex-1">
+    <h3 class="text-2xl font-semibold tracking-tight">{{ member.name }}</h3>
+    <p class="mt-2 text-lg text-accent">{{ member.role }}</p>
+    <div class="mt-6 space-y-4 text-muted-foreground leading-relaxed">
+      {{ member.bio_html|safe }}
+    </div>
+  </div>
+</div>

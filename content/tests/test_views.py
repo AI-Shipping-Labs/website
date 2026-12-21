@@ -164,9 +164,10 @@ class AboutViewTest(TestCase):
         response = self.client.get('/about')
         self.assertContains(response, 'About AI Shipping Labs')
         self.assertContains(response, 'Alexey Grigorev')
+        self.assertContains(response, 'Vancesca Dinh')
         self.assertContains(response, 'Valeriia Kuka')
         self.assertContains(response, 'Co-founder')
-        self.assertContains(response, 'currently inactive')
+        self.assertNotContains(response, 'currently inactive')
 
 
 class ActivitiesViewTest(TestCase):

@@ -175,18 +175,25 @@ class GuestLayoutPolish1190Test(TestCase):
         html = response.content.decode()
 
         self.assertEqual(response.status_code, 200)
-        for href in (
-            "https://linkedin.com/in/agrigorev",
-            "https://linkedin.com/in/valeriia-kuka",
-        ):
+        def link_classes(href):
             match = re.search(
                 rf'<a href="{re.escape(href)}"[^>]*class="([^"]*)"',
                 html,
             )
             self.assertIsNotNone(match)
-            classes = match.group(1)
-            self.assertIn("h-11", classes)
-            self.assertIn("w-11", classes)
-            self.assertIn("items-center", classes)
-            self.assertIn("justify-center", classes)
-            self.assertIn("focus-visible:ring-2", classes)
+            return match.group(1).split()
+
+        # Team card icon button: 44px tap target plus focus ring.
+        card_classes = link_classes("https://linkedin.com/in/agrigorev")
+        self.assertIn("h-11", card_classes)
+        self.assertIn("w-11", card_classes)
+        self.assertIn("items-center", card_classes)
+        self.assertIn("justify-center", card_classes)
+        self.assertIn("focus-visible:ring-2", card_classes)
+
+        # Co-founder credit (#2177) is an inline text link: the design-system
+        # tap-target table exempts inline prose links from the 44px minimum,
+        # but it still keeps the focus ring.
+        credit_classes = link_classes("https://linkedin.com/in/valeriia-kuka")
+        self.assertNotIn("h-11", credit_classes)
+        self.assertIn("focus-visible:ring-2", credit_classes)

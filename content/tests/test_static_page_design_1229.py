@@ -34,13 +34,13 @@ class StaticPageTypographyContractTest(TestCase):
             ("h1", "About AI Shipping Labs"): {
                 "text-3xl", "font-semibold", "tracking-tight", "sm:text-4xl",
             },
-            ("h2", "Founders"): {
+            ("h2", "Team"): {
                 "text-2xl", "font-semibold", "tracking-tight",
             },
             ("h3", "Alexey Grigorev"): {
                 "text-2xl", "font-semibold", "tracking-tight",
             },
-            ("h3", "Valeriia Kuka"): {
+            ("h3", "Vancesca Dinh"): {
                 "text-2xl", "font-semibold", "tracking-tight",
             },
         }

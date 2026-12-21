@@ -21,7 +21,7 @@ os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
 @pytest.mark.django_db(transaction=True)
 class TestAboutPageBrandIcons:
-    """The /about page must render LinkedIn icons for both founder cards."""
+    """The /about page renders a LinkedIn icon for every team entry with one."""
 
     def test_linkedin_icons_render_as_inline_svg(
         self, django_server, page
@@ -33,7 +33,8 @@ class TestAboutPageBrandIcons:
             page, f"{django_server}/about", wait_until="domcontentloaded"
         )
 
-        # Both LinkedIn anchors must be present.
+        # One LinkedIn anchor per team/*.md entry with a ``linkedin`` field
+        # (issue #2177): Alexey's card button and Valeriia's co-founder credit.
         linkedin_links = page.locator('a[aria-label="LinkedIn"]')
         assert linkedin_links.count() == 2, (
             f"Expected 2 LinkedIn links on /about, "

@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% load seo_tags %}
-{% load product_shipping %}
 {% load member_empty_state %}
 
 {% block title %}About | AI Shipping Labs{% endblock %}
@@ -44,8 +43,6 @@
         {% member_empty_state title="Team details are coming soon." body="Check back soon to meet the people behind AI Shipping Labs." icon="users" testid="team-empty-state" %}
         {% endif %}
       </div>
-
-      {% product_shipping_course_block placement="about" %}
 
       <!-- Why AI Shipping Labs -->
       <div class="mt-16 rounded-2xl border border-accent/30 bg-accent/5 p-8 text-center">

@@ -1,10 +1,12 @@
+{% load member_badges %}
 {% comment %}
-Active team card on the About page (issue #2177).
+Team card on the About page (issue #2177).
 
 Context: ``member`` -- a ``content.services.team.TeamEntry``. Without a
 resolvable ``photo_url`` the 192px frame shows the member's initials
 instead of an ``<img>``, so a not-yet-uploaded photo never renders a
-broken image.
+broken image. An optional ``status`` from the team file (for example
+"No longer active") renders as a muted badge beside the role line.
 {% endcomment %}
 <div class="flex flex-col gap-8 lg:flex-row lg:gap-16" data-testid="team-member-card">
   <div class="flex-shrink-0">
@@ -28,7 +30,10 @@ broken image.
 
   <div class="flex-1">
     <h3 class="text-2xl font-semibold tracking-tight">{{ member.name }}</h3>
-    <p class="mt-2 text-lg text-accent">{{ member.role }}</p>
+    <div class="mt-2 flex flex-wrap items-center gap-2">
+      <p class="text-lg text-accent" data-testid="team-member-role">{{ member.role }}</p>
+      {% if member.status %}{% member_status_badge member.status tone='muted' testid='team-member-status' %}{% endif %}
+    </div>
     <div class="mt-6 space-y-4 text-muted-foreground leading-relaxed">
       {{ member.bio_html|safe }}
     </div>

@@ -87,9 +87,7 @@ def test_about_keeps_team_and_safe_linkedin_handoff(django_server, page):
     expect(page.get_by_role("heading", name="Team", exact=True)).to_be_visible()
     expect(page.get_by_role("heading", name="Alexey Grigorev")).to_be_visible()
     expect(page.get_by_role("heading", name="Vancesca Dinh")).to_be_visible()
-    expect(page.locator('[data-testid="team-cofounder-credit"]')).to_contain_text(
-        "Valeriia Kuka"
-    )
+    expect(page.get_by_role("heading", name="Valeriia Kuka")).to_be_visible()
 
     linkedin = page.locator('a[aria-label="LinkedIn"]').first
     expect(linkedin).to_have_attribute("target", "_blank")

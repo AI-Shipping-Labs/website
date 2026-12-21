@@ -1,8 +1,12 @@
 ---
 name: Valeriia Kuka
 role: Co-founder
-section: cofounder
-order: 1
+order: 3
+photo: valeriia.png
 linkedin: https://linkedin.com/in/valeriia-kuka
-credit: Helped shape the early content strategy of AI Shipping Labs.
+status: No longer active
 ---
+
+Content strategist and technical writer specializing in AI/ML education. I focus on making complex technical concepts accessible and helping builders learn through clear, practical content.
+
+At AI Shipping Labs, I worked alongside Alexey to shape the community's early content strategy and member experience.

@@ -7,9 +7,5 @@ from content.services.team import load_team
 @cache_anonymous_page()
 def about(request):
     """About page; the Team section comes from the top-level ``team/`` files."""
-    team = load_team()
-    context = {
-        'team_members': team.members,
-        'cofounder_credits': team.cofounders,
-    }
+    context = {'team_members': load_team()}
     return render(request, 'content/about.html', context)

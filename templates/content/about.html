@@ -34,16 +34,12 @@
       <div id="team" class="mb-16 scroll-mt-24">
         <h2 class="text-2xl font-semibold tracking-tight mb-8">Team</h2>
 
-        {% if team_members or cofounder_credits %}
+        {% if team_members %}
         {% for member in team_members %}
         <div{% if not forloop.first %} class="mt-16"{% endif %}>
           {% include "content/_team_member_card.html" with member=member %}
         </div>
         {% endfor %}
-
-        {% if cofounder_credits %}
-        {% include "content/_team_cofounder_credits.html" with cofounder_credits=cofounder_credits %}
-        {% endif %}
         {% else %}
         {% member_empty_state title="Team details are coming soon." body="Check back soon to meet the people behind AI Shipping Labs." icon="users" testid="team-empty-state" %}
         {% endif %}

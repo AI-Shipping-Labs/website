@@ -6,6 +6,7 @@ directory are covered by ``content.tests.test_team``.
 """
 
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -21,14 +22,20 @@ pytestmark = [
     pytest.mark.local_only,
 ]
 
-SCREENSHOT_DIR = Path(".tmp/screenshots/issue-2177")
+SCREENSHOT_DIR = Path(".tmp/screenshots/issue-2177-v2")
 TEAM_CARD = '[data-testid="team-member-card"]'
-CREDIT = '[data-testid="team-cofounder-credit"]'
+STATUS = '[data-testid="team-member-status"]'
 
 
 def _shot(page, name):
     SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(SCREENSHOT_DIR / f"{name}.png"), full_page=True)
+
+
+def _card(page, name):
+    return page.locator(TEAM_CARD).filter(
+        has=page.get_by_role("heading", name=name, exact=True)
+    )
 
 
 def _stub_linkedin(page):
@@ -49,21 +56,26 @@ def test_header_team_link_lands_on_the_current_team(django_server, page):
     team = page.locator("#team")
     expect(team.get_by_role("heading", level=2, name="Team", exact=True)).to_be_visible()
     cards = team.locator(TEAM_CARD)
-    expect(cards).to_have_count(2)
+    expect(cards).to_have_count(3)
     expect(cards.nth(0).get_by_role("heading", level=3)).to_have_text("Alexey Grigorev")
     expect(cards.nth(0)).to_contain_text("Co-founder & ML Engineer")
     expect(cards.nth(0)).to_contain_text("production ML systems")
     expect(cards.nth(1).get_by_role("heading", level=3)).to_have_text("Vancesca Dinh")
     expect(cards.nth(1)).to_contain_text("Teaching Assistant & Community Lead")
+    expect(cards.nth(2).get_by_role("heading", level=3)).to_have_text("Valeriia Kuka")
+
+    # Decline analytics so the consent panel does not cover a card in the shot.
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        page.get_by_role("button", name="Keep analytics off").click()
+    page.goto(f"{django_server}/about", wait_until="domcontentloaded")
+    expect(page.get_by_test_id("analytics-consent-panel")).to_be_hidden()
     _shot(page, "01-desktop-team")
 
 
 @browser_journey
-def test_vancesca_card_shows_bio_and_initials_avatar(django_server, page):
+def test_vancesca_card_shows_bio_and_photo(django_server, page):
     page.goto(f"{django_server}/about", wait_until="domcontentloaded")
-    card = page.locator(TEAM_CARD).filter(
-        has=page.get_by_role("heading", name="Vancesca Dinh", exact=True)
-    )
+    card = _card(page, "Vancesca Dinh")
     card.scroll_into_view_if_needed()
     for phrase in (
         "AI Shipping Labs community",
@@ -71,24 +83,26 @@ def test_vancesca_card_shows_bio_and_initials_avatar(django_server, page):
         "DataTalks.Club Academy",
     ):
         expect(card).to_contain_text(phrase)
-    avatar = card.get_by_role("img", name="Vancesca Dinh")
-    expect(avatar).to_be_visible()
-    expect(avatar).to_have_text("VD")
-    expect(card.locator("img")).to_have_count(0)
+    photo = card.locator("img")
+    expect(photo).to_have_attribute("alt", "Vancesca Dinh")
+    expect(photo).to_have_attribute("src", re.compile(r"team/vancesca-dinh(\.[0-9a-f]+)?\.jpg$"))
+    expect(photo).to_be_visible()
+    assert photo.evaluate("img => img.naturalWidth") > 0
+    expect(card.locator('[data-testid="team-member-initials"]')).to_have_count(0)
 
 
 @browser_journey
-def test_cofounder_is_credited_not_shown_as_active_staff(django_server, page):
+def test_former_cofounder_is_listed_as_no_longer_active(django_server, page):
     page.goto(f"{django_server}/about", wait_until="domcontentloaded")
-    team = page.locator("#team")
-    credit = team.locator(CREDIT)
-    expect(credit).to_have_count(1)
-    credit.scroll_into_view_if_needed()
-    expect(credit).to_contain_text("Valeriia Kuka")
-    expect(credit).to_contain_text("Co-founder")
-    expect(credit).to_contain_text("Helped shape the early content strategy")
-    expect(team.get_by_role("heading", name="Valeriia Kuka")).to_have_count(0)
-    expect(team.locator(TEAM_CARD)).to_have_count(2)
+    card = _card(page, "Valeriia Kuka")
+    card.scroll_into_view_if_needed()
+    expect(card.get_by_test_id("team-member-role")).to_have_text("Co-founder")
+    expect(card.locator(STATUS)).to_have_text("No longer active")
+    expect(card.locator(STATUS)).to_be_visible()
+    expect(card).to_contain_text("I worked alongside Alexey")
+    expect(page.locator("#team").locator(STATUS)).to_have_count(1)
+    expect(_card(page, "Alexey Grigorev").locator(STATUS)).to_have_count(0)
+    expect(_card(page, "Vancesca Dinh").locator(STATUS)).to_have_count(0)
     expect(page.get_by_text("currently inactive")).to_have_count(0)
 
 
@@ -105,7 +119,7 @@ def test_linkedin_links_open_in_a_new_tab(django_server, page):
     assert page.url.startswith(f"{django_server}/about")
     popup.close()
 
-    valeriia = page.locator(CREDIT).get_by_role("link", name="LinkedIn")
+    valeriia = _card(page, "Valeriia Kuka").get_by_role("link", name="LinkedIn")
     with page.expect_popup() as popup_info:
         valeriia.click()
     popup = popup_info.value
@@ -118,7 +132,7 @@ def test_linkedin_links_open_in_a_new_tab(django_server, page):
 def test_reader_continues_from_team_to_membership(django_server, page):
     ensure_tiers()
     page.goto(f"{django_server}/about", wait_until="domcontentloaded")
-    page.locator(CREDIT).scroll_into_view_if_needed()
+    _card(page, "Valeriia Kuka").scroll_into_view_if_needed()
     page.get_by_role("link", name="View Membership Tiers").click()
     page.wait_for_url(f"{django_server}/membership")
     expect(page.locator('[data-testid="pricing-tier-card"]').first).to_be_visible()
@@ -140,13 +154,16 @@ def test_mobile_menu_reaches_team_section(django_server, browser):
         team.scroll_into_view_if_needed()
         expect(team.get_by_role("heading", level=2, name="Team", exact=True)).to_be_visible()
         cards = team.locator(TEAM_CARD)
-        expect(cards).to_have_count(2)
-        first_box = cards.nth(0).bounding_box()
-        second_box = cards.nth(1).bounding_box()
-        assert second_box["y"] > first_box["y"] + first_box["height"] - 1
-        expect(team.get_by_role("img", name="Vancesca Dinh")).to_have_text("VD")
-        credit_box = team.locator(CREDIT).bounding_box()
-        assert credit_box["y"] > second_box["y"] + second_box["height"] - 1
+        expect(cards).to_have_count(3)
+        boxes = [cards.nth(index).bounding_box() for index in range(3)]
+        for above, below in zip(boxes, boxes[1:]):
+            assert below["y"] > above["y"] + above["height"] - 1
+        expect(team.get_by_role("img", name="Vancesca Dinh")).to_be_visible()
+        status = cards.nth(2).locator(STATUS)
+        status.scroll_into_view_if_needed()
+        expect(status).to_be_visible()
+        status_box = status.bounding_box()
+        assert status_box["x"] + status_box["width"] <= 390
         _shot(page, "02-mobile-team")
     finally:
         context.close()

@@ -11,7 +11,6 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from api.tests.test_openapi import _dockerignore_excludes
 from content.services.team import (
-    VALID_SECTIONS,
     is_safe_photo_path,
     load_team,
     name_initials,
@@ -119,9 +118,9 @@ def _write(directory, name, text):
     (Path(directory) / name).write_text(text, encoding='utf-8')
 
 
-def _entry(name, section='team', order=1, body='', extra=''):
+def _entry(name, order=1, body='', extra=''):
     return (
-        f'---\nname: {name}\nrole: Helper\nsection: {section}\n'
+        f'---\nname: {name}\nrole: Helper\n'
         f'order: {order}\n{extra}---\n\n{body}\n'
     )
 
@@ -132,15 +131,14 @@ class RealTeamFilesTest(SimpleTestCase):
     def test_every_real_team_file_is_valid(self):
         files = team_entry_files(TEAM_DIR)
         self.assertTrue(files, 'team/ has no entry files')
-        orders = {section: {} for section in VALID_SECTIONS}
+        seen = {}
         for path in files:
             with self.subTest(file=path.name):
                 entry = parse_team_file(path)
-                seen = orders[entry.section]
                 self.assertNotIn(
                     entry.order, seen,
                     f'{path.name} duplicates order {entry.order} of '
-                    f'{seen.get(entry.order)} in section {entry.section!r}',
+                    f'{seen.get(entry.order)}',
                 )
                 seen[entry.order] = path.name
 
@@ -178,11 +176,18 @@ class TeamLoaderRulesTest(SimpleTestCase):
             _write(directory, 'up.md', _entry('Up Path', order=2, extra='photo: ../x.png\n'))
             with self.assertLogs('content.services.team', 'WARNING'):
                 team = load_team(Path(directory))
-        self.assertEqual(team.members, [])
+        self.assertEqual(team, [])
+
+    def test_originals_subdirectory_is_not_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _write(directory, 'top.md', _entry('Top Level'))
+            (Path(directory) / 'originals').mkdir()
+            _write(Path(directory) / 'originals', 'nested.md', _entry('Nested Person', order=2))
+            team = load_team(Path(directory))
+        self.assertEqual([member.name for member in team], ['Top Level'])
 
     def test_missing_directory_yields_empty_team(self):
-        team = load_team(TEAM_DIR / 'does-not-exist')
-        self.assertEqual((team.members, team.cofounders), ([], []))
+        self.assertEqual(load_team(TEAM_DIR / 'does-not-exist'), [])
 
     def test_sort_by_order_then_name(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -191,7 +196,7 @@ class TeamLoaderRulesTest(SimpleTestCase):
             _write(directory, 'a.md', _entry('Alice Xu', order=2))
             team = load_team(Path(directory))
         self.assertEqual(
-            [member.name for member in team.members],
+            [member.name for member in team],
             ['Bob Young', 'Carol Zed', 'Alice Xu'],
         )
 
@@ -200,8 +205,8 @@ class TeamLoaderRulesTest(SimpleTestCase):
             body = 'Hello <script>alert(1)</script> world'
             _write(directory, 'x.md', _entry('Xavier Script', body=body))
             team = load_team(Path(directory))
-        self.assertNotIn('<script', team.members[0].bio_html)
-        self.assertIn('Hello', team.members[0].bio_html)
+        self.assertNotIn('<script', team[0].bio_html)
+        self.assertIn('Hello', team[0].bio_html)
 
 
 @override_settings(DEBUG=False, STORAGES=MANIFEST_STORAGES)
@@ -227,6 +232,19 @@ class AboutTeamSectionTest(TestCase):
         self.response = _get_about(self.client)
         self.section = _team_section(self.response)
 
+    def _cards(self):
+        """Elements of each card keyed by its ``h3`` name, in page order."""
+        cards = []
+        for element in self.section:
+            if element['attrs'].get('data-testid') == 'team-member-card':
+                cards.append([])
+            if cards:
+                cards[-1].append(element)
+        named = {}
+        for elements in cards:
+            named[_by_tag(elements, 'h3')[0]['text']] = elements
+        return named
+
     def test_heading_is_team_and_anchor_is_kept(self):
         wrapper = self.section[0]
         self.assertEqual(wrapper['attrs']['id'], 'team')
@@ -234,19 +252,29 @@ class AboutTeamSectionTest(TestCase):
         self.assertEqual([h2['text'] for h2 in _by_tag(self.section, 'h2')], ['Team'])
         self.assertNotContains(self.response, 'Founders')
 
-    def test_two_active_team_cards_in_order(self):
+    def test_three_team_cards_in_order_with_roles(self):
         names = [h3['text'] for h3 in _by_tag(self.section, 'h3')]
-        self.assertEqual(names, ['Alexey Grigorev', 'Vancesca Dinh'])
+        self.assertEqual(names, ['Alexey Grigorev', 'Vancesca Dinh', 'Valeriia Kuka'])
         roles = []
-        for element in _by_tag(self.section, 'p'):
-            if element['attrs'].get('class') == 'mt-2 text-lg text-accent':
-                roles.append(element['text'])
-        self.assertEqual(roles, ['Co-founder & ML Engineer', 'Teaching Assistant & Community Lead'])
+        for element in _with_attr(self.section, 'data-testid', 'team-member-role'):
+            roles.append(element['text'])
+        self.assertEqual(
+            roles,
+            ['Co-founder & ML Engineer', 'Teaching Assistant & Community Lead', 'Co-founder'],
+        )
+        self.assertEqual(_with_attr(self.section, 'data-testid', 'team-cofounder-credit'), [])
 
-    def test_alexey_card_keeps_photo_and_bio(self):
-        images = _by_tag(self.section, 'img')
-        self.assertEqual([image['attrs']['alt'] for image in images], ['Alexey Grigorev'])
-        self.assertTrue(images[0]['attrs']['src'].endswith('alexey.png'))
+    def test_every_card_shows_its_photo(self):
+        images = {}
+        for image in _by_tag(self.section, 'img'):
+            images[image['attrs']['alt']] = image['attrs']['src']
+        self.assertEqual(list(images), ['Alexey Grigorev', 'Vancesca Dinh', 'Valeriia Kuka'])
+        self.assertTrue(images['Alexey Grigorev'].endswith('alexey.png'))
+        self.assertTrue(images['Vancesca Dinh'].endswith('team/vancesca-dinh.jpg'))
+        self.assertTrue(images['Valeriia Kuka'].endswith('valeriia.png'))
+        self.assertEqual(_with_attr(self.section, 'data-testid', 'team-member-initials'), [])
+
+    def test_alexey_bio_is_rendered(self):
         paragraphs = [p['text'] for p in _by_tag(self.section, 'p')]
         for opening in ALEXEY_BIO_OPENINGS:
             with self.subTest(opening=opening):
@@ -256,25 +284,22 @@ class AboutTeamSectionTest(TestCase):
                         matches.append(text)
                 self.assertEqual(len(matches), 1)
 
-    def test_vancesca_has_bio_and_initials_placeholder(self):
-        placeholders = _with_attr(self.section, 'role', 'img')
-        self.assertEqual(len(placeholders), 1)
-        self.assertEqual(placeholders[0]['attrs']['aria-label'], 'Vancesca Dinh')
-        self.assertEqual(placeholders[0]['text'], 'VD')
-        bio = ' '.join(p['text'] for p in _by_tag(self.section, 'p'))
+    def test_vancesca_bio_is_rendered(self):
+        bio = ' '.join(p['text'] for p in _by_tag(self._cards()['Vancesca Dinh'], 'p'))
         for phrase in ('AI Shipping Labs community', 'AI Engineering Buildcamp', 'DataTalks.Club Academy'):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, bio)
 
-    def test_valeriia_is_a_compact_credit_not_a_card(self):
-        credits = _with_attr(self.section, 'data-testid', 'team-cofounder-credit')
-        self.assertEqual(len(credits), 1)
-        self.assertIn('Valeriia Kuka', credits[0]['text'])
-        self.assertIn('Co-founder', credits[0]['text'])
-        self.assertIn('Helped shape the early content strategy of AI Shipping Labs.', credits[0]['text'])
-        self.assertNotIn('Valeriia Kuka', [h3['text'] for h3 in _by_tag(self.section, 'h3')])
-        self.assertNotContains(self.response, 'valeriia.png')
+    def test_only_valeriia_is_marked_no_longer_active(self):
+        cards = self._cards()
+        valeriia = _with_attr(cards['Valeriia Kuka'], 'data-testid', 'team-member-status')
+        self.assertEqual([badge['text'] for badge in valeriia], ['No longer active'])
+        for name in ('Alexey Grigorev', 'Vancesca Dinh'):
+            with self.subTest(name=name):
+                self.assertEqual(_with_attr(cards[name], 'data-testid', 'team-member-status'), [])
         self.assertNotContains(self.response, 'currently inactive')
+        bio = ' '.join(p['text'] for p in _by_tag(cards['Valeriia Kuka'], 'p'))
+        self.assertIn('I worked alongside Alexey', bio)
 
     def test_linkedin_links_are_safe_and_only_for_entries_with_linkedin(self):
         links = _by_tag(_with_attr(self.section, 'aria-label', 'LinkedIn'), 'a')
@@ -303,18 +328,37 @@ class AboutTeamFromTemporaryDirectoryTest(TestCase):
     def test_malformed_files_are_skipped_and_named_in_warnings(self):
         _write(self.directory, 'good.md', _entry('Good Person', body='Valid bio.'))
         _write(self.directory, 'bad-yaml.md', '---\nname: [unclosed\n---\nBody\n')
-        _write(self.directory, 'no-name.md', '---\nrole: Helper\nsection: team\norder: 2\n---\n')
-        _write(self.directory, 'bad-section.md', _entry('Bad Section', section='alumni', order=3))
+        _write(self.directory, 'no-name.md', '---\nrole: Helper\norder: 2\n---\n')
+        _write(self.directory, 'bad-status.md', _entry('Bad Status', order=3, extra='status: [a, b]\n'))
         _write(self.directory, 'bad-order.md', _entry('Bad Order', order='first'))
         with self.assertLogs('content.services.team', 'WARNING') as logs:
             response = _get_about(self.client)
         self.assertContains(response, 'Valid bio.')
         joined = '\n'.join(logs.output)
-        for name in ('bad-yaml.md', 'no-name.md', 'bad-section.md', 'bad-order.md'):
+        for name in ('bad-yaml.md', 'no-name.md', 'bad-status.md', 'bad-order.md'):
             with self.subTest(file=name):
                 self.assertIn(name, joined)
         names = [h3['text'] for h3 in _by_tag(_team_section(response), 'h3')]
         self.assertEqual(names, ['Good Person'])
+
+    def test_missing_photo_shows_initials_placeholder(self):
+        _write(self.directory, 'no-photo.md', _entry('Nora Photoless'))
+        _write(self.directory, 'ghost.md', _entry('Gus Ghost', order=2, extra='photo: team/ghost.jpg\n'))
+        section = _team_section(_get_about(self.client))
+        self.assertEqual(_by_tag(section, 'img'), [])
+        placeholders = _with_attr(section, 'data-testid', 'team-member-initials')
+        self.assertEqual(
+            [(p['attrs']['aria-label'], p['text']) for p in placeholders],
+            [('Nora Photoless', 'NP'), ('Gus Ghost', 'GG')],
+        )
+
+    def test_status_label_comes_from_the_file(self):
+        _write(self.directory, 'plain.md', _entry('Plain Person'))
+        _write(self.directory, 'away.md', _entry('Away Person', order=2, extra='status: On sabbatical\n'))
+        section = _team_section(_get_about(self.client))
+        badges = _with_attr(section, 'data-testid', 'team-member-status')
+        self.assertEqual([badge['text'] for badge in badges], ['On sabbatical'])
+        self.assertNotIn('No longer active', ' '.join(e['text'] for e in section))
 
     def test_editing_a_bio_changes_the_rendered_bio(self):
         _write(self.directory, 'person.md', _entry('Edit Person', body='First version of the bio.'))
@@ -335,27 +379,3 @@ class AboutTeamFromTemporaryDirectoryTest(TestCase):
         self.assertEqual(len(empty), 1)
         self.assertIn('Team details are coming soon.', empty[0]['text'])
         self.assertContains(response, 'Why AI Shipping Labs?')
-
-    def test_cofounder_divider_absent_without_credits(self):
-        _write(self.directory, 'solo.md', _entry('Solo Person'))
-        response = _get_about(self.client)
-        self.assertNotContains(response, 'data-testid="team-cofounder-credits"')
-
-
-class ReservedPhotoPathTest(TestCase):
-    """Dropping a file at ``static/team/vancesca-dinh.jpg`` is all it takes."""
-
-    def test_photo_at_reserved_path_replaces_the_placeholder(self):
-        with tempfile.TemporaryDirectory() as static_dir:
-            (Path(static_dir) / 'team').mkdir()
-            (Path(static_dir) / 'team' / 'vancesca-dinh.jpg').write_bytes(b'jpg')
-            dirs = [*settings.STATICFILES_DIRS, static_dir]
-            with override_settings(STATICFILES_DIRS=dirs):
-                response = _get_about(self.client)
-        section = _team_section(response)
-        images = {}
-        for image in _by_tag(section, 'img'):
-            images[image['attrs']['alt']] = image['attrs']['src']
-        self.assertIn('Vancesca Dinh', images)
-        self.assertTrue(images['Vancesca Dinh'].endswith('team/vancesca-dinh.jpg'))
-        self.assertEqual(_with_attr(section, 'role', 'img'), [])

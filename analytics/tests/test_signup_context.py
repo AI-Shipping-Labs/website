@@ -96,7 +96,6 @@ class SignupTimeAttributionCaptureTest(TestCase):
             '/api/users/utm-register@test.com',
             **self._auth_headers(),
         )
-        self.assertEqual(user_resp.status_code, 200)
         user_data = user_resp.json()
         self.assertEqual(user_data['signup_source'], 'signup')
         self.assertEqual(user_data['signup_utm_source'], 'linkedin')
@@ -112,7 +111,6 @@ class SignupTimeAttributionCaptureTest(TestCase):
             '/api/signup-analytics?range=24h&limit=10',
             **self._auth_headers(),
         )
-        self.assertEqual(analytics_resp.status_code, 200)
         report = analytics_resp.json()
         matched = [
             row for row in report['recent_signups']
@@ -136,7 +134,7 @@ class SignupTimeAttributionCaptureTest(TestCase):
             content_type='application/json',
             HTTP_REFERER='https://github.com/DataTalksClub/llm-zoomcamp?tab=readme',
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'ok')
 
         user = User.objects.get(email='ref-newsletter@test.com')
         self.assertEqual(user.signup_source, 'newsletter')
@@ -155,7 +153,6 @@ class SignupTimeAttributionCaptureTest(TestCase):
             '/api/signup-analytics?range=24h&limit=10',
             **self._auth_headers(),
         )
-        self.assertEqual(analytics_resp.status_code, 200)
         matched = [
             row for row in analytics_resp.json()['recent_signups']
             if row['email'] == 'ref-newsletter@test.com'

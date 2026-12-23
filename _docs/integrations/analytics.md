@@ -255,6 +255,25 @@ consent; it does not install Google's advanced consent mode or a separate
 consent-management platform. Any future CMP must continue to gate this single
 GA path rather than installing a second pageview/event source.
 
+## AI referral channel (monthly read)
+
+Visits referred by an AI assistant (ChatGPT, Gemini, Perplexity, Claude,
+Copilot) are their own channel. `analytics/referrer_source.py` buckets each
+assistant's referrer host. A signup's first- and last-touch buckets and hosts
+are stored on `UserAttribution`.
+
+The monthly read for this site and datatalks.club lives in the DataTalksClub
+website repository. Run it there with
+`uv run python scripts/ops/ai_referral_channel.py --month YYYY-MM --write`.
+Its output is `_docs/analytics/ai-referral-channel/<YYYY-MM>.md`.
+
+From this site it counts:
+- account signups (`UserAttribution`);
+- course enrollments by the user's attribution.
+
+It cannot count AI-referral sessions or the AI share of visits here yet.
+Production records no pageviews while `GOOGLE_ANALYTICS_ID` stays blank.
+
 ## Production / Staging Checklist
 
 - Production holding state: leave Studio > Settings > Analytics >

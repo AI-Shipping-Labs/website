@@ -97,6 +97,7 @@ def ensure_cb_certificate_for_course_certificate(
 
 def backfill_cb_certificates() -> int:
     """Backfill all existing ``CourseCertificate`` rows into ``cb_curriculum.Certificate``."""
+    existing = dict(CBCertificate.objects.values_list('pk', 'url'))
     count = 0
     qs = CourseCertificate.objects.select_related(
         'user',
@@ -104,6 +105,9 @@ def backfill_cb_certificates() -> int:
         'submission__course_project__cohort',
     ).order_by('issued_at', 'pk')
     for cert in qs:
+        target_url = (cert.pdf_url or '')[:500]
+        if cert.id in existing and existing[cert.id] == target_url:
+            continue
         ensure_cb_certificate_for_course_certificate(cert)
         count += 1
     return count
@@ -183,5 +187,9 @@ class ASLCertificateReissueBackend:
         ).strip()
         cf_path = url_path_for_invalidation(cdn_url)
         if dist_id and cf_path:
-            invalidate_cloudfront_paths(dist_id, [cf_path], client=cloudfront_client)
+            ok = invalidate_cloudfront_paths(dist_id, [cf_path], client=cloudfront_client)
+            if not ok:
+                raise RuntimeError(
+                    f'CloudFront invalidation failed for distribution {dist_id}.'
+                )
         return cdn_url

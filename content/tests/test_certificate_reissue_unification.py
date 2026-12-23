@@ -241,3 +241,54 @@ class ASLCertificateUnificationAndReissueTests(TestCase):
         self.assertEqual(retry_resp.status_code, 302)
         item.refresh_from_db()
         self.assertEqual(item.status, CertificateReissueItem.Status.SUCCEEDED)
+
+    @override_settings(
+        CONTENT_CDN_BASE='https://cdn.aishippinglabs.com',
+        CLOUDFRONT_DISTRIBUTION_ID='EASL123456',
+    )
+    def test_cloudfront_invalidation_failure_is_recorded_and_retryable(self):
+        cert = CourseCertificate.objects.create(
+            user=self.student_a,
+            course=self.course,
+            submission=self.sub_a,
+            pdf_url=f'https://cdn.aishippinglabs.com/banners/certificates/{self.course.slug}/cf-fail.pdf',
+        )
+        call_command('backfill_cb_certificates')
+
+        failing_cf = MagicMock()
+        failing_cf.create_invalidation.side_effect = RuntimeError('CloudFront error')
+
+        self.client.force_login(self.student_a)
+        with (
+            patch(
+                'integrations.services.banner_generator.certificates.render_certificate_pdf_to_s3',
+                return_value=cert.pdf_url,
+            ),
+            patch('boto3.client', return_value=failing_cf),
+        ):
+            resp = self.client.post(
+                reverse('coursework_name_correction'),
+                {'profile_name': 'Alice CF Retry', 'confirm': '1'},
+            )
+        self.assertEqual(resp.status_code, 302)
+        item = CertificateReissueItem.objects.get(user=self.student_a)
+        self.assertEqual(item.status, CertificateReissueItem.Status.FAILED)
+        self.assertIn('CloudFront invalidation failed', item.error)
+        audit = ProfileNameCorrectionAudit.objects.get(user=self.student_a)
+        self.assertEqual(audit.status, ProfileNameCorrectionAudit.Status.FAILED)
+
+        working_cf = MagicMock()
+        with (
+            patch(
+                'integrations.services.banner_generator.certificates.render_certificate_pdf_to_s3',
+                return_value=cert.pdf_url,
+            ),
+            patch('boto3.client', return_value=working_cf),
+        ):
+            retry_resp = self.client.post(reverse('coursework_name_correction_retry'))
+        self.assertEqual(retry_resp.status_code, 302)
+        item.refresh_from_db()
+        audit.refresh_from_db()
+        self.assertEqual(item.status, CertificateReissueItem.Status.SUCCEEDED)
+        self.assertEqual(audit.status, ProfileNameCorrectionAudit.Status.COMPLETED)
+        self.assertEqual(working_cf.create_invalidation.call_count, 1)

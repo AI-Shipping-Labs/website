@@ -162,7 +162,7 @@ class ASLCertificateUnificationAndReissueTests(TestCase):
         cb_cert_a.refresh_from_db()
         self.assertEqual(cb_cert_a.url, cert_a.pdf_url)
         self.assertEqual(rendered_names, [(cert_a.id, 'Alice Corrected')])
-        cf_client.create_invalidation.assert_called_once()
+        self.assertEqual(cf_client.create_invalidation.call_count, 1)
         invalidated = cf_client.create_invalidation.call_args.kwargs['InvalidationBatch'][
             'Paths'
         ]['Items']

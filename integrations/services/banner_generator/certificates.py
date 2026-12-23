@@ -139,12 +139,13 @@ def _render_to_s3_with_timeout_retry(*, template, data, s3_key):
         return _call()
 
 
-def render_certificate_pdf_to_s3(certificate, *, course):
+def render_certificate_pdf_to_s3(certificate, *, course, recipient_name=None):
     """Render one certificate PDF via Banner Generator into S3 and return its CDN URL."""
     s3_key = certificate_s3_key(course.slug, certificate.id)
     cert_url = f'{_site_base_url()}{certificate.get_absolute_url()}'
+    resolved_name = (recipient_name or '').strip() or _recipient_name(certificate.user)
     data = build_certificate_payload(
-        recipient_name=_recipient_name(certificate.user),
+        recipient_name=resolved_name,
         course=course,
         certificate_id=certificate.id,
         certificate_url=cert_url,

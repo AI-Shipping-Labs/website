@@ -1037,6 +1037,9 @@ COMMUNITY_BASE = {
     'SITE_URL': SITE_BASE_URL,
     'ACCESS_POLICY': 'content.access_policy.TierAccessPolicy',
     'COURSE_ACCESS_GRANTS': 'content.curriculum_grants.course_access_grants',
+    'COURSEWORK_CERTIFICATE_REISSUE_BACKEND': (
+        'content.services.certificate_unification.ASLCertificateReissueBackend'
+    ),
     'JOBS_BACKEND': 'django_q',
     'MAIL_BACKEND': 'relay',
     'MAIL_CONTEXT_RESOLVER': 'email_app.hooks.resolve_auth_mail_context',

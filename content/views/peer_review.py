@@ -257,20 +257,37 @@ def _certificate_next_step(certificate):
 
 def certificate_page(request, certificate_id):
     """GET /certificates/<uuid> -- public certificate page."""
+    from community_base.curriculum.models import Certificate as CBCertificate
+    from django.urls import reverse
+
+    cb_certificate = (
+        CBCertificate.objects.filter(pk=certificate_id)
+        .select_related('enrollment__user', 'enrollment__cohort__course')
+        .first()
+    )
     certificate = get_object_or_404(CourseCertificate, pk=certificate_id)
 
     is_owner = (
         request.user.is_authenticated and request.user.pk == certificate.user_id
     )
     page_url = f'{site_base_url().rstrip("/")}{certificate.get_absolute_url()}'
+    pdf_url = (
+        cb_certificate.url.strip()
+        if cb_certificate is not None and cb_certificate.url
+        else (certificate.pdf_url or '').strip()
+    )
+    profile_name = (certificate.user.get_full_name() or '').strip()
     context = {
+        'cb_certificate': cb_certificate,
         'certificate': certificate,
+        'certificate_pdf_url': pdf_url,
         'recipient_name': (
-            certificate.recipient_name or certificate.user.get_full_name() or certificate.user.email
+            profile_name or certificate.recipient_name or certificate.user.email
         ),
         'course': certificate.course,
         'landing_next_step': _certificate_next_step(certificate),
         'is_owner': is_owner,
+        'name_correction_url': reverse('coursework_name_correction') if is_owner else '',
         'certificate_page_url': page_url,
         # The shared community-base builder: LinkedIn, X, README, embed and
         # personal-page snippets, identical in shape to DataTalks.Club's.

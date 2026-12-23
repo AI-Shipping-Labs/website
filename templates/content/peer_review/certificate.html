@@ -68,9 +68,9 @@
       Certificate ID: {{ certificate.id }}
     </p>
 
-    {% if certificate.pdf_url %}
+    {% if certificate_pdf_url or certificate.pdf_url %}
     <div class="mt-8 no-print">
-      <a href="{{ certificate.pdf_url }}"
+      <a href="{{ certificate_pdf_url|default:certificate.pdf_url }}"
          target="_blank"
          rel="noopener noreferrer"
          class="{% if is_owner %}{% button_classes 'secondary' %}{% else %}inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-accent px-6 py-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background {% endif %}"
@@ -80,6 +80,12 @@
     </div>
     {% elif certificate.recipient_name %}
     <p class="mt-6 text-sm text-muted-foreground no-print">Use your browser’s print dialog to save this certificate as a PDF.</p>
+    {% endif %}
+    {% if is_owner and name_correction_url %}
+    <p class="mt-4 text-sm text-muted-foreground no-print">
+      Wrong name on your certificate?
+      <a href="{{ name_correction_url }}" class="underline hover:text-foreground">Edit profile name &amp; reissue</a>
+    </p>
     {% endif %}
   </div>
   {% endif %}

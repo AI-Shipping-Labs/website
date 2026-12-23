@@ -1,3 +1,7 @@
+from community_base.coursework.certificate_reissue_views import (
+    name_correction_view,
+    retry_certificate_reissue_view,
+)
 from community_base.knowledge_base.views import docs_page
 from django.urls import path, re_path
 from django.views.generic import RedirectView
@@ -263,6 +267,12 @@ urlpatterns = [
         course_submodule_unit_detail, name='course_submodule_unit_detail',
     ),
     # Certificates
+    path('certificates/name-correction', name_correction_view, name='coursework_name_correction'),
+    path(
+        'certificates/name-correction/retry',
+        retry_certificate_reissue_view,
+        name='coursework_name_correction_retry',
+    ),
     path('certificates/<uuid:certificate_id>', certificate_page, name='certificate_page'),
     # Reusable 3-day challenges (preview routes precede slug catch-all)
     path(

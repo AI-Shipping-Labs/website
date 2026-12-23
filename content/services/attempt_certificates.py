@@ -175,6 +175,16 @@ class AISLAttemptCertificateAdapter:
                 status='certified',
                 certificate_issued_at=timezone.now(),
             )
+            cert_obj = CourseCertificate.objects.select_related(
+                'user',
+                'course',
+                'submission__course_project__cohort',
+            ).get(pk=credential.certificate_id)
+            from content.services.certificate_unification import (
+                ensure_cb_certificate_for_course_certificate,
+            )
+
+            ensure_cb_certificate_for_course_certificate(cert_obj)
             return True
 
 

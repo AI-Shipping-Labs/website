@@ -940,9 +940,32 @@ def account_profile_post_view(request):
             status=400,
         )
 
+    old_full_name = (user.get_full_name() or "").strip()
+    new_full_name = f"{first_name} {last_name}".strip()
     user.first_name = first_name
     user.last_name = last_name
     user.save(update_fields=["first_name", "last_name"])
+
+    if new_full_name and new_full_name != old_full_name:
+        from community_base.coursework.certificate_reissue import (
+            correct_profile_name_and_reissue,
+        )
+        from community_base.curriculum.models import Certificate as CBCertificate
+
+        if CBCertificate.objects.filter(enrollment__user=user).exclude(url="").exists():
+            reissue_result = correct_profile_name_and_reissue(
+                user=user,
+                new_name=new_full_name,
+                origin="self_service",
+            )
+            if reissue_result.failed_count > 0:
+                messages.warning(
+                    request,
+                    f"Your profile was updated, {reissue_result.succeeded_count} certificate(s) "
+                    f"reissued, and {reissue_result.failed_count} failed. Visit "
+                    "/certificates/name-correction/ to retry.",
+                )
+                return redirect("/account/#profile")
 
     messages.success(request, "Your profile has been updated.")
     # Redirect to /account/#profile so the page scrolls to the form.

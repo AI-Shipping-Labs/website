@@ -61,6 +61,15 @@ class NormalizeReferrerTest(SimpleTestCase):
     def test_bard_subdomain_maps_to_gemini(self):
         self.assertEqual(normalize_referrer('bard.google.com'), 'gemini')
 
+    def test_copilot_consumer(self):
+        self.assertEqual(normalize_referrer('copilot.microsoft.com'), 'copilot')
+
+    def test_copilot_m365(self):
+        self.assertEqual(normalize_referrer('copilot.cloud.microsoft'), 'copilot')
+
+    def test_bing_is_not_copilot(self):
+        self.assertEqual(normalize_referrer('www.bing.com'), 'bing')
+
     # --- Google (com + cc-TLDs) -----------------------------------------
 
     def test_google_com(self):
@@ -172,7 +181,7 @@ class ReferrerSourceEnumTest(SimpleTestCase):
         """Guard against a bucket being removed from the enum by accident."""
         expected_values = {
             'linkedin', 'youtube', 'chatgpt', 'perplexity', 'claude',
-            'gemini', 'google', 'bing', 'duckduckgo', 'twitter',
+            'gemini', 'copilot', 'google', 'bing', 'duckduckgo', 'twitter',
             'facebook', 'reddit', 'hackernews', 'github', 'medium',
             'substack', 'internal', 'other', 'direct',
         }

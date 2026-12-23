@@ -32,6 +32,7 @@ class ReferrerSource(models.TextChoices):
     PERPLEXITY = 'perplexity', 'Perplexity'
     CLAUDE = 'claude', 'Claude'
     GEMINI = 'gemini', 'Gemini'
+    COPILOT = 'copilot', 'Copilot'
     GOOGLE = 'google', 'Google'
     BING = 'bing', 'Bing'
     DUCKDUCKGO = 'duckduckgo', 'DuckDuckGo'
@@ -59,6 +60,8 @@ _HOST_RULES = (
     ('claude.ai', ReferrerSource.CLAUDE),
     ('gemini.google.com', ReferrerSource.GEMINI),
     ('bard.google.com', ReferrerSource.GEMINI),
+    ('copilot.microsoft.com', ReferrerSource.COPILOT),
+    ('copilot.cloud.microsoft', ReferrerSource.COPILOT),
 
     # Social
     ('linkedin.com', ReferrerSource.LINKEDIN),

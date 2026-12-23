@@ -173,7 +173,6 @@ class ASLCertificateUnificationAndReissueTests(TestCase):
 
         # Public certificate page at unchanged URL shows the new name & LinkedIn add link
         page_resp = self.client.get(reverse('certificate_page', args=[cert_a.id]))
-        self.assertEqual(page_resp.status_code, 200)
         self.assertContains(page_resp, 'Alice Corrected')
         self.assertContains(page_resp, 'linkedin.com/profile/add')
 

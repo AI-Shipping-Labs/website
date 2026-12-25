@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from playwright_tests.conftest import base_url_is_local, goto_with_retry
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
 
 PRODUCTION_HOST = 'aishippinglabs.com'
 PUBLIC_CRAWL_DIRECTIVES = (
@@ -81,22 +82,21 @@ def test_robots_allows_crawling_and_dev_targets_expose_noindex(django_server, pa
     if base_url_is_local():
         return
 
-    expected_header = 'noindex, nofollow, noarchive'
-    assert response.headers['x-robots-tag'] == expected_header
+    assert response.headers['x-robots-tag'] == NOINDEX_ROBOTS_DIRECTIVE
 
     homepage = goto_with_retry(page, django_server)
     assert homepage.status == 200
-    assert homepage.headers['x-robots-tag'] == expected_header
+    assert homepage.headers['x-robots-tag'] == NOINDEX_ROBOTS_DIRECTIVE
     assert page.locator('meta[name="robots"]').get_attribute('content') == (
-        'noindex,nofollow,noarchive'
+        'noindex,nofollow'
     )
     assert page.locator('link[rel="canonical"]').count() == 0
 
     ping = goto_with_retry(page, f'{django_server}/ping')
     assert ping.status == 200
     assert ping.body()
-    assert ping.headers['x-robots-tag'] == expected_header
+    assert ping.headers['x-robots-tag'] == NOINDEX_ROBOTS_DIRECTIVE
 
     missing = goto_with_retry(page, f'{django_server}/missing-robots-target-1380')
     assert missing.status == 404
-    assert missing.headers['x-robots-tag'] == expected_header
+    assert missing.headers['x-robots-tag'] == NOINDEX_ROBOTS_DIRECTIVE

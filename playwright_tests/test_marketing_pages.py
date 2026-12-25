@@ -292,7 +292,7 @@ def test_draft_preview_is_private_and_noindexed(django_server, browser):
         expect(page.locator('[data-testid="draft-preview-banner"]')).to_be_visible()
         assert (
             page.locator('meta[name="robots"]').get_attribute("content")
-            == "noindex,nofollow,noarchive"
+            == "noindex,nofollow"
         )
         expect(page.locator('link[rel="canonical"]')).to_have_count(0)
     finally:

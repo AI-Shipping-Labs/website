@@ -5,6 +5,7 @@ from django.test import TestCase, override_settings
 
 from content.models import Workshop, WorkshopPage
 from events.models import Event
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
 
 
 class WorkshopPreviewTest(TestCase):
@@ -38,7 +39,7 @@ class WorkshopPreviewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Secret preview description")
         self.assertEqual(
-            response.headers["X-Robots-Tag"], "noindex, nofollow, noarchive"
+            response.headers["X-Robots-Tag"], NOINDEX_ROBOTS_DIRECTIVE
         )
         self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
         cache_control = response.headers["Cache-Control"]
@@ -87,7 +88,7 @@ class WorkshopPreviewTest(TestCase):
         self.assertNotContains(response, "Secret deck 1292")
         self.assertNotContains(response, "Mark complete")
         self.assertNotContains(response, "G-SECRET-PREVIEW")
-        self.assertContains(response, 'content="noindex,nofollow,noarchive"')
+        self.assertContains(response, 'content="noindex,nofollow"')
         self.assertNotContains(response, '<link rel="canonical"')
         self.assertEqual(
             self.client.get(f"/workshops/{self.workshop.slug}/secret-page").status_code,

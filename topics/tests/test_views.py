@@ -483,7 +483,7 @@ class TopicSeoTagsTest(_TopicsFixtureMixin, TestCase):
         self.assertContains(response, 'data-testid="topic-body"')
         content = response.content.decode()
         self.assertNotIn('rel="canonical"', content)
-        self.assertIn('noindex,nofollow,noarchive', content)
+        self.assertIn('noindex,nofollow', content)
 
 
 class TopicsSitemapInclusionTest(_TopicsFixtureMixin, TestCase):

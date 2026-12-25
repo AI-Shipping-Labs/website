@@ -124,7 +124,7 @@ class ProductionResponsePolicyTest(TestCase):
         html = response.content.decode()
         self.assertEqual(html.count('name="robots"'), 1)
         self.assertIn(
-            'name="robots" content="noindex,nofollow,noarchive"',
+            'name="robots" content="noindex,nofollow"',
             html,
         )
         self.assertNotIn('max-snippet', html)
@@ -138,7 +138,7 @@ class ProductionResponsePolicyTest(TestCase):
         html = response.content.decode()
         self.assertEqual(html.count('name="robots"'), 1)
         self.assertIn('max-snippet:-1', html)
-        self.assertNotIn('content="noindex,nofollow,noarchive"', html)
+        self.assertNotIn('content="noindex,nofollow"', html)
 
     def test_account_operational_and_token_result_response_matrix(self):
         html_paths = (
@@ -294,7 +294,7 @@ class ProductionResponsePolicyTest(TestCase):
         self.assertNoindexHeader(response)
         self.assertEqual(html.count('name="robots"'), 1)
         self.assertIn(
-            'name="robots" content="noindex,nofollow,noarchive"',
+            'name="robots" content="noindex,nofollow"',
             html,
         )
         self.assertNotIn('<link rel="canonical"', html)

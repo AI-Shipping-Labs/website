@@ -2,6 +2,8 @@
 
 from django.test import Client, TestCase, override_settings
 
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
+
 PRODUCTION_SETTINGS = override_settings(
     SITE_BASE_URL='https://aishippinglabs.com',
     ALLOWED_HOSTS=[
@@ -132,7 +134,7 @@ class DevelopmentHostBehaviorTest(TestCase):
         self.assertNotIn('Location', response)
         self.assertEqual(
             response['X-Robots-Tag'],
-            'noindex, nofollow, noarchive',
+            NOINDEX_ROBOTS_DIRECTIVE,
         )
 
 

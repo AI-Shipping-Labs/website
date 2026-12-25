@@ -5,6 +5,8 @@ from pathlib import Path
 import yaml
 from django.test import SimpleTestCase, tag
 
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
+
 
 @tag("core")
 class DevRouteContractTest(SimpleTestCase):
@@ -40,7 +42,7 @@ class DevRouteContractTest(SimpleTestCase):
         middlewares = self.http["middlewares"]
         self.assertEqual(
             middlewares["aisl-dev-noindex"]["headers"]["customResponseHeaders"],
-            {"X-Robots-Tag": "noindex, nofollow, noarchive"},
+            {"X-Robots-Tag": NOINDEX_ROBOTS_DIRECTIVE},
         )
         self.assertEqual(
             self.http["routers"]["aisl-dev-https"]["middlewares"],

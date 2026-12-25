@@ -6,6 +6,8 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
+
 
 class CalendarNavigationParser(HTMLParser):
     """Collect labels and rel metadata for rendered calendar navigation."""
@@ -40,7 +42,7 @@ class CalendarCrawlBoundsTest(TestCase):
                 self.assertEqual(response.status_code, 404)
                 self.assertEqual(
                     response['X-Robots-Tag'],
-                    'noindex, nofollow, noarchive',
+                    NOINDEX_ROBOTS_DIRECTIVE,
                 )
 
     def test_invalid_month_returns_404(self):

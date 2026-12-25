@@ -98,7 +98,7 @@ class DevHostRequestPolicyTest(TestCase):
 
         self.assertEqual(response['X-Robots-Tag'], NOINDEX_ROBOTS_DIRECTIVE)
         html = response.content.decode()
-        self.assertIn('name="robots" content="noindex,nofollow,noarchive"', html)
+        self.assertIn('name="robots" content="noindex,nofollow"', html)
         self.assertNotIn('<link rel="canonical"', html)
 
     def test_prod_host_homepage_keeps_indexable_contract(self):
@@ -141,7 +141,7 @@ class DevSearchExclusionResponseTest(TestCase):
         self.assertDevHeader(response)
         html = response.content.decode()
         self.assertEqual(html.count('name="robots"'), 1)
-        self.assertIn('name="robots" content="noindex,nofollow,noarchive"', html)
+        self.assertIn('name="robots" content="noindex,nofollow"', html)
         self.assertNotIn('<link rel="canonical"', html)
         self.assertIn('property="og:url" content="https://dev.aishippinglabs.com"', html)
 
@@ -200,7 +200,7 @@ class DevSearchExclusionResponseTest(TestCase):
                 html = response.content.decode()
                 self.assertEqual(html.count('name="robots"'), 1)
                 self.assertIn(
-                    'name="robots" content="noindex,nofollow,noarchive"',
+                    'name="robots" content="noindex,nofollow"',
                     html,
                 )
                 self.assertNotIn('<link rel="canonical"', html)

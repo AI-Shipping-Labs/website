@@ -19,6 +19,7 @@ from django.test import Client, TestCase, tag
 
 from content.models import Article
 from content.models.article import render_markdown
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
 
 User = get_user_model()
 
@@ -964,14 +965,14 @@ class DraftArticleVisibilityTest(TestCase):
         self.assertNotContains(response, 'Upgrade to Main')
         self.assertEqual(
             response.headers['X-Robots-Tag'],
-            'noindex, nofollow, noarchive',
+            NOINDEX_ROBOTS_DIRECTIVE,
         )
 
     def test_preview_page_omits_discovery_seo_for_draft(self):
         response = self.client.get(self.draft.get_preview_url())
         content = response.content.decode()
 
-        self.assertIn('name="robots" content="noindex,nofollow,noarchive"', content)
+        self.assertIn('name="robots" content="noindex,nofollow"', content)
         self.assertNotIn('<link rel="canonical"', content)
         self.assertNotIn('property="og:url"', content)
         self.assertNotIn('application/ld+json', content)

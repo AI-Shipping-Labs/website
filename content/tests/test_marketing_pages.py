@@ -5,6 +5,7 @@ from django.test import TestCase, override_settings
 
 from content.models import MarketingPage
 from content.models.marketing_page import is_reserved_marketing_page_path
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
 
 
 @override_settings(SITE_BASE_URL='https://aishippinglabs.com')
@@ -155,9 +156,9 @@ class MarketingPagePublicRouteTest(TestCase):
 
         preview = self.client.get(draft.get_preview_url())
         self.assertEqual(preview.status_code, 200)
-        self.assertEqual(preview['X-Robots-Tag'], 'noindex, nofollow, noarchive')
+        self.assertEqual(preview['X-Robots-Tag'], NOINDEX_ROBOTS_DIRECTIVE)
         self.assertContains(preview, 'Draft preview')
-        self.assertContains(preview, 'name="robots" content="noindex,nofollow,noarchive"')
+        self.assertContains(preview, 'name="robots" content="noindex,nofollow"')
         self.assertNotContains(preview, '<link rel="canonical"')
         self.assertEqual(self.client.get('/draft-campaign').status_code, 404)
 

@@ -14,6 +14,7 @@ from playwright_tests.conftest import (
     create_user,
     ensure_tiers,
 )
+from website.search_indexing import NOINDEX_ROBOTS_DIRECTIVE
 
 os.environ.setdefault('DJANGO_ALLOW_ASYNC_UNSAFE', 'true')
 
@@ -24,7 +25,6 @@ pytestmark = [
 ]
 
 SITE_URL = 'https://aishippinglabs.com'
-ROBOTS_HEADER = 'noindex, nofollow, noarchive'
 
 
 def _prepare_production(settings):
@@ -57,10 +57,10 @@ def _seed_article(slug):
 
 
 def _assert_noindex(page, response):
-    assert response.headers['x-robots-tag'] == ROBOTS_HEADER
+    assert response.headers['x-robots-tag'] == NOINDEX_ROBOTS_DIRECTIVE
     robots = page.locator('meta[name="robots"]')
     assert robots.count() == 1
-    assert robots.get_attribute('content') == 'noindex,nofollow,noarchive'
+    assert robots.get_attribute('content') == 'noindex,nofollow'
     assert page.locator('link[rel="canonical"]').count() == 1
 
 
@@ -323,7 +323,7 @@ def test_staff_studio_and_admin_are_private_but_public_content_stays_indexable(
             wait_until='domcontentloaded',
         )
         assert admin_response.status == 200
-        assert admin_response.headers['x-robots-tag'] == ROBOTS_HEADER
+        assert admin_response.headers['x-robots-tag'] == NOINDEX_ROBOTS_DIRECTIVE
 
         response = page.goto(
             f'{django_server}{article.get_absolute_url()}',

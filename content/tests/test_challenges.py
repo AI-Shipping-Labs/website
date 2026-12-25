@@ -92,7 +92,7 @@ class ChallengeLandingAndPreviewTest(TestCase):
             self.assertNotIn(code, html)
 
         head = _parse_head(response)
-        self.assertEqual(head.meta.get("robots"), "noindex,nofollow,noarchive")
+        self.assertEqual(head.meta.get("robots"), "noindex,nofollow")
         self.assertEqual(head.canonicals, [])
         self.assertIn("noindex", response["X-Robots-Tag"])
         self.assertIn("no-store", response["Cache-Control"])

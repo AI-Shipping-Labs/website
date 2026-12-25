@@ -5,7 +5,7 @@
 
 {% block title %}{{ challenge.page_title }}{% endblock %}
 {% block meta_description %}{{ challenge.meta_description }}{% endblock %}
-{% block robots %}{% if draft_preview %}<meta name="robots" content="noindex,nofollow,noarchive">{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block robots %}{% if draft_preview %}<meta name="robots" content="noindex,nofollow">{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block page_head_metadata %}{% if not draft_preview %}{% page_seo_tags challenge.page_title challenge.meta_description canonical_path %}{% endif %}{% endblock %}
 
 {% block body %}

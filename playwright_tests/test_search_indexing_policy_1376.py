@@ -40,7 +40,7 @@ def _assert_dev_html(page, response):
     assert response.headers['x-robots-tag'] == NOINDEX_ROBOTS_DIRECTIVE
     robots = page.locator('meta[name="robots"]')
     assert robots.count() == 1
-    assert robots.get_attribute('content') == 'noindex,nofollow,noarchive'
+    assert robots.get_attribute('content') == 'noindex,nofollow'
     assert page.locator('link[rel="canonical"]').count() == 0
 
 

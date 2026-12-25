@@ -277,7 +277,7 @@ def test_workshop_preview_preserves_gates(django_server, browser):
     assert "private1292" not in body
     assert "Private material 1292" not in body
     assert "Mark complete" not in body
-    assert page.locator('meta[name="robots"]').get_attribute("content") == "noindex,nofollow,noarchive"
+    assert page.locator('meta[name="robots"]').get_attribute("content") == "noindex,nofollow"
 
 
 @pytest.mark.visual_regression

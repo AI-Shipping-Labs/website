@@ -69,6 +69,8 @@ def _project_email_cleanup(groups):
     for group in groups:
         if group["name"] == "relay":
             _project_relay_group(group)
+        if group["name"] == "analytics":
+            _project_meta_settings(group)
         if group["name"] == "slack":
             _project_slack_group(group)
         if group["name"] == "site":
@@ -79,6 +81,38 @@ def _project_email_cleanup(groups):
             _project_stripe_group(group)
         _project_email_descriptions(group)
     return groups
+
+
+def _project_meta_settings(group):
+    """Project the site's post-donor Meta measurement declarations."""
+    expected = (
+        ("META_CONVERSIONS_ENABLED", False, "false",
+         "Master switch. Off prevents Meta browser tracking, account attribution capture, and CAPI delivery."),
+        ("META_CONVERSIONS_MODE", False, "",
+         "Blank disables delivery. Intercepted permits synthetic verification on dev only. Live requires an approved basis and published policy."),
+        ("META_DATASET_ID", False, "",
+         "Enter the operator-approved numeric dataset ID for Buildcamp measurement. Blank disables the integration."),
+        ("META_POLICY_PUBLISHED", False, "false",
+         "Operator attestation that the approved ASL policy for Meta measurement (#2184) is published."),
+        ("META_APPROVED_BASIS", False, "",
+         "Set to legitimate-interests only after the operator has explicitly approved and documented it. Leave blank otherwise."),
+        ("META_CAPI_ACCESS_TOKEN", True, "",
+         "Server-only access token for the approved dataset. Never include it in browser or diagnostic output."),
+        ("META_TEST_EVENT_CODE", True, "",
+         "Optional Events Manager Test Events code for an explicitly authorized server-side verification."),
+        ("META_PURCHASE_ENABLED", False, "false",
+         "Enable daily Purchase processing only after the operator has verified the Maven paid-roster mapping."),
+        ("META_PURCHASE_ACTIVATED_AT", False, "",
+         "Timezone-bearing ISO 8601 boundary. Older paid enrollments are excluded."),
+    )
+    for key, secret, default, description in expected:
+        key_def = {
+            "key": key, "is_secret": secret, "optional": True, "default": default,
+            "docs_url": f"_docs/integrations/meta.md#{key.lower()}", "description": description,
+        }
+        if default == "false":
+            key_def["is_boolean"] = True
+        group["keys"].append(key_def)
 
 
 def _project_recording_preparation(group):
@@ -302,7 +336,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 188)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 197)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

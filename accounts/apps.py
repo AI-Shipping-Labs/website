@@ -5,12 +5,14 @@ class AccountsConfig(AppConfig):
     name = 'accounts'
 
     def ready(self):
+        from allauth.account.signals import user_signed_up
         from allauth.socialaccount.signals import (
             pre_social_login,
             social_account_added,
         )
 
         from accounts.signals import (
+            complete_verified_social_signup,
             mark_email_verified_on_social_login,
             mark_email_verified_on_social_signup,
             populate_name_from_social,
@@ -32,3 +34,6 @@ class AccountsConfig(AppConfig):
         from accounts.services.import_course_db import register_course_db_import_adapter
 
         register_course_db_import_adapter()
+        user_signed_up.connect(
+            complete_verified_social_signup, dispatch_uid="accounts.complete_verified_social_signup",
+        )

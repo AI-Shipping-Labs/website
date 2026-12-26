@@ -305,6 +305,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'analytics.middleware.CampaignTrackingMiddleware',
+    'integrations.meta.browser.MetaLandingMiddleware',
     'integrations.middleware.RedirectMiddleware',
     # Mark /studio/* and /accounts/* responses uncacheable. Defensive
     # protection so authenticated HTML (which can carry per-user flash
@@ -338,6 +339,7 @@ TEMPLATES = [
                 'accounts.context_processors.unverified_email_banner',
                 'accounts.context_processors.newsletter_only_user',
                 'accounts.context_processors.timezone_backfill',
+                'integrations.meta.browser.frame_context',
             ],
         },
     },

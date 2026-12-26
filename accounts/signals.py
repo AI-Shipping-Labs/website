@@ -1,3 +1,5 @@
+from allauth.account.models import EmailAddress
+from django.db import transaction
 from django.utils import timezone
 
 from accounts.models.user import (
@@ -7,6 +9,18 @@ from accounts.models.user import (
 from accounts.services.free_welcome import send_free_welcome_email
 from accounts.utils.activation import mark_activated
 from accounts.utils.names import set_name_from_external
+from integrations.meta.registration import oauth_signup_completed
+
+
+def complete_verified_social_signup(sender, request, user, sociallogin=None, **kwargs):
+    """Recognize the provider-verified mailbox on a genuinely new OAuth signup."""
+    if request is None or sociallogin is None or not EmailAddress.objects.filter(
+        user=user, email__iexact=user.email, verified=True,
+    ).exists():
+        return
+    with transaction.atomic():
+        mark_email_verified_on_social_signup(sender, request, sociallogin)
+        oauth_signup_completed(request, user)
 
 
 def mark_email_verified_on_social_login(sender, request, sociallogin, **kwargs):

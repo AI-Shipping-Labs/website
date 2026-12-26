@@ -491,6 +491,9 @@ def delete_account_for_privacy(user, request_context=None, *, notify_staff=True)
         _detach_payment_diagnostics(user, summary)
         _scrub_matching_webhook_payloads(correlations, summary)
 
+        from integrations.meta.privacy import suppress_member
+
+        suppress_member(user)
         _, deleted_counts = user.delete()
         for key, value in sorted(deleted_counts.items()):
             _increment(summary, "erased", key, value)

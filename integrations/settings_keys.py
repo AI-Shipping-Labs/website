@@ -73,7 +73,19 @@ _GROUP_ORDER = (
 )
 
 _KEY_ORDER = {
-    "analytics": ("GOOGLE_ANALYTICS_ID", "USER_ACTIVITY_RETENTION_DAYS"),
+    "analytics": (
+        "GOOGLE_ANALYTICS_ID",
+        "USER_ACTIVITY_RETENTION_DAYS",
+        "META_CONVERSIONS_ENABLED",
+        "META_CONVERSIONS_MODE",
+        "META_DATASET_ID",
+        "META_POLICY_PUBLISHED",
+        "META_APPROVED_BASIS",
+        "META_CAPI_ACCESS_TOKEN",
+        "META_TEST_EVENT_CODE",
+        "META_PURCHASE_ENABLED",
+        "META_PURCHASE_ACTIVATED_AT",
+    ),
     "auth": (
         "UNVERIFIED_USER_TTL_DAYS",
         "PURGE_UNVERIFIED_BATCH_SIZE",
@@ -1724,6 +1736,114 @@ USER_ACTIVITY_RETENTION_DAYS = declare(
     secret=False,
     optional=True,
     docs_url="_docs/integrations/analytics.md#user_activity_retention_days",
+)
+
+META_CONVERSIONS_ENABLED = declare(
+    key="META_CONVERSIONS_ENABLED",
+    group="analytics",
+    label="Meta measurement enabled",
+    description="Master switch. Off prevents Meta browser tracking, account attribution capture, and CAPI delivery.",
+    value_type="bool",
+    default="false",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_conversions_enabled",
+)
+
+META_CONVERSIONS_MODE = declare(
+    key="META_CONVERSIONS_MODE",
+    group="analytics",
+    label="Meta measurement mode",
+    description="Blank disables delivery. Intercepted permits synthetic verification on dev only. Live requires an approved basis and published policy.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_conversions_mode",
+)
+
+META_DATASET_ID = declare(
+    key="META_DATASET_ID",
+    group="analytics",
+    label="Meta dataset ID",
+    description="Enter the operator-approved numeric dataset ID for Buildcamp measurement. Blank disables the integration.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_dataset_id",
+)
+
+META_POLICY_PUBLISHED = declare(
+    key="META_POLICY_PUBLISHED",
+    group="analytics",
+    label="Meta policy published",
+    description="Operator attestation that the approved ASL policy for Meta measurement (#2184) is published.",
+    value_type="bool",
+    default="false",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_policy_published",
+)
+
+META_APPROVED_BASIS = declare(
+    key="META_APPROVED_BASIS",
+    group="analytics",
+    label="Meta measurement approved basis",
+    description="Set to legitimate-interests only after the operator has explicitly approved and documented it. Leave blank otherwise.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_approved_basis",
+)
+
+META_CAPI_ACCESS_TOKEN = declare(
+    key="META_CAPI_ACCESS_TOKEN",
+    group="analytics",
+    label="Meta Conversions API token",
+    description="Server-only access token for the approved dataset. Never include it in browser or diagnostic output.",
+    value_type="str",
+    default="",
+    secret=True,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_capi_access_token",
+)
+
+META_TEST_EVENT_CODE = declare(
+    key="META_TEST_EVENT_CODE",
+    group="analytics",
+    label="Meta Test Events code",
+    description="Optional Events Manager Test Events code for an explicitly authorized server-side verification.",
+    value_type="str",
+    default="",
+    secret=True,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_test_event_code",
+)
+
+META_PURCHASE_ENABLED = declare(
+    key="META_PURCHASE_ENABLED",
+    group="analytics",
+    label="Meta paid roster measurement enabled",
+    description="Enable daily Purchase processing only after the operator has verified the Maven paid-roster mapping.",
+    value_type="bool",
+    default="false",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_purchase_enabled",
+)
+
+META_PURCHASE_ACTIVATED_AT = declare(
+    key="META_PURCHASE_ACTIVATED_AT",
+    group="analytics",
+    label="Meta paid roster activation time",
+    description="Timezone-bearing ISO 8601 boundary. Older paid enrollments are excluded.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/meta.md#meta_purchase_activated_at",
 )
 
 # --- Auth (auth) ---

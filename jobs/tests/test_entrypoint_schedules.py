@@ -55,6 +55,8 @@ class EntrypointRegistersSchedulesTest(TestCase):
         names = set(Schedule.objects.values_list('name', flat=True))
         expected = {
             'aihero-sequence-dispatch',
+            'meta-buildcamp-purchase-reconciliation',
+            'meta-complete-registration-retry',
             'health-check',
             'campaign-delivery-recovery',
             'campaign-scheduled-dispatch',

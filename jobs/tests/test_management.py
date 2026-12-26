@@ -337,6 +337,8 @@ class SetupSchedulesCommandTest(TestCase):
             'resume-webhook-deliveries',
             'redact-maven-enrollment-pii',
             'retry-maven-enrollment-steps',
+            'meta-buildcamp-purchase-reconciliation',
+            'meta-complete-registration-retry',
             'retry-stuck-recording-uploads',
             'recording-pipeline-watch',
             'workshop-announcement-sweep',

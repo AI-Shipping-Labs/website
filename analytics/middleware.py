@@ -30,6 +30,7 @@ from analytics.request_context import (
 from analytics.signup_context import (
     is_oauth_login_path,
     stash_oauth_signup_attribution,
+    visit_referrer_without_meta_ids,
 )
 from website.request_ip import client_ip_from_request
 from website.request_paths import is_recording_intake_post
@@ -318,7 +319,7 @@ class CampaignTrackingMiddleware:
                 utm_content=utms['utm_content'],
                 utm_term=utms['utm_term'],
                 path=(request.path or '')[:_PATH_MAX],
-                referrer=(request.META.get('HTTP_REFERER', '') or '')[:_REFERRER_MAX],
+                referrer=visit_referrer_without_meta_ids(request.META.get('HTTP_REFERER') or '')[:_REFERRER_MAX],
                 user_agent=(request.META.get('HTTP_USER_AGENT', '') or '')[:_USER_AGENT_MAX],
                 ip_hash=_hash_ip(_client_ip(request)),
                 anonymous_id=anon_id,

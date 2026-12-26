@@ -14,6 +14,8 @@ from analytics.consent import analytics_consent_state
 from content.cache_facets import known_facet_values
 from content.cache_facets import known_public_tags as _cached_public_tags
 from content.utils.tags import parse_bounded_selected_tags
+from integrations.meta.attribution import landing_slug
+from integrations.meta.config import get_meta_config
 from integrations.shared_cache import get_shared_cache, set_shared_cache
 
 ANON_PAGE_CACHE_TIMEOUT = 300
@@ -286,6 +288,8 @@ def cache_anonymous_page(timeout=ANON_PAGE_CACHE_TIMEOUT, cache_group=None):
     def decorator(view):
         @wraps(view)
         def wrapper(request, *args, **kwargs):
+            if landing_slug(request) and get_meta_config():
+                return view(request, *args, **kwargs)
             if not _is_cacheable_request(request):
                 return view(request, *args, **kwargs)
             rejected = _unknown_facet_response(request)

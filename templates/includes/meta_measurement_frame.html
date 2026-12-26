@@ -1,0 +1,11 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>Measurement</title>
+  {{ meta_frame_config|json_script:"meta-measurement-config" }}
+  <script defer src="{% static 'js/meta-measurement.js' %}"></script>
+</head>
+<body></body>
+</html>

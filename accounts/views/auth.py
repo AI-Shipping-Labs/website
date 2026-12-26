@@ -48,12 +48,14 @@ from accounts.utils.tokens import (
     load_password_reset_payload,
     password_reset_proof_matches,
 )
+from integrations.meta.registration import BROWSER_SESSION_KEY, COMPLETION_PATH, email_signup_completed, remember_signup
 
 logger = logging.getLogger(__name__)
 
 EMAIL_PASSWORD_AUTH_BACKEND = "django.contrib.auth.backends.ModelBackend"
 EMAIL_PASSWORD_BACKEND = ModelBackend()
 INVALID_LOGIN_ERROR = "Invalid email or password"
+EMAIL_VERIFIED_RESULT = "email_verified_result"
 
 
 def _password_validation_error(password, user):
@@ -365,6 +367,19 @@ def _send_password_reset_email(user):
         )
 
 
+def _register_email_user(request, email, password, verification_expires_at):
+    with transaction.atomic():
+        user, created = create_user_conflict_safe(
+            email=email,
+            password=password,
+            verification_expires_at=verification_expires_at,
+            signup_source=SIGNUP_SOURCE_SIGNUP,
+        )
+        if created:
+            remember_signup(request, user)
+    return user, created
+
+
 @require_POST
 def register_api(request):
     """Register a new user with email and password.
@@ -413,12 +428,7 @@ def register_api(request):
     # for them — see ``accounts/signals.py``.
     ttl_days = resolve_unverified_ttl_days()
     verification_expires_at = timezone.now() + datetime.timedelta(days=ttl_days)
-    user, created = create_user_conflict_safe(
-        email=email,
-        password=password,
-        verification_expires_at=verification_expires_at,
-        signup_source=SIGNUP_SOURCE_SIGNUP,
-    )
+    user, created = _register_email_user(request, email, password, verification_expires_at)
     if not created:
         return JsonResponse(
             {"error": "A user with this email already exists"}, status=400
@@ -457,6 +467,26 @@ def register_api(request):
         },
         status=201,
     )
+
+
+def _verify_signup_user(request, user_id):
+    from accounts.utils.activation import mark_activated
+
+    with transaction.atomic():
+        user = User.objects.select_for_update().filter(pk=user_id).first()
+        if user is None:
+            return None
+        if not user.email_verified:
+            # Successful verification cancels the issue #452 auto-purge window.
+            user.email_verified = True
+            user.verification_expires_at = None
+            user.save(update_fields=["email_verified", "verification_expires_at"])
+            if user.signup_source == SIGNUP_SOURCE_SIGNUP:
+                mark_activated(user)
+                email_signup_completed(request, user)
+    if user.signup_source == SIGNUP_SOURCE_SIGNUP:
+        send_free_welcome_email(user)
+    return user
 
 
 def verify_email_api(request):
@@ -501,40 +531,19 @@ def verify_email_api(request):
             status=400,
         )
 
-    user_id = payload.get("user_id")
-    try:
-        user = User.objects.get(pk=user_id)
-    except User.DoesNotExist:
+    user = _verify_signup_user(request, payload.get("user_id"))
+    if user is None:
         return _render_verify_email_result(
             request,
             success=False,
             message="We could not find an account for this verification link. Please sign in or create a new account.",
             status=404,
         )
-
-    if not user.email_verified:
-        user.email_verified = True
-        # Issue #452: a successful verification cancels the auto-purge
-        # window. Clear ``verification_expires_at`` so the daily job
-        # leaves this user alone forever.
-        user.verification_expires_at = None
-        user.save(
-            update_fields=["email_verified", "verification_expires_at"],
-        )
-        # Issue #768: an email+password signup completing verification
-        # is the canonical "first real platform action" — flip
-        # ``account_activated``. Newsletter-only subscribers
-        # (signup_source='newsletter') intentionally stay inactive
-        # because they have never set a password and have not done
-        # anything else.
-        from accounts.utils.activation import mark_activated
-
-        if user.signup_source == SIGNUP_SOURCE_SIGNUP:
-            mark_activated(user)
-    if user.signup_source == SIGNUP_SOURCE_SIGNUP:
-        send_free_welcome_email(user)
     request._verified_email_user = user
+    return _verification_success(request, payload)
 
+
+def _verification_success(request, payload):
     # Content gates sign a same-site return path into signup/resend
     # verification links. Newsletter lead-magnet links use the legacy
     # ``redirect_to`` payload field; sanitize both defensively before
@@ -551,6 +560,20 @@ def verify_email_api(request):
     if redirect_to:
         return _private_no_store(redirect(redirect_to))
 
+    if request.session.get(BROWSER_SESSION_KEY):
+        request.session[EMAIL_VERIFIED_RESULT] = True
+        return _private_no_store(redirect(COMPLETION_PATH))
+
+    return _render_successful_verification(request)
+
+
+def registration_complete_view(request):
+    if not request.session.get(EMAIL_VERIFIED_RESULT):
+        return _private_no_store(redirect("/accounts/login/"))
+    return _render_successful_verification(request)
+
+
+def _render_successful_verification(request):
     return _render_verify_email_result(
         request,
         success=True,

@@ -25,6 +25,7 @@ from accounts.views.auth import (
     password_reset_request_view,
     register_api,
     register_view,
+    registration_complete_view,
     signup_redirect_view,
     verify_email_api,
 )
@@ -40,11 +41,14 @@ from accounts.views.onboarding_ai import (
     onboarding_chat_message,
     onboarding_chat_stream,
 )
+from integrations.meta.browser import measurement_frame
 
 urlpatterns = [
     path('login/', login_view, name='account_login'),
     path('logout/', logout_view, name='account_logout'),
     path('register/', register_view, name='account_register'),
+    path('registration-complete', registration_complete_view, name='account_registration_complete'),
+    path('meta-measurement/<slug:surface>', measurement_frame, name='meta_measurement_frame'),
     path(
         'password-reset-request',
         password_reset_request_view,

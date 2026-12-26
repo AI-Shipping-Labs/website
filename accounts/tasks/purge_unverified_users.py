@@ -33,6 +33,8 @@ _PURGE_IGNORED_RELATIONS = frozenset({
     "emailaddress",
     "socialaccount",
     "attribution",
+    # Optional Meta click attribution is also captured before verification.
+    "metaattribution",
     # payments.Membership (issue #1579): a OneToOne created by a
     # ``post_save`` receiver, so every user has exactly one. Its Stripe
     # identifiers are checked explicitly by the batched field gates, so the

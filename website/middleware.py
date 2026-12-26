@@ -88,7 +88,11 @@ class PublicCachePolicyMiddleware:
         if request.method not in ('GET', 'HEAD'):
             return response
 
-        if sets_cookies or request.COOKIES.get(session_cookie):
+        if (
+            sets_cookies
+            or request.COOKIES.get(session_cookie)
+            or 'no-store' in response.get('Cache-Control', '').lower()
+        ):
             # Could be (or become) user-specific: never cache anywhere.
             mark_no_store()
             return response

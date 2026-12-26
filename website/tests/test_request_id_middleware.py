@@ -94,6 +94,12 @@ class RecipientTokenRedactionTest(SimpleTestCase):
             '?tag=ai&%65mail=[redacted]&api_key=[redacted]&sig=[redacted]',
         )
 
+    def test_meta_click_ids_and_nested_return_values_are_redacted(self):
+        logged = redact_query_string(
+            '?fbclid=click&other=keep&next=%2Fcourses%2Faihero%3Ffbclid%3Dclick&_fbp=browser'
+        )
+        self.assertEqual(logged, '?fbclid=[redacted]&other=keep&next=[redacted]&_fbp=[redacted]')
+
     @patch(
         'gunicorn.glogging.Logger.atoms',
         return_value={

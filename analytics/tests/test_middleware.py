@@ -67,6 +67,16 @@ class FirstTouchCaptureTest(TestCase):
         self.assertIsNotNone(v.campaign_id)
         self.assertEqual(v.campaign.slug, 'launch_april2026')
 
+    def test_visit_referrer_keeps_campaign_context_without_meta_click_ids(self):
+        make_browser_client().get(
+            '/blog?utm_source=newsletter',
+            HTTP_REFERER='https://aishippinglabs.com/courses/aihero?fbclid=click&utm_content=hero&_fbp=browser',
+        )
+        self.assertEqual(
+            CampaignVisit.objects.get().referrer,
+            'https://aishippinglabs.com/courses/aihero?utm_content=hero',
+        )
+
     def test_response_sets_anon_id_cookie_as_uuid(self):
         client = make_browser_client()
         response = client.get(

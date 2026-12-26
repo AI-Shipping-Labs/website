@@ -14,6 +14,13 @@
 {% block og_tags %}{% og_tags course %}{% endblock %}
 {% block structured_data %}{% structured_data course %}{% course_faq_jsonld landing.faq %}{% endblock %}
 
+{% block meta_measurement %}
+  {% if meta_course_frame_url %}
+    {% include "includes/meta_measurement.html" with frame_url=meta_course_frame_url %}
+  {% else %}
+    {{ block.super }}
+  {% endif %}
+{% endblock %}
 {% block body %}
 {% include "includes/header.html" with studio_obj=course %}
 <main class="min-h-screen pt-24">

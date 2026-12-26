@@ -36,7 +36,7 @@ TOKEN_PATH_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
 )
 SENSITIVE_QUERY_NAME_RE = re.compile(
-    r'(?:^|[._\[\]-])(?:token|key|secret|code|sig|signature|email|password|auth)'
+    r'(?:^|[._\[\]-])(?:token|key|secret|code|sig|signature|email|password|auth|fbclid|fbc|fbp)'
     r'(?:$|[._\[\]-])',
     re.IGNORECASE,
 )
@@ -57,9 +57,12 @@ def redact_query_string(value: object) -> str:
     raw_query = value[1:] if prefix else value
     parts = []
     for part in raw_query.split('&'):
-        key, separator, _value = part.partition('=')
+        key, separator, value = part.partition('=')
         decoded_key = unquote_plus(key).strip()
-        if separator and SENSITIVE_QUERY_NAME_RE.search(decoded_key):
+        embedded_meta_id = re.search(
+            r"(?:[?&])(?:fbclid|_?fbc|_?fbp)=", unquote_plus(value), re.IGNORECASE,
+        )
+        if separator and (SENSITIVE_QUERY_NAME_RE.search(decoded_key) or embedded_meta_id):
             part = f'{key}=[redacted]'
         parts.append(part)
     return _single_line(prefix + '&'.join(parts))

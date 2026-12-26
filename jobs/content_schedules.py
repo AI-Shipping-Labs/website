@@ -1,4 +1,4 @@
-"""Recurring schedules for course email and coursework."""
+"""Recurring schedules for course email, coursework, and conversion measurement."""
 
 
 def content_schedule_definitions(definition):
@@ -8,6 +8,18 @@ def content_schedule_definitions(definition):
             'email_app.services.aihero_sequence.dispatch_due',
             '* * * * *',
             description='every minute',
+        ),
+        definition(
+            'meta-buildcamp-purchase-reconciliation',
+            'integrations.meta.roster.reconcile_meta_purchases',
+            '10 * * * *',
+            description='hourly at :10 UTC',
+        ),
+        definition(
+            'meta-complete-registration-retry',
+            'integrations.meta.registration.retry_registrations',
+            '*/10 * * * *',
+            description='every 10 min',
         ),
         definition(
             'coursework-deadline-reminders',

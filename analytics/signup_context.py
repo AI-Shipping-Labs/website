@@ -9,7 +9,7 @@ analytics cookies are not set.
 import json
 import logging
 import re
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote_plus, urlparse, urlsplit
 
 from django.contrib.auth import get_user_model
 from django.db import DatabaseError
@@ -53,6 +53,20 @@ def _own_host_for_request(request):
     except Exception:
         return ''
     return (host or '').split(':')[0].lower()
+
+
+def visit_referrer_without_meta_ids(raw):
+    """Keep campaign referrer reports free of separate Meta identifiers."""
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        return ""
+    safe_params = []
+    for field in parts.query.split("&"):
+        key = unquote_plus(field.partition("=")[0]).lower()
+        if key not in {"fbclid", "fbc", "_fbc", "fbp", "_fbp"}:
+            safe_params.append(field)
+    return parts._replace(query="&".join(safe_params)).geturl()
 
 
 def sanitize_external_referrer(raw, own_host=''):

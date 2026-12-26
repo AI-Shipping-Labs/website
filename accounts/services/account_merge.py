@@ -374,6 +374,13 @@ def _strategy_reader_profile(plan, related_model, field_name, canonical, seconda
     plan.record_move(related_model._meta.label, field_name, moved=0, dropped=1)
 
 
+def _discard_secondary_meta_registration(plan, related_model, field_name, canonical, secondary):
+    """The signup event belongs to the identity that originally completed it."""
+    count, _ = related_model.objects.filter(user=secondary).delete()
+    if count:
+        plan.record_move(related_model._meta.label, field_name, moved=0, dropped=count)
+
+
 def _strategy_availability_profile(plan, related_model, field_name, canonical, secondary):
     """pods.AvailabilityProfile: O2O ``user`` holding the weekly windows (#1918).
 
@@ -525,6 +532,8 @@ _SPECIAL_STRATEGIES = {
     ("payments.Membership", "user"): _strategy_membership,
     ("accounts_ext.MemberExtra", "user"): _strategy_member_extra,
     ("analytics.UserAttribution", "user"): _strategy_user_attribution,
+    ("integrations.MetaAttribution", "user"): _strategy_reader_profile,
+    ("integrations.MetaRegistration", "user"): _discard_secondary_meta_registration,
     ("crm.CRMRecord", "user"): _strategy_crm_record,
     ("content.UserCourseProgress", "user"): _strategy_course_progress,
     ("content.Enrollment", "user"): _strategy_enrollment,

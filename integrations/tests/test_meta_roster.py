@@ -91,7 +91,7 @@ class MetaPaidRosterTest(TestCase):
         )
         self.assertEqual(self.import_roster(self.mixed_roster())["excluded"], 7)
         self.assertEqual(reconcile_meta_purchases()["sent"], 1)
-        self.http.assert_called_once()
+        self.assertEqual(self.http.call_count, 1)
 
         self.assertEqual(self.http.call_args.args[0], f"https://graph.facebook.com/v25.0/{SYNTHETIC_DATASET}/events")
         event = self.http.call_args.kwargs["json"]["data"][0]
@@ -181,7 +181,7 @@ class MetaPaidRosterTest(TestCase):
         self.assertEqual(_record_attempt(event_id), "attempt")
         self.assertEqual(_dispatch_event(event_id), "sent")
         self.assertEqual(_dispatch_event(event_id), "already_sent")
-        self.http.assert_called_once()
+        self.assertEqual(self.http.call_count, 1)
 
     def test_refund_import_between_scan_and_dispatch_prevents_purchase(self):
         self.import_roster([self.row()])
@@ -207,7 +207,7 @@ class MetaPaidRosterTest(TestCase):
         self.assertEqual(reconcile_meta_purchases()["failed"], 1)
         self.config.return_value = MetaConfig(dataset_id="1000000000000002", token="synthetic-token")
         self.assertEqual(reconcile_meta_purchases()["dataset_changed"], 1)
-        self.http.assert_called_once()
+        self.assertEqual(self.http.call_count, 1)
 
     def test_intercepted_mode_dedupes_without_marking_live_acceptance(self):
         self.import_roster([self.row()])
@@ -225,4 +225,4 @@ class MetaPaidRosterTest(TestCase):
         self.config.side_effect = None
         self.config.return_value = MetaConfig(dataset_id=SYNTHETIC_DATASET, token="synthetic-token")
         self.assertEqual(reconcile_meta_purchases()["sent"], 1)
-        self.http.assert_called_once()
+        self.assertEqual(self.http.call_count, 1)

@@ -360,6 +360,17 @@
               data-signup-source="{{ detail_user.signup_source }}">{{ detail_user.get_signup_source_display }}</span>
       </dd>
     </div>
+    {% if detail_user.heard_from %}
+    <div class="flex justify-between gap-4">
+      <dt class="text-muted-foreground">Newsletter discovery</dt>
+      <dd class="min-w-0 break-words text-right text-foreground">
+        <span data-testid="user-detail-heard-from">{{ detail_user.get_heard_from_display }}</span>
+        {% if detail_user.heard_from == 'other' and detail_user.heard_from_other %}
+        <span class="block text-muted-foreground" data-testid="user-detail-heard-from-other">{{ detail_user.heard_from_other }}</span>
+        {% endif %}
+      </dd>
+    </div>
+    {% endif %}
     {% if detail_user.signup_referrer %}
     <div class="flex justify-between gap-4">
       <dt class="text-muted-foreground">Signup referrer</dt>

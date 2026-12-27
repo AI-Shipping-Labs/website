@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models, transaction
 from django.db.models.functions import Upper
 
+from accounts.discovery import HEARD_FROM_OTHER_MAX_LENGTH, HeardFrom
+
 IMPORT_SOURCE_MANUAL = "manual"
 IMPORT_SOURCE_SLACK = "slack"
 IMPORT_SOURCE_COURSE_DB = "course_db"
@@ -383,6 +385,14 @@ class User(AbstractUser):
         default="",
         db_default="",
         help_text="UTM term captured at signup time.",
+    )
+    # Newsletter subscribers are stored on this account row. Keep database
+    # defaults for workers still on the previous release during a rollout.
+    heard_from = models.CharField(
+        max_length=16, choices=HeardFrom, blank=True, default="", db_default="",
+    )
+    heard_from_other = models.CharField(
+        max_length=HEARD_FROM_OTHER_MAX_LENGTH, blank=True, default="", db_default="",
     )
     # Flips True the first time the user does a platform action
     # (verifies email, pays, comments, registers for an event,

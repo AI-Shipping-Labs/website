@@ -250,67 +250,32 @@ class TestScenario1SubscribeFromDedicatedPage:
         assert "created a free account" in message_el.inner_text().lower()
 
     @pytest.mark.core
-    def test_anonymous_subscribes_from_subscribe_page(
-        self, django_server
-    , page):
-        """Given an anonymous visitor on the site.
-        1. Navigate to /subscribe
-        2. Enter a new email address into the subscribe form and submit
-        Then: A confirmation message appears.
-        Then: The email input is cleared.
-        3. Navigate to /subscribe again
-        Then: The form is available for another visitor."""
+    def test_anonymous_subscribes_from_subscribe_page(self, django_server, page):
+        """A visitor can explain their discovery source and submit the form."""
         _ensure_tiers()
+        page.goto(f"{django_server}/subscribe", wait_until="domcontentloaded")
 
-        # Step 1: Navigate to /subscribe
-        page.goto(
-            f"{django_server}/subscribe",
-            wait_until="domcontentloaded",
-        )
-        body = page.content()
+        form = page.locator("form.subscribe-form")
+        question = form.get_by_role("group", name="How did you hear about AI Shipping Labs?")
+        other = question.get_by_role("radio", name="Other", exact=True)
+        details = question.get_by_label("Other (please specify)", exact=True)
+        expect(details).to_be_hidden()
+        other.check()
+        expect(details).to_be_visible()
+        details.fill("An engineering meetup")
 
-        # The subscribe form is visible
-        assert "Subscribe" in body
-        email_input = page.locator(
-            '.subscribe-form input[name="email"]'
-        )
-        assert email_input.count() >= 1
+        email = form.get_by_placeholder("Enter your email address")
+        email.fill(f"subscribe-other-{uuid.uuid4().hex}@test.com")
+        with page.expect_request("**/api/subscribe") as submission:
+            form.get_by_role("button", name="Subscribe", exact=True).click()
+        payload = submission.value.post_data_json
+        assert payload["heard_from"] == "other"
+        assert payload["heard_from_other"] == "An engineering meetup"
 
-        # Step 2: Enter email and submit
-        email_input.first.fill("newvisitor@test.com")
-        submit_btn = page.locator(
-            '.subscribe-form button[type="submit"]'
-        )
-        submit_btn.first.click()
-
-        # Wait for the success message to appear
-        message_el = page.locator(".subscribe-message")
-        message_el.first.wait_for(state="visible", timeout=10000)
-
-        # Then: Confirmation message appears (issue #513 copy mentions
-        # the auto-created free account)
-        message_text = message_el.first.inner_text()
-        assert "created a free account" in message_text.lower()
-
-        # Then: The email input is cleared
-        assert email_input.first.input_value() == ""
-
-        # Step 3: Navigate to /subscribe again
-        page.goto(
-            f"{django_server}/subscribe",
-            wait_until="domcontentloaded",
-        )
-
-        # Then: The form is available (no session state leftover)
-        email_input_new = page.locator(
-            '.subscribe-form input[name="email"]'
-        )
-        assert email_input_new.count() >= 1
-        assert email_input_new.first.input_value() == ""
-        submit_btn_new = page.locator(
-            '.subscribe-form button[type="submit"]'
-        )
-        assert submit_btn_new.count() >= 1
+        expect(page.locator(".subscribe-message")).to_contain_text("created a free account")
+        expect(email).to_have_value("")
+        expect(other).not_to_be_checked()
+        expect(details).to_be_hidden()
 # ---------------------------------------------------------------
 # Scenario 2: Anonymous visitor subscribes from the retained homepage
 #              footer newsletter placement

@@ -9,6 +9,27 @@ from django.http import HttpResponse
 User = get_user_model()
 
 
+def _subscriber_csv_row(user):
+    other = user.heard_from_other
+    # Keep user-supplied descriptions from being read as spreadsheet formulas.
+    if other.startswith(("=", "+", "-", "@")):
+        other = "'" + other
+    tier = "Free"
+    if user.membership.tier:
+        tier = user.membership.tier.name
+    return [
+        user.email,
+        user.first_name,
+        user.last_name,
+        user.email_verified,
+        user.unsubscribed,
+        tier,
+        user.date_joined.strftime("%Y-%m-%d %H:%M:%S"),
+        user.heard_from,
+        other,
+    ]
+
+
 class SubscriberStatusFilter(admin.SimpleListFilter):
     """Filter subscribers by their email/subscription status."""
 
@@ -54,11 +75,13 @@ class SubscriberAdmin(admin.ModelAdmin):
         "unsubscribed",
         "tier",
         "date_joined",
+        "heard_from",
     ]
     list_filter = [
         SubscriberStatusFilter,
         "email_verified",
         "unsubscribed",
+        "heard_from",
     ]
     search_fields = ["email", "first_name", "last_name"]
     ordering = ["-date_joined"]
@@ -68,6 +91,8 @@ class SubscriberAdmin(admin.ModelAdmin):
         "unsubscribed",
         "tier",
         "date_joined",
+        "heard_from",
+        "heard_from_other",
     ]
     actions = ["export_csv"]
 
@@ -96,18 +121,11 @@ class SubscriberAdmin(admin.ModelAdmin):
             "Unsubscribed",
             "Tier",
             "Date Joined",
+            "Heard From",
+            "Heard From Other",
         ])
 
         for user in queryset.order_by("-date_joined"):
-            writer.writerow([
-                user.email,
-                user.first_name,
-                user.last_name,
-                user.email_verified,
-                user.unsubscribed,
-                # Issue #1579: the tier lives on payments.Membership.
-                user.membership.tier.name if user.membership.tier else "Free",
-                user.date_joined.strftime("%Y-%m-%d %H:%M:%S"),
-            ])
+            writer.writerow(_subscriber_csv_row(user))
 
         return response

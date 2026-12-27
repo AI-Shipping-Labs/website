@@ -14,9 +14,9 @@
         </h1>
       </div>
       {% if user.is_authenticated %}
-        {% include "includes/subscribe_form.html" with account_email=user.email only %}
+        {% include "includes/subscribe_form.html" with account_email=user.email discovery_choices=discovery_choices discovery_other_limit=discovery_other_limit only %}
       {% else %}
-        {% include "includes/subscribe_form.html" only %}
+        {% include "includes/subscribe_form.html" with discovery_choices=discovery_choices discovery_other_limit=discovery_other_limit only %}
       {% endif %}
     </div>
   </section>

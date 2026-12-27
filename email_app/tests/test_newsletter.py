@@ -14,7 +14,9 @@ Covers:
   copy disclose account creation, ttl_days flows into the template.
 """
 
+import csv
 import datetime
+import io
 import json
 from unittest.mock import patch
 
@@ -644,7 +646,7 @@ class SubscriberAdminTest(TestCase):
         self.client.login(email="admin@example.com", password="adminpass123")
 
     def test_subscriber_admin_shows_users(self):
-        User.objects.create_user(email="sub1@example.com")
+        User.objects.create_user(email="sub1@example.com", heard_from="podcast")
         User.objects.create_user(email="sub2@example.com")
 
         response = self.client.get("/admin/email_app/subscriber/")
@@ -652,6 +654,7 @@ class SubscriberAdminTest(TestCase):
         content = response.content.decode()
         self.assertIn("sub1@example.com", content)
         self.assertIn("sub2@example.com", content)
+        self.assertContains(response, '<td class="field-heard_from">A podcast</td>', html=True)
 
     def test_subscriber_admin_filter_verified(self):
         User.objects.create_user(
@@ -687,7 +690,10 @@ class SubscriberAdminTest(TestCase):
 
     def test_subscriber_admin_csv_export(self):
         user1 = User.objects.create_user(
-            email="export1@example.com", email_verified=True
+            email="export1@example.com",
+            email_verified=True,
+            heard_from="other",
+            heard_from_other="An engineering meetup",
         )
         user2 = User.objects.create_user(
             email="export2@example.com", email_verified=False
@@ -706,12 +712,12 @@ class SubscriberAdminTest(TestCase):
         self.assertIn("subscribers.csv", response["Content-Disposition"])
 
         # Parse CSV content
-        content = response.content.decode("utf-8")
-        lines = content.strip().split("\n")
-        self.assertGreaterEqual(len(lines), 3)  # header + 2 data rows (at least)
-        self.assertIn("Email", lines[0])
-        self.assertIn("export1@example.com", content)
-        self.assertIn("export2@example.com", content)
+        csv_file = io.StringIO(response.content.decode("utf-8"))
+        rows = {row["Email"]: row for row in csv.DictReader(csv_file)}
+        self.assertIn("export1@example.com", rows)
+        self.assertIn("export2@example.com", rows)
+        self.assertEqual(rows[user1.email]["Heard From"], "other")
+        self.assertEqual(rows[user1.email]["Heard From Other"], "An engineering meetup")
 
 
 class AccountResubscribeTest(TestCase):

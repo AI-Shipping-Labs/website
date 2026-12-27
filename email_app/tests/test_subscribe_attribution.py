@@ -1,6 +1,3 @@
-import csv
-import io
-
 from django.test import TestCase
 
 from accounts.models import Token, User
@@ -91,26 +88,6 @@ class SubscriberAttributionReportingTest(TestCase):
             heard_from="other",
             heard_from_other="An engineering meetup",
         )
-
-    def test_admin_subscriber_detail_shows_attribution(self):
-        self.client.force_login(self.admin)
-        response = self.client.get(f"/admin/email_app/subscriber/{self.subscriber.pk}/change/")
-        self.assertContains(response, '<div class="readonly">Other</div>', html=True)
-        self.assertContains(
-            response, '<div class="readonly">An engineering meetup</div>', html=True
-        )
-
-    def test_admin_csv_exports_attribution(self):
-        self.client.force_login(self.admin)
-        response = self.client.post(
-            "/admin/email_app/subscriber/",
-            {"action": "export_csv", "_selected_action": [self.subscriber.pk]},
-        )
-        self.assertEqual(response["Content-Type"], "text/csv")
-        row, = csv.DictReader(io.StringIO(response.content.decode()))
-        self.assertEqual(row["Email"], self.subscriber.email)
-        self.assertEqual(row["Heard From"], "other")
-        self.assertEqual(row["Heard From Other"], "An engineering meetup")
 
     def test_user_api_returns_attribution(self):
         response = self.client.get(

@@ -22,7 +22,6 @@ provisioning views require ``is_superuser`` because they can mint other
 superusers.
 """
 
-import csv
 import datetime
 import secrets
 from urllib.parse import urlencode
@@ -103,6 +102,7 @@ from payments.services.tier_override_revoke import revoke_tier_override
 from payments.stripe_dashboard import stripe_dashboard_url
 from plans.models import Plan, SprintEnrollment
 from studio.decorators import staff_required, superuser_required
+from studio.services.user_export import write_user_export
 from studio.utils import (
     coerce_page_number,
     studio_listing_querystring,
@@ -469,6 +469,18 @@ def _row_tooltip(user, slack_status):
     return '\n'.join(parts)
 
 
+def _user_signup_fields(user):
+    account_lifecycle = derive_account_lifecycle(user)
+    return {
+        'signup_source': user.signup_source,
+        'account_activated': bool(user.account_activated),
+        'account_lifecycle': account_lifecycle,
+        'account_lifecycle_label': lifecycle_label(account_lifecycle),
+        'heard_from': user.heard_from,
+        'heard_from_other': user.heard_from_other,
+    }
+
+
 def _user_rows_from_users(users):
     """Build Studio row dictionaries for already-filtered user objects."""
     users = list(users)
@@ -487,7 +499,6 @@ def _user_rows_from_users(users):
         # empty string and the User cell falls back to email-as-headline.
         full_name = f'{first_name} {last_name}'.strip()
         slack_status = _slack_status(user)
-        account_lifecycle = derive_account_lifecycle(user)
         user_rows.append({
             'pk': user.pk,
             'email': user.email,
@@ -498,10 +509,7 @@ def _user_rows_from_users(users):
             'last_login': user.last_login,
             'is_subscribed': not user.unsubscribed,
             'unsubscribed': user.unsubscribed,
-            'signup_source': user.signup_source,
-            'account_activated': bool(user.account_activated),
-            'account_lifecycle': account_lifecycle,
-            'account_lifecycle_label': lifecycle_label(account_lifecycle),
+            **_user_signup_fields(user),
             'email_verified': user.email_verified,
             'tier_name': effective_tier.name,
             'tier_slug': effective_tier.slug,
@@ -740,19 +748,7 @@ def user_list(request):
 
 @staff_required
 def user_export_csv(request):
-    """Export the currently-filtered user list as CSV.
-
-    Honours the same ``filter``, ``q``, ``tag``, and ``slack`` query
-    params as ``user_list`` so operators can grab the exact rows they're
-    looking at.
-
-    Columns (locked by issue #355, with ``slack`` appended in #358):
-    ``email, tier, tags, email_verified, unsubscribed, date_joined,
-    last_login, slack``. ``tags`` is a comma-separated list of normalized
-    strings; ``csv.writer`` quotes the cell when it contains commas.
-    Datetimes use ISO 8601, with empty cells for nulls. Filename
-    includes a UTC timestamp so repeat downloads do not collide.
-    """
+    """Export the currently filtered user list as CSV."""
     active_filter = _normalize_filter(request.GET.get('filter', ''))
     slack_filter = _normalize_slack_filter(request.GET.get('slack', ''))
     bounce_filter = _normalize_bounce_filter(request.GET.get('bounce', ''))
@@ -782,38 +778,7 @@ def user_export_csv(request):
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
 
-    writer = csv.writer(response)
-    writer.writerow([
-        'email',
-        'tier',
-        'tags',
-        'email_verified',
-        'unsubscribed',
-        'date_joined',
-        'last_login',
-        'slack',
-        'signup_source',
-        'account_activated',
-        'account_lifecycle',
-    ])
-    for row in user_rows:
-        tier_name = row['tier_name']
-        if row['tier_source'] == 'override':
-            tier_name = f'{tier_name} (override)'
-        writer.writerow([
-            row['email'],
-            tier_name,
-            ','.join(row['tags']),
-            'Yes' if row['email_verified'] else 'No',
-            'Yes' if row['unsubscribed'] else 'No',
-            row['date_joined'].isoformat() if row['date_joined'] else '',
-            row['last_login'].isoformat() if row['last_login'] else '',
-            row['slack_status'],
-            row['signup_source'],
-            'Yes' if row['account_activated'] else 'No',
-            row['account_lifecycle'],
-        ])
-
+    write_user_export(response, user_rows, include_discovery=active_filter == FILTER_SUBSCRIBERS)
     return response
 
 # Generated password length, in bytes of entropy fed to ``token_urlsafe``.

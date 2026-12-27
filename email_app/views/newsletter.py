@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
+from accounts.discovery import HEARD_FROM_OTHER_MAX_LENGTH, HeardFrom
 from accounts.models.user import SIGNUP_SOURCE_NEWSLETTER
 from accounts.return_context import sanitize_verification_return_path
 from accounts.services.auth_throttle import SCOPE_SUBSCRIBE, consume_auth_throttle
@@ -23,6 +24,7 @@ from accounts.services.verification import resolve_unverified_ttl_days
 from accounts.utils.tokens import JWT_ALGORITHM, generate_user_action_token
 from email_app import relay_sync
 from email_app.package_mail import send_package_mail
+from email_app.services.newsletter_subscription import discovery_answers, subscribe_verified_member
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +119,8 @@ def subscribe_api(request):
     """Subscribe to the newsletter.
 
     POST /api/subscribe with JSON body: {"email": "..."}
-    Optionally include "redirect_to" for lead magnet flow.
+    Accepts optional "heard_from" and "heard_from_other" discovery answers
+    and "redirect_to" for the lead magnet flow.
 
     If new email: creates user with tier=free, sends verification email.
     A signed-in member can subscribe their own verified address immediately.
@@ -146,6 +149,7 @@ def subscribe_api(request):
     if throttled is not None:
         return throttled
 
+    answers = discovery_answers(data)
     # Keep the existing-user lookup as a fast path. The creation helper is the
     # authoritative collision guard when two requests miss this lookup.
     try:
@@ -165,31 +169,22 @@ def subscribe_api(request):
             email=email,
             verification_expires_at=verification_expires_at,
             signup_source=SIGNUP_SOURCE_NEWSLETTER,
+            **answers,
         )
 
-    if request.user.is_authenticated and user.pk == request.user.pk and user.email_verified:
-        # Recheck the address under the write lock in case an email change
-        # or an account preference update raced with this request.
-        with transaction.atomic():
-            member = (
-                User.objects.select_for_update()
-                .filter(pk=user.pk, email__iexact=email, email_verified=True)
-                .first()
-            )
-            if member is not None:
-                preferences = dict(member.email_preferences or {})
-                preferences["newsletter"] = True
-                member.email_preferences = preferences
-                member.unsubscribed = False
-                member.save(update_fields=["email_preferences", "unsubscribed"])
-                relay_sync.dispatch_contact_sync(member.pk, allow_subscribe=True)
-                result = {
-                    "status": "ok",
-                    "message": "You're subscribed to the AI Shipping Labs newsletter.",
-                }
-                if redirect_to:
-                    result["redirect_to"] = redirect_to
-                return JsonResponse(result)
+    if (
+        request.user.is_authenticated
+        and user.pk == request.user.pk
+        and user.email_verified
+        and subscribe_verified_member(user.pk, email, answers)
+    ):
+        result = {
+            "status": "ok",
+            "message": "You're subscribed to the AI Shipping Labs newsletter.",
+        }
+        if redirect_to:
+            result["redirect_to"] = redirect_to
+        return JsonResponse(result)
 
     if created or not user.email_verified:
         # A collision loser follows the same resend semantics as the sequential
@@ -481,7 +476,11 @@ def subscribe_page(request):
     return render(
         request,
         "email_app/subscribe.html",
-        {"hide_footer_newsletter": True},
+        {
+            "hide_footer_newsletter": True,
+            "discovery_choices": HeardFrom.choices,
+            "discovery_other_limit": HEARD_FROM_OTHER_MAX_LENGTH,
+        },
     )
 
 

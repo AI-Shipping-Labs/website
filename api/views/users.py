@@ -272,6 +272,8 @@ _USER_EXAMPLE = {
     },
     "unsubscribed": False,
     "signup_source": "signup",
+    "heard_from": "other",
+    "heard_from_other": "An engineering meetup",
     "account_activated": True,
     "account_lifecycle": "full_account",
     "soft_bounce_count": 0,
@@ -352,7 +354,8 @@ _USER_EXAMPLE = {
                     "example": {
                         "users": [
                             {k: v for k, v in _USER_EXAMPLE.items()
-                             if k not in ("tags", "tier_override", "base_tier")},
+                             if k not in ("tags", "tier_override", "base_tier",
+                                          "heard_from", "heard_from_other")},
                         ],
                         "count": 1,
                         "limit": 50,
@@ -453,7 +456,8 @@ def users_collection(request):
                 "``tier_override_active`` is true whenever any active "
                 "override exists, so it can be true while ``tier.source`` "
                 "is ``subscription`` (an override at or below the paid "
-                "tier)."
+                "tier). Newsletter discovery answers are available as "
+                "``heard_from`` and ``heard_from_other``. Both are empty when unanswered."
             ),
             "responses": {
                 200: {

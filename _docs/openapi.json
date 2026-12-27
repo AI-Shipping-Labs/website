@@ -24582,7 +24582,7 @@
     },
     "/api/users/{email}": {
       "get": {
-        "description": "``tier`` is the effective tier: ``max(base_tier, strongest active override)``, with ``source`` ``override`` only when the override is above the base tier. ``tier_override`` is the strongest active, non-expired override (highest tier, then latest expiry) -- the same one access checks use. ``tier_override_active`` is true whenever any active override exists, so it can be true while ``tier.source`` is ``subscription`` (an override at or below the paid tier).",
+        "description": "``tier`` is the effective tier: ``max(base_tier, strongest active override)``, with ``source`` ``override`` only when the override is above the base tier. ``tier_override`` is the strongest active, non-expired override (highest tier, then latest expiry) -- the same one access checks use. ``tier_override_active`` is true whenever any active override exists, so it can be true while ``tier.source`` is ``subscription`` (an override at or below the paid tier). Newsletter discovery answers are available as ``heard_from`` and ``heard_from_other``. Both are empty when unanswered.",
         "parameters": [
           {
             "in": "path",
@@ -24616,6 +24616,8 @@
                   },
                   "email_verified": true,
                   "first_name": "Alice",
+                  "heard_from": "other",
+                  "heard_from_other": "An engineering meetup",
                   "last_login": "2026-05-19T08:30:00+00:00",
                   "last_name": "Doe",
                   "signup_source": "signup",
@@ -24727,6 +24729,8 @@
                   },
                   "email_verified": true,
                   "first_name": "Alice",
+                  "heard_from": "other",
+                  "heard_from_other": "An engineering meetup",
                   "last_login": "2026-05-19T08:30:00+00:00",
                   "last_name": "Doe",
                   "signup_source": "signup",
@@ -25119,6 +25123,8 @@
                   },
                   "email_verified": true,
                   "first_name": "Alice",
+                  "heard_from": "other",
+                  "heard_from_other": "An engineering meetup",
                   "last_login": "2026-05-19T08:30:00+00:00",
                   "last_name": "Doe",
                   "signup_source": "signup",
@@ -25738,6 +25744,8 @@
                   },
                   "email_verified": true,
                   "first_name": "Alice",
+                  "heard_from": "other",
+                  "heard_from_other": "An engineering meetup",
                   "last_login": "2026-05-19T08:30:00+00:00",
                   "last_name": "Doe",
                   "signup_source": "signup",

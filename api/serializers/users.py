@@ -158,6 +158,8 @@ def serialize_user_state(
         payload["tags"] = list(user.tags or [])
         payload["email_preferences"] = dict(user.email_preferences or {})
         payload["import_metadata"] = dict(user.import_metadata or {})
+        payload["heard_from"] = user.heard_from
+        payload["heard_from_other"] = user.heard_from_other
         # ``base_tier`` (issue #965): the actually-paid tier — the old meaning
         # of ``tier`` before the effective-tier change. Additive, so callers
         # that genuinely need the paid tier can read it without re-deriving

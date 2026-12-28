@@ -19,6 +19,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from content.models.aihero_qualification import PROJECT_MAX_LENGTH, CallConsent, Payer, Segment
 from content.models.course import Course
 
 SOURCE_MANUAL = 'manual'
@@ -59,6 +60,11 @@ class Enrollment(models.Model):
         choices=SOURCE_CHOICES,
         default=SOURCE_MANUAL,
     )
+
+    aihero_project = models.CharField(max_length=PROJECT_MAX_LENGTH, blank=True, default='', db_default='')
+    aihero_call_consent = models.CharField(max_length=16, choices=CallConsent.choices, blank=True, default='', db_default='')
+    aihero_payer = models.CharField(max_length=20, choices=Payer.choices, blank=True, default='', db_default='')
+    aihero_segment = models.CharField(max_length=12, choices=Segment.choices, blank=True, default='', db_default='')
 
     class Meta:
         constraints = [

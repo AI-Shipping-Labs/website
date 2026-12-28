@@ -91,13 +91,9 @@ from content.services.enrollment import (
     UNENROLL_CAUSE_SELF,
     active_enrollment_count,
     active_enrollment_counts,
-    ensure_enrollment,
     ensure_self_paced_cohort_enrollment,
     is_enrolled,
     record_unenrollment,
-)
-from content.services.enrollment import (
-    unenroll as unenroll_user,
 )
 from content.services.homework_reveal import locked_after_submit
 from content.services.homework_rows import annotate_homework_rows
@@ -129,6 +125,7 @@ from content.services.module_home import (
 from content.services.peer_review_prompt import peer_review_prompt
 from content.services.project_reader import module_project_rows
 from content.utils.tags import resolve_bounded_selected_tags
+from content.views.course_enrollment import qualification_form
 from content.views.pages import _filter_by_tags
 from events.services.display_time import (
     resolve_event_display_timezone,
@@ -255,7 +252,7 @@ def courses_list(request):
 
 
 @cache_anonymous_page(timeout=3600)
-def course_detail(request, slug):
+def course_detail(request, slug, *, bound_qualification_form=None):
     """Public course overview; enrolled learners enter their course home.
 
     Shows title, description, instructor bio, full syllabus, tags,
@@ -486,6 +483,7 @@ def course_detail(request, slug):
         'show_discussion': show_discussion,
         'user_is_enrolled': user_is_enrolled,
         'takes_course': takes_course,
+        'aihero_qualification_form': qualification_form(course, user, bound_qualification_form),
         'next_unit_for_user': next_unit_for_user,
         'course_enrollment_count': active_enrollment_count(course),
         'legacy_project_submit': legacy_project_submit_enabled(course),
@@ -906,66 +904,6 @@ def course_home(request, slug, section='home'):
             'studio_course_announcement_list', kwargs={'course_id': course.pk},
         )
     return render(request, 'content/course_home.html', context)
-
-
-# --- Enrollment endpoints (issue #236) ---
-
-
-@require_POST
-@login_required(login_url='/accounts/login/')
-def enroll_course(request, slug):
-    """POST /courses/{slug}/enroll — create an active Enrollment.
-
-    Idempotent: if already enrolled, just redirect.
-
-    Behaviour:
-    - Requires login (decorator handles the redirect).
-    - Tier-gated courses without access: redirect back to the detail page
-      with the existing CTA — we don't create an enrollment we couldn't
-      honour. Free courses are always enrollable.
-    - On success, redirect to the next unfinished unit (or first unit if
-      none completed yet); fall back to the course page if the course has
-      no units.
-    """
-    course = get_object_or_404(Course, slug=slug, status='published')
-    user = request.user
-
-    # Don't enroll users who can't actually access the course content.
-    # The course detail page surfaces the upgrade CTA in that case.
-    if not can_access(user, course):
-        return redirect(course.get_absolute_url())
-
-    was_already_enrolled = is_enrolled(user, course)
-    ensure_enrollment(user, course)
-
-    # GA4 conversion (issue #774): fire course_enroll on the *next*
-    # page render via a one-shot session flag. site_context pops the
-    # key so the event fires exactly once. Only set on a real new
-    # enrollment — re-clicking Enroll on an already-active row is not
-    # a fresh conversion.
-    if not was_already_enrolled:
-        request.session['gtag_event_pending'] = {
-            'event': 'course_enroll',
-            'params': {
-                'course_slug': course.slug,
-                'login_state': 'authenticated',
-            },
-        }
-
-    next_unit = course.get_next_unit_for(user)
-    if next_unit is not None:
-        return redirect(next_unit.get_absolute_url())
-    # No units yet — the enrolled learner's course page is course Home.
-    return redirect(course_home_url(course))
-
-
-@require_POST
-@login_required(login_url='/accounts/login/')
-def unenroll_course(request, slug):
-    """POST /courses/{slug}/unenroll — soft-delete the active enrollment."""
-    course = get_object_or_404(Course, slug=slug, status='published')
-    unenroll_user(request.user, course)
-    return redirect(course.get_absolute_url())
 
 
 # --- API endpoints ---

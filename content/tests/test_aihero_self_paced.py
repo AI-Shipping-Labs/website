@@ -54,7 +54,9 @@ class AiHeroSelfPacedTest(TestCase):
     def test_free_learner_enrolls_and_opens_all_seven_days_immediately(self):
         Cohort.objects.create(course=self.course, name='Self-paced', mode='self_paced')
         self.client.force_login(self.learner)
-        response = self.client.post(f'{self.course_url}/enroll')
+        response = self.client.post(
+            f'{self.course_url}/enroll', {'aihero_call_consent': 'not_now', 'aihero_payer': 'cannot_pay'},
+        )
         self.assertRedirects(response, self.lessons[0].get_absolute_url(), fetch_redirect_response=False)
         self.assertTrue(is_enrolled(self.learner, self.course))
 

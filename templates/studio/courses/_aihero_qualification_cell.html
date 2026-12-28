@@ -1,0 +1,23 @@
+<td class="px-6 py-4 text-sm text-foreground" data-label="AI Hero qualification" data-testid="aihero-qualification">
+  {% if enrollment.aihero_segment %}
+    <dl class="space-y-1">
+      <div>
+        <dt class="font-medium">Project</dt>
+        <dd class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ enrollment.aihero_project|default:"No answer" }}</dd>
+      </div>
+      <div><dt class="inline font-medium">Call</dt> <dd class="inline">{{ enrollment.get_aihero_call_consent_display }}</dd></div>
+      <div><dt class="inline font-medium">Payer</dt> <dd class="inline">{{ enrollment.get_aihero_payer_display }}</dd></div>
+      <div><dt class="inline font-medium">Segment</dt> <dd class="inline">{{ enrollment.get_aihero_segment_display }}</dd></div>
+      <div>
+        <dt class="inline font-medium">Call queue</dt>
+        <dd class="inline">
+          {% if enrollment.aihero_call_state == 'pending' %}Pending
+          {% elif enrollment.aihero_call_state == 'cleared' %}Cleared
+          {% else %}Not queued{% endif %}
+        </dd>
+      </div>
+    </dl>
+  {% else %}
+    <span class="text-muted-foreground">Unanswered</span>
+  {% endif %}
+</td>

@@ -824,7 +824,10 @@ def _learning_content(user):
         "course_enrollments": _values(
             _model("content", "Enrollment"),
             Q(user=user),
-            ["id", "course_id", "enrolled_at", "unenrolled_at", "source"],
+            [
+                "id", "course_id", "enrolled_at", "unenrolled_at", "source",
+                "aihero_project", "aihero_call_consent", "aihero_payer", "aihero_segment",
+            ],
         ),
         "cohort_enrollments": _values(
             _model("content", "CohortEnrollment"),

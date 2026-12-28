@@ -16,6 +16,7 @@ from content.views.challenges import (
     challenge_preview_register,
     challenge_register,
 )
+from content.views.course_enrollment import enroll_course, unenroll_course
 from content.views.course_project_attempts import (
     attempt_review_form,
     attempt_reviews,
@@ -29,9 +30,7 @@ from content.views.courses import (
     course_submodule_unit_detail,
     course_unit_detail,
     courses_list,
-    enroll_course,
     module_overview,
-    unenroll_course,
 )
 from content.views.faq import faq
 from content.views.home import home

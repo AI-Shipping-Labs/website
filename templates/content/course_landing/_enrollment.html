@@ -44,15 +44,18 @@
       {% endif %}
     </div>
   </div>
-  {% else %}
-  <form method="post" action="/courses/{{ course.slug }}/enroll" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-accent/30 bg-accent/5 p-5">
+  {% elif course.slug != 'aihero' or request.user.email_verified %}
+  <form method="post" action="{% url 'enroll_course' slug=course.slug %}" {% if aihero_qualification_form %}novalidate{% endif %} class="flex flex-col rounded-lg border border-accent/30 bg-accent/5 p-5 {% if aihero_qualification_form %}gap-4{% else %}gap-3 sm:flex-row sm:items-center sm:justify-between{% endif %}">
     {% csrf_token %}
     <div class="min-w-0">
       <p class="text-base font-semibold text-foreground">Ready to start?</p>
       <p class="text-sm text-muted-foreground">Enroll to track your progress and pick up where you left off.</p>
     </div>
+    {% if aihero_qualification_form %}
+      {% include "content/course_landing/_aihero_questions.html" with form=aihero_qualification_form only %}
+    {% endif %}
     <button type="submit"
-            class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-accent px-6 py-2.5 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/90"
+            class="{% button_classes 'primary' size='md' extra='w-full justify-center sm:w-auto' %}{% if aihero_qualification_form %} sm:self-start{% endif %}"
             data-testid="enroll-button">
       <i data-lucide="bookmark-plus" class="h-4 w-4"></i>
       Enroll

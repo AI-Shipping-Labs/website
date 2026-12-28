@@ -25,7 +25,6 @@ KNOWN_EXCEPTIONS = {
     'campaigns/recipients.html': 0,
     'content_sources/create.html': 0,
     'courses/access_list.html': 0,
-    'courses/enrollments_list.html': 0,
     'courses/peer_reviews.html': 0,
     'crm/slack_ingest.html': 0,
     'dashboard.html': 0,

@@ -150,8 +150,11 @@ class PrivacyExportTest(TierSetupMixin, TestCase):
             user=user,
             name="local codex",
         )
-        course = _course()
-        Enrollment.objects.create(user=user, course=course)
+        course = _course(slug="aihero")
+        Enrollment.objects.create(
+            user=user, course=course, aihero_project="AI invoicing tool",
+            aihero_call_consent="yes", aihero_payer="self", aihero_segment="project",
+        )
         UserContentCompletion.objects.create(
             user=user,
             content_type="workshop_page",
@@ -210,10 +213,12 @@ class PrivacyExportTest(TierSetupMixin, TestCase):
             payload["auth_security"]["member_api_keys"][0]["lookup_prefix"],
             member_key.lookup_prefix,
         )
-        self.assertEqual(
-            payload["learning_content"]["course_enrollments"][0]["course_id"],
-            course.pk,
-        )
+        enrollment = payload["learning_content"]["course_enrollments"][0]
+        self.assertEqual(enrollment["course_id"], course.pk)
+        self.assertEqual(enrollment["aihero_project"], "AI invoicing tool")
+        self.assertEqual(enrollment["aihero_call_consent"], "yes")
+        self.assertEqual(enrollment["aihero_payer"], "self")
+        self.assertEqual(enrollment["aihero_segment"], "project")
         self.assertEqual(
             payload["events_community"]["event_registrations"][0]["event_id"],
             event.pk,

@@ -1,0 +1,25 @@
+<div class="space-y-5" data-testid="aihero-enrollment-questions">
+  {% for field in form %}
+    {% if field.use_fieldset %}
+    <fieldset {% if field.aria_describedby %}aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+      <legend class="text-sm font-medium text-foreground">{{ field.label }}</legend>
+      {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="mt-1 text-sm text-muted-foreground">{{ field.help_text }}</p>{% endif %}
+      <div class="mt-2 text-sm text-foreground">
+        {% for choice in field %}
+        <label for="{{ choice.id_for_label }}" class="flex min-h-[44px] items-center gap-2">
+          {{ choice.tag }} <span>{{ choice.choice_label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {% if field.errors %}<div class="mt-1 border-l-2 border-destructive pl-3 text-sm text-foreground" role="alert">{{ field.errors }}</div>{% endif %}
+    </fieldset>
+    {% else %}
+    <div>
+      <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-foreground">{{ field.label }}</label>
+      <p id="{{ field.auto_id }}_helptext" class="mt-1 text-sm text-muted-foreground">{{ field.help_text }}</p>
+      <div class="mt-2">{{ field }}</div>
+      {% if field.errors %}<div class="mt-1 border-l-2 border-destructive pl-3 text-sm text-foreground" role="alert">{{ field.errors }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+</div>

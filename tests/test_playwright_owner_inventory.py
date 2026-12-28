@@ -1942,6 +1942,12 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
         "TestScenario11ProjectMentorship::test_mentorship_member_sees_review_email_cta_on_account",
     })
 
+    issue_2188_owners = frozenset({
+        "playwright_tests/test_aihero_qualification_2188.py::test_aihero_project_request_reaches_staff_queue",
+        "playwright_tests/test_aihero_qualification_2188.py::test_aihero_learner_can_skip_the_call",
+        "playwright_tests/test_aihero_qualification_2188.py::test_aihero_preserves_answers_when_required_payer_is_missing",
+    })
+
     issue_2177_owners = frozenset({
         "playwright_tests/test_about_team_2177.py::test_header_team_link_lands_on_the_current_team",
         "playwright_tests/test_about_team_2177.py::test_vancesca_card_shows_bio_and_photo",
@@ -2312,8 +2318,8 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             declared_owners=inventory.declared_owners,
         )
 
-        self.assertEqual(inventory.item_count, 2969)
-        self.assertEqual(len(inventory.owners), 2764)
+        self.assertEqual(inventory.item_count, 2972)
+        self.assertEqual(len(inventory.owners), 2767)
         self.assertEqual(
             inventory.declared_owners,
             {self.migrated_owner, self.campaign_owner, self.tag_cache_isolation_owner}
@@ -2345,6 +2351,7 @@ class CurrentRepositoryInventoryTests(SimpleTestCase):
             | self.issue_1953_owners
             | self.mentorship_owners
             | self.issue_2177_owners
+            | self.issue_2188_owners
             | self.booking_month_end_owners
             | self.issue_1959_owners
             | self.issue_1962_owners

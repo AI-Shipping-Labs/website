@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from playwright_tests.conftest import auth_context, create_user
+from scripts.browser_journey_policy import browser_journey
 
 os.environ.setdefault('DJANGO_ALLOW_ASYNC_UNSAFE', 'true')
 
@@ -93,6 +94,7 @@ def _record_call_and_clear_queue(page, email):
 
 
 @pytest.mark.core
+@browser_journey
 def test_aihero_project_request_reaches_staff_queue(learner, staff, django_server, aihero_course):
     page, email = learner
     course, lesson_url = aihero_course
@@ -108,6 +110,7 @@ def test_aihero_project_request_reaches_staff_queue(learner, staff, django_serve
     _record_call_and_clear_queue(staff, email)
 
 
+@browser_journey
 def test_aihero_learner_can_skip_the_call(learner, staff, django_server, aihero_course):
     page, email = learner
     course, lesson_url = aihero_course
@@ -125,6 +128,7 @@ def test_aihero_learner_can_skip_the_call(learner, staff, django_server, aihero_
     expect(staff.get_by_test_id('crm-row-link').filter(has_text=email)).to_have_count(0)
 
 
+@browser_journey
 def test_aihero_preserves_answers_when_required_payer_is_missing(learner, django_server, aihero_course):
     page, _ = learner
     _, lesson_url = aihero_course

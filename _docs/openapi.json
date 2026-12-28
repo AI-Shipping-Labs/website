@@ -6521,13 +6521,25 @@
     },
     "/api/courses/{slug}/enrollments": {
       "get": {
-        "description": "Active enrollments by default; ``?include_unenrolled=1`` includes soft-deleted rows. Staff sees all rows; non-staff sees only their own.",
+        "description": "Active enrollments by default; ``?include_unenrolled=1`` includes soft-deleted rows. Staff sees all rows; non-staff sees only their own. AI Hero staff reads include qualification, current CRM queue state, account ID, and first_paid_community_checkout_at. The timestamp comes from the earliest linked Main/Premium checkout with a Stripe subscription ID and positive recorded catalog amount. It reflects event processing time. Earlier checkouts may be missing because attribution was not backfilled.",
         "parameters": [
           {
             "in": "path",
             "name": "slug",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "description": "AI Hero staff CSV export only.",
+              "enum": [
+                "csv"
+              ],
               "type": "string"
             }
           },

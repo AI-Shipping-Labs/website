@@ -2,6 +2,8 @@
 
 import csv
 
+from website.csv_export import spreadsheet_text_cell
+
 USER_COLUMNS = (
     'email',
     'tier',
@@ -28,13 +30,6 @@ def _datetime_cell(value):
     if value is None:
         return ''
     return value.isoformat()
-
-
-def _discovery_text_cell(text):
-    # Keep user-supplied descriptions from being read as spreadsheet formulas.
-    if text.lstrip().startswith(('=', '+', '-', '@')) or text.startswith(('\t', '\r', '\n')):
-        return "'" + text
-    return text
 
 
 def _user_cells(row):
@@ -66,5 +61,5 @@ def write_user_export(target, rows, *, include_discovery):
     for row in rows:
         cells = _user_cells(row)
         if include_discovery:
-            cells.extend((row['heard_from'], _discovery_text_cell(row['heard_from_other'])))
+            cells.extend((row['heard_from'], spreadsheet_text_cell(row['heard_from_other'])))
         writer.writerow(cells)

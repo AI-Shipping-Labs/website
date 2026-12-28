@@ -32,10 +32,10 @@ from api.openapi import openapi_spec
 from api.permissions import bearer_is_admin
 from api.request_parsing import normalize_emails
 from api.safety import error_response
-from api.serializers.enrollments import serialize_course_enrollment
 from api.utils import parse_json_body, require_methods
+from api.views.course_enrollment_list import course_enrollment_list
 from content.access import can_access
-from content.models.enrollment import SOURCE_ADMIN, Enrollment
+from content.models.enrollment import SOURCE_ADMIN
 from content.services.course_cohorts import (
     assign_cohort_enrollment,
     get_course_cohort_by_key,
@@ -68,9 +68,15 @@ User = get_user_model()
             "description": (
                 "Active enrollments by default; "
                 "``?include_unenrolled=1`` includes soft-deleted rows. "
-                "Staff sees all rows; non-staff sees only their own."
+                "Staff sees all rows; non-staff sees only their own. "
+                "AI Hero staff reads include qualification, current CRM queue state, "
+                "account ID, and first_paid_community_checkout_at. The timestamp comes from "
+                "the earliest linked Main/Premium checkout with a Stripe subscription ID and "
+                "positive recorded catalog amount. It reflects event processing time. "
+                "Earlier checkouts may be missing because attribution was not backfilled."
             ),
             "query": {
+                "format": {"type": "string", "enum": ["csv"], "description": "AI Hero staff CSV export only."},
                 "include_unenrolled": {
                     "type": "string",
                     "enum": ["1"],
@@ -185,15 +191,7 @@ def course_enrollments_collection(request, slug):
         )
 
     if request.method == 'GET':
-        qs = Enrollment.objects.filter(course=course).select_related('user')
-        if request.GET.get('include_unenrolled') != '1':
-            qs = qs.filter(unenrolled_at__isnull=True)
-        if not bearer_is_admin(request.user):
-            qs = qs.filter(user=request.user)
-        return JsonResponse(
-            {'enrollments': [serialize_course_enrollment(e) for e in qs]},
-            status=200,
-        )
+        return course_enrollment_list(request, course)
 
     # POST -- staff only
     if not bearer_is_admin(request.user):

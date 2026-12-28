@@ -9,10 +9,14 @@ unchanged; only the surface (URL + scoping) moves.
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from content.models import Cohort, CohortEnrollment, Course, Enrollment
 from content.models.enrollment import SOURCE_ADMIN
+from content.services.aihero_certificates import AI_HERO_SLUG
+from content.services.aihero_enrollment_export import aihero_call_state, with_aihero_qualification
+from content.services.aihero_qualification import PENDING_CALL_TAG
 from content.services.course_cohorts import (
     assign_cohort_enrollment,
     ordered_course_cohorts,
@@ -22,34 +26,55 @@ from content.services.enrollment import (
     ensure_enrollment,
     unenroll,
 )
+from content.views.aihero_enrollment_export import aihero_enrollments_csv
 from studio.decorators import staff_required
+from studio.utils import studio_pagination_context
 
 User = get_user_model()
 
 
+def _enrollment_list_rows(course, status, is_aihero):
+    rows = Enrollment.objects.filter(course=course).select_related('user').order_by('-enrolled_at')
+    if status == 'active':
+        rows = rows.filter(unenrolled_at__isnull=True)
+    if is_aihero:
+        rows = with_aihero_qualification(rows)
+    return rows
+
+
 @staff_required
 def enrollment_list(request, course_id):
-    """List enrollments for a single course.
-
-    The course is taken from the URL path (``course_id``) — the previous
-    ``?course=`` query-param branch is gone. The ``status`` filter still
-    accepts ``active`` (default) and ``all``.
-    """
+    """List course enrollments and expose AI Hero qualification to staff."""
     course = get_object_or_404(Course, pk=course_id)
+    is_aihero = course.slug == AI_HERO_SLUG
     status = request.GET.get('status', 'active')
-
-    enrollments = (
-        Enrollment.objects
-        .filter(course=course)
-        .select_related('user', 'course')
-        .order_by('-enrolled_at')
-    )
-
-    if status == 'active':
-        enrollments = enrollments.filter(unenrolled_at__isnull=True)
-    enrollments = list(enrollments)
-
+    rows = _enrollment_list_rows(course, status, is_aihero)
+    if is_aihero and request.GET.get('format') == 'csv':
+        return aihero_enrollments_csv(rows)
+    pagination = {}
+    if is_aihero:
+        pagination = studio_pagination_context(request, rows)
+        rows = pagination['page'].object_list
+    enrollments = list(rows)
     cohorts = ordered_course_cohorts(course)
+    _attach_cohorts(course, enrollments, cohorts)
+    if is_aihero:
+        for enrollment in enrollments:
+            enrollment.aihero_call_state = aihero_call_state(enrollment)
+    context = {
+        'course': course,
+        'enrollments': enrollments,
+        'status': status,
+        'cohorts': cohorts,
+        'is_aihero': is_aihero,
+        'aihero_call_queue_url': f"{reverse('studio_crm_list')}?filter=all&tag={PENDING_CALL_TAG}",
+        'enrollments_colspan': 6 + int(is_aihero),
+        **pagination,
+    }
+    return render(request, 'studio/courses/enrollments_list.html', context)
+
+
+def _attach_cohorts(course, enrollments, cohorts):
     cohort_rank = {cohort.pk: index for index, cohort in enumerate(cohorts)}
     user_cohorts = {}
     for row in (
@@ -65,13 +90,6 @@ def enrollment_list(request, course_id):
             user_cohorts.get(enrollment.user_id, []),
             key=lambda cohort: cohort_rank.get(cohort.pk, len(cohorts)),
         )
-
-    return render(request, 'studio/courses/enrollments_list.html', {
-        'course': course,
-        'enrollments': enrollments,
-        'status': status,
-        'cohorts': cohorts,
-    })
 
 
 def _selected_cohort(request, course):

@@ -25,6 +25,7 @@ from integrations.config import delete_package_override, set_package_override
 START = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
 PILOT = "pilot@example.com"
 ENROLL_URL = "/courses/aihero/enroll"
+ENROLL_ANSWERS = {"aihero_call_consent": "not_now", "aihero_payer": "cannot_pay"}
 PREFERENCES_URL = "/account/api/email-preferences"
 
 
@@ -65,7 +66,7 @@ class AiheroSequenceTest(TestCase):
         self.assertEqual(preview.context["unit"], self.preview)
         self.assertEqual(self.client.post("/courses/other/enroll").status_code, 302)
         self.client.force_login(self.other)
-        self.assertEqual(self.client.post(ENROLL_URL).status_code, 302)
+        self.assertEqual(self.client.post(ENROLL_URL, ENROLL_ANSWERS).status_code, 302)
         self.assertTrue(Enrollment.objects.filter(user=self.other, course=self.course).exists())
         self.assertFalse(SequenceEnrollment.objects.exists())
 
@@ -73,7 +74,7 @@ class AiheroSequenceTest(TestCase):
         self.client.force_login(self.pilot)
         with freeze_time(START):
             self.assertRedirects(
-                self.client.post(ENROLL_URL), "/courses/aihero/day-1/introduction",
+                self.client.post(ENROLL_URL, ENROLL_ANSWERS), "/courses/aihero/day-1/introduction",
                 fetch_redirect_response=False,
             )
         run = SequenceEnrollment.objects.get(user=self.pilot)

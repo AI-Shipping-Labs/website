@@ -33,7 +33,7 @@ from api.permissions import bearer_is_admin
 from api.request_parsing import normalize_emails
 from api.safety import error_response
 from api.utils import parse_json_body, require_methods
-from api.views.course_enrollment_list import course_enrollment_list
+from api.views.course_enrollment_list import _course_enrollment_list
 from content.access import can_access
 from content.models.enrollment import SOURCE_ADMIN
 from content.services.course_cohorts import (
@@ -191,7 +191,7 @@ def course_enrollments_collection(request, slug):
         )
 
     if request.method == 'GET':
-        return course_enrollment_list(request, course)
+        return _course_enrollment_list(request, course)
 
     # POST -- staff only
     if not bearer_is_admin(request.user):

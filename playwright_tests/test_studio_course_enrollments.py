@@ -153,26 +153,18 @@ class TestScenario1OperatorManagesEnrollmentsInCourseContext:
             f"/studio/courses/{course.pk}/enrollments/",
         )
 
-        # Breadcrumbs: Courses > Intro to AI > Enrollments
-        breadcrumbs = page.locator(
-            'a:has-text("Courses"), span:has-text("Enrollments")',
+        header = page.get_by_test_id("studio-header")
+        expect(header.get_by_role("heading", name="Enrollments", exact=True)).to_be_visible()
+        expect(header.get_by_role("link", name=course.title)).to_have_attribute(
+            "href", f"/studio/courses/{course.pk}/edit",
         )
-        assert breadcrumbs.count() >= 2
-        body = page.content()
-        assert "Intro to AI" in body
-        assert "Enrollments" in body
 
-        # Both enrollments are visible
-        assert "alice@test.com" in body
-        assert "bob@test.com" in body
+        rows = page.get_by_test_id("enrollment-row")
+        expect(rows).to_have_count(2)
+        for learner in (alice, bob):
+            expect(rows.get_by_text(learner.email, exact=True)).to_be_visible()
 
-        # Exactly two enrollment rows
-        rows = page.locator('[data-testid="enrollment-row"]')
-        assert rows.count() == 2
-
-        # No course-selection dropdown on the page
-        assert page.locator('select[name="course"]').count() == 0
-        assert page.locator('select[name="course_id"]').count() == 0
+        expect(page.locator('select[name="course"], select[name="course_id"]')).to_have_count(0)
 
 
 # ---------------------------------------------------------------------------

@@ -11,7 +11,7 @@ from content.services.aihero_enrollment_export import qualification_data, with_a
 from content.views.aihero_enrollment_export import aihero_enrollments_csv
 
 
-def course_enrollment_list(request, course):
+def _course_enrollment_list(request, course):
     is_operator = bearer_is_admin(request.user)
     rows = Enrollment.objects.filter(course=course).select_related('user')
     if request.GET.get('include_unenrolled') != '1':

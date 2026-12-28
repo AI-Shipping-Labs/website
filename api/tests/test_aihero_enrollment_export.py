@@ -9,7 +9,7 @@ from django.test import RequestFactory, TestCase
 
 from accounts.models import Token
 from accounts.utils.tags import add_tag, remove_tag
-from api.views.course_enrollment_list import course_enrollment_list
+from api.views.course_enrollment_list import _course_enrollment_list
 from content.models import Course, Enrollment
 from content.services.aihero_qualification import PENDING_CALL_TAG
 from payments.models import ConversionAttribution, Tier
@@ -85,7 +85,7 @@ class AIHeroEnrollmentExportTest(TestCase):
     def test_member_scoped_serialization_omits_staff_fields(self):
         request = RequestFactory().get(URL)
         request.user = self.member
-        response = course_enrollment_list(request, self.course)
+        response = _course_enrollment_list(request, self.course)
         row = json.loads(response.content)['enrollments'][0]
         self.assertEqual(set(row), {'user_email', 'enrolled_at', 'unenrolled_at', 'source'})
 

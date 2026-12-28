@@ -12,14 +12,14 @@ from content.views.aihero_enrollment_export import aihero_enrollments_csv
 
 
 def course_enrollment_list(request, course):
-    is_staff = bearer_is_admin(request.user)
+    is_operator = bearer_is_admin(request.user)
     rows = Enrollment.objects.filter(course=course).select_related('user')
     if request.GET.get('include_unenrolled') != '1':
         rows = rows.filter(unenrolled_at__isnull=True)
-    if not is_staff:
+    if not is_operator:
         rows = rows.filter(user=request.user)
 
-    staff_aihero_export = is_staff and course.slug == AI_HERO_SLUG
+    staff_aihero_export = is_operator and course.slug == AI_HERO_SLUG
     if course.slug == AI_HERO_SLUG and request.GET.get('format') == 'csv':
         if not staff_aihero_export:
             return error_response('AI Hero CSV export is staff-only', 'forbidden_export', status=403)

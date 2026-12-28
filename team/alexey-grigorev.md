@@ -1,10 +1,12 @@
 ---
 name: Alexey Grigorev
-role: Co-founder & ML Engineer
+role: Co-founder
 order: 1
 photo: alexey.png
 linkedin: https://linkedin.com/in/agrigorev
 ---
+
+Founder of DataTalks.Club. I teach AI engineering (AI agents, coding agents, evals, guardrails) and run DataTalksClub Consulting, a small AI consulting practice for companies. Speaker profile: <https://alexeygrigorev.com/speaker/>
 
 Software engineer and machine learning practitioner with 15+ years of experience building production ML systems.
 I focus on practical, production-grade ML and AI systems, from early prototypes to reliable systems in production.

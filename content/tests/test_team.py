@@ -260,7 +260,7 @@ class AboutTeamSectionTest(TestCase):
             roles.append(element['text'])
         self.assertEqual(
             roles,
-            ['Co-founder & ML Engineer', 'Teaching Assistant & Community Lead', 'Co-founder'],
+            ['Co-founder', 'Teaching Assistant & Community Lead', 'Co-founder'],
         )
         self.assertEqual(_with_attr(self.section, 'data-testid', 'team-cofounder-credit'), [])
 
@@ -275,7 +275,18 @@ class AboutTeamSectionTest(TestCase):
         self.assertEqual(_with_attr(self.section, 'data-testid', 'team-member-initials'), [])
 
     def test_alexey_bio_is_rendered(self):
-        paragraphs = [p['text'] for p in _by_tag(self.section, 'p')]
+        card = self._cards()['Alexey Grigorev']
+        paragraphs = [p['text'] for p in _by_tag(card, 'p')][1:]
+        speaker_url = 'https://alexeygrigorev.com/speaker/'
+        self.assertEqual(
+            paragraphs[0],
+            'Founder of DataTalks.Club. I teach AI engineering (AI agents, coding agents, '
+            'evals, guardrails) and run DataTalksClub Consulting, a small AI consulting '
+            f'practice for companies. Speaker profile: {speaker_url}',
+        )
+        self.assertEqual(
+            [link['text'] for link in _with_attr(card, 'href', speaker_url)], [speaker_url],
+        )
         for opening in ALEXEY_BIO_OPENINGS:
             with self.subTest(opening=opening):
                 matches = []

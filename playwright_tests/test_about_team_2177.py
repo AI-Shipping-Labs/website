@@ -58,7 +58,7 @@ def test_header_team_link_lands_on_the_current_team(django_server, page):
     cards = team.locator(TEAM_CARD)
     expect(cards).to_have_count(3)
     expect(cards.nth(0).get_by_role("heading", level=3)).to_have_text("Alexey Grigorev")
-    expect(cards.nth(0)).to_contain_text("Co-founder & ML Engineer")
+    expect(cards.nth(0).get_by_test_id("team-member-role")).to_have_text("Co-founder")
     expect(cards.nth(0)).to_contain_text("production ML systems")
     expect(cards.nth(1).get_by_role("heading", level=3)).to_have_text("Vancesca Dinh")
     expect(cards.nth(1)).to_contain_text("Teaching Assistant & Community Lead")

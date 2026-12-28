@@ -106,7 +106,6 @@ class PrivacyContentTests(TestCase):
             self.assertIn(processor, self.body)
 
     def test_mentions_export_deletion_request_timeline_and_slack_ingest(self):
-        self.assertIn('August 13, 2026', self.body)
         self.assertIn('Privacy &amp; data section', self.body)
         self.assertIn('download a portable copy', self.body)
         self.assertIn('does not delete the account immediately', self.body)
@@ -121,8 +120,11 @@ class PrivacyContentTests(TestCase):
         self.assertIn('Google', self.body)
 
     def test_contains_last_updated_stamp(self):
-        self.assertIn('Last updated', self.body)
-        self.assertIn('August 13, 2026', self.body)
+        self.assertContains(
+            self.response,
+            '<p class="text-sm text-muted-foreground">Last updated: December 26, 2026</p>',
+            html=True,
+        )
 
 
 class ImpressumContentTests(TestCase):

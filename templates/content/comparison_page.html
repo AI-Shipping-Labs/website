@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load seo_tags %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block meta_description %}{{ meta_description }}{% endblock %}
+{% block page_head_metadata %}{% page_seo_tags page_title meta_description canonical_path %}{% endblock %}
+
+{% block body %}
+{% include "includes/header.html" %}
+<main class="min-h-screen pt-24">
+  <article class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-16 lg:px-8">
+    <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{{ title }}</h1>
+    <div class="prose max-w-full overflow-x-auto [&_p]:max-w-3xl [&_table]:!table [&_table]:min-w-[44rem] [&_td]:!whitespace-normal [&_td]:align-top [&_th:first-child]:min-w-32 [&_th:nth-child(2)]:min-w-24">
+      {{ body_html }}
+    </div>
+  </article>
+</main>
+{% include "includes/footer.html" with footer_social=None %}
+{% endblock %}

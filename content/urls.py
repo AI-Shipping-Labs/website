@@ -7,11 +7,10 @@ from django.urls import path, re_path
 from django.views.generic import RedirectView
 
 from content.api_urls import api_urlpatterns
-from content.buildcamp_help import BUILDCAMP_HELP_ROUTES
 from content.caching import cache_anonymous_page
+from content.standalone_urls import urlpatterns as standalone_urlpatterns
 from content.student_projects import LEGACY_COHORT_1_PROJECT_SLUGS
 from content.views.aihero import aihero_project_submit
-from content.views.buildcamp_help import buildcamp_help
 from content.views.challenges import (
     challenge_detail,
     challenge_preview,
@@ -111,10 +110,7 @@ urlpatterns = [
     path('request-a-call', request_a_call, name='request_a_call'),
     path('sprints', sprints_index, name='sprints_index'),
     path('faq', faq, name='faq'),
-    *[
-        path(f'buildcamp/{slug}', buildcamp_help, {'slug': slug}, name=name)
-        for name, slug in BUILDCAMP_HELP_ROUTES.items()
-    ],
+    *standalone_urlpatterns,
     # The self-paced peer review guide is a docs page synced from the content
     # repo (docs/how-self-paced-peer-review-works.md). This alias gives the
     # templates one named URL for it; the package docs view serves the page.

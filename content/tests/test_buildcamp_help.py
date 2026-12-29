@@ -69,7 +69,7 @@ class BuildcampHelpTest(TestCase):
         self.assertContains(response, '<urlset')
         paths = []
         for location in ET.fromstring(response.content).findall('.//{*}loc'):
-            path = urlsplit(location.text).path
-            if path.startswith('/buildcamp/'):
-                paths.append(path)
-        self.assertCountEqual(paths, [f'/buildcamp/{slug}' for slug in PAGES])
+            paths.append(urlsplit(location.text).path)
+        for slug in PAGES:
+            with self.subTest(slug=slug):
+                self.assertEqual(paths.count(f'/buildcamp/{slug}'), 1)

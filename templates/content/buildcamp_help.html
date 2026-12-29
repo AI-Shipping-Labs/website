@@ -8,10 +8,13 @@
 {% block body %}
 {% include "includes/header.html" %}
 <main class="min-h-screen pt-24">
-  <article class="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-16 lg:px-8">
-    <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{{ title }}</h1>
-    <div class="prose">{{ body_html }}</div>
-  </article>
+  <div class="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-16 lg:px-8">
+    <article>
+      <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{{ title }}</h1>
+      <div class="prose">{{ body_html }}</div>
+    </article>
+    <p class="prose mt-6"><a href="{% url 'qa_index' %}">Course Q&amp;A</a></p>
+  </div>
 </main>
 {% include "includes/footer.html" %}
 {% endblock %}

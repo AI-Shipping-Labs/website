@@ -17,10 +17,14 @@ class RemoveTrailingSlashMiddleware:
 
     Skips the root URL ('/') and paths under prefixes that use trailing slashes
     (admin, accounts, allauth, studio, Django static/media, and the member
-    topics routes (#1688) whose canonical URLs carry a trailing slash).
+    topics routes (#1688) and public Q&A hub whose canonical URLs carry a
+    trailing slash).
     """
 
-    SKIP_PREFIXES = ('/admin/', '/accounts/', '/account/', '/onboarding/', '/studio/', '/static/', '/media/', '/topics/')
+    SKIP_PREFIXES = (
+        '/admin/', '/accounts/', '/account/', '/onboarding/', '/studio/',
+        '/static/', '/media/', '/topics/', '/qa/',
+    )
     FALLBACK_URL_NAME = 'marketing_page_fallback'
 
     def __init__(self, get_response):

@@ -20,6 +20,7 @@ from content.models import (
     Tutorial,
     Workshop,
 )
+from content.qa_hub import COURSE_GROUPS
 from content.student_projects import (
     LEGACY_COHORT_1_PROJECT_SLUGS,
     STUDENT_PROJECTS,
@@ -246,6 +247,21 @@ class StaticViewSitemap(Sitemap):
         return reverse(item)
 
 
+class QAHubSitemap(Sitemap):
+    """Public course Q&A index and panel question pages."""
+    changefreq = 'monthly'
+    priority = 0.6
+
+    def items(self):
+        paths = [reverse('qa_index')]
+        for group in COURSE_GROUPS:
+            paths.extend(reverse('qa_question', args=[code]) for code in group.codes)
+        return paths
+
+    def location(self, item):
+        return item
+
+
 # Collected sitemaps dict for use in urls.py
 sitemaps = {
     'articles': ArticleSitemap,
@@ -260,5 +276,6 @@ sitemaps = {
     'wiki_pages': WikiPageSitemap,
     'docs_pages': DocsPageSitemap,
     'topics': TopicsSitemap,
+    'qa': QAHubSitemap,
     'static': StaticViewSitemap,
 }

@@ -1,0 +1,14 @@
+{% extends "content/qa_hub/base.html" %}
+
+{% block qa_content %}
+<article class="prose mt-6">
+  {{ body_html }}
+  {% if help_links %}
+  <ul>
+    {% for label, url in help_links %}
+    <li><a href="{{ url }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</article>
+{% endblock %}

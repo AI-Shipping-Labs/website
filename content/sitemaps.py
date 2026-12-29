@@ -8,6 +8,7 @@ from community_base.knowledge_base.models import (
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
+from content.buildcamp_help import BUILDCAMP_HELP_ROUTES
 from content.challenge_sitemap import ChallengeSitemap
 from content.knowledge_base_urls import page_url
 from content.models import (
@@ -222,6 +223,7 @@ class StaticViewSitemap(Sitemap):
             'student_projects_list',
             'courses_list',
             'product_shipping_hub',
+            *BUILDCAMP_HELP_ROUTES,
             'events_list',
             'downloads_list',
             'tutorials_list',

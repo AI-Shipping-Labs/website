@@ -84,6 +84,47 @@
         ]
       }
     },
+    "/api/aihero-sequence/reactivation-link": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "recipient": {
+                    "format": "email",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "recipient"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Private recipient link. Issuing it does not start the sequence."
+          },
+          "401": {
+            "description": "Missing, invalid, or non-staff token."
+          },
+          "404": {
+            "description": "No eligible learner at the primary address."
+          },
+          "422": {
+            "description": "One valid recipient address is required."
+          }
+        },
+        "summary": "Generate one signed AI Hero reactivation link for a learner",
+        "tags": [
+          "AI Hero"
+        ]
+      }
+    },
     "/api/aihero-sequence/schedule": {
       "get": {
         "parameters": [
@@ -108,13 +149,13 @@
             "description": "The requested address is outside the configured pilot."
           },
           "404": {
-            "description": "No pilot sequence was found."
+            "description": "No AI Hero sequence was found."
           },
           "422": {
             "description": "Exactly one recipient address is required."
           }
         },
-        "summary": "Read the authorized AI Hero pilot schedule",
+        "summary": "Read a learner's AI Hero email schedule",
         "tags": [
           "AI Hero"
         ]

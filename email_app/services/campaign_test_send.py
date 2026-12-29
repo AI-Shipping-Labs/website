@@ -1,9 +1,11 @@
 """Recipient context for explicit Studio campaign test sends."""
 
 import uuid
+from dataclasses import replace
 
 from accounts.models import User
 from email_app.models import EmailCampaign
+from email_app.services.aihero_reactivation import personalize_reactivation_link
 from email_app.services.campaign_message import (
     CampaignMessage,
     prepare_campaign_message,
@@ -77,7 +79,8 @@ def _test_message(campaign, user, recipient, subject):
             user, subject, campaign.body, email_type="campaign",
         )
         if message.skip_reason is None:
-            return message
+            body = personalize_reactivation_link(message.body_markdown, user, message.recipient)
+            return replace(message, body_markdown=body)
         # An explicit operator test is allowed to target a controlled
         # unsubscribed account. Keep it detached from subscription actions so
         # the probe neither advertises nor exercises an unsubscribe URL.

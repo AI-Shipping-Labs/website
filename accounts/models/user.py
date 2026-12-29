@@ -332,6 +332,7 @@ class User(AbstractUser):
     # specific entry point (newsletter, register, OAuth, Stripe webhook,
     # bulk import, Studio create). Pre-existing rows sit at the
     # ``unknown`` default — no heuristic backfill.
+    signed_up_for_aihero = models.BooleanField(default=False, db_default=False)
     signup_source = models.CharField(
         max_length=32,
         choices=SIGNUP_SOURCE_CHOICES,

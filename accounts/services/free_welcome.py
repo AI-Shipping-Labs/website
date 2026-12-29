@@ -1,6 +1,7 @@
 """Free-member welcome email sender."""
 
 import logging
+from urllib.parse import urlsplit
 
 from community_base.mail.models import EmailDelivery
 from community_base.mail.service import MailError
@@ -8,10 +9,21 @@ from django.db import IntegrityError
 
 from email_app.models import EmailLog
 from email_app.package_mail import send_package_mail
+from email_app.services.aihero_sequence import COURSE_SLUG, rollout_enabled
 
 FREE_WELCOME_EMAIL_TYPE = "free_welcome"
 
 logger = logging.getLogger(__name__)
+
+
+def is_aihero_signup(return_path):
+    path = urlsplit(return_path).path
+    course_path = f"/courses/{COURSE_SLUG}"
+    return path == course_path or path.startswith(f"{course_path}/")
+
+
+def _needs_free_welcome(user):
+    return bool(getattr(user, "pk", None)) and not (user.signed_up_for_aihero and rollout_enabled())
 
 
 def send_free_welcome_email(user):
@@ -25,7 +37,7 @@ def send_free_welcome_email(user):
     refused locally. Never raises into signup, verification or OAuth
     flows.
     """
-    if user is None or not getattr(user, "pk", None):
+    if not _needs_free_welcome(user):
         return None
 
     idempotency_key = f"free_welcome:{user.pk}"

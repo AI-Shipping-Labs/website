@@ -71,6 +71,7 @@ from content.services.course_schedule import (
     schedule_timezone_name,
     select_display_cohort,
 )
+from content.services.course_video_variant import course_video_context
 from content.services.course_view_progress import (
     build_course_view_navigation_context,
     default_course_progress,
@@ -252,7 +253,7 @@ def courses_list(request):
 
 
 @cache_anonymous_page(timeout=3600)
-def course_detail(request, slug, *, bound_qualification_form=None):
+def course_detail(request, slug, *, bound_qualification_form=None, video_variant=False):
     """Public course overview; enrolled learners enter their course home.
 
     Shows title, description, instructor bio, full syllabus, tags,
@@ -520,7 +521,7 @@ def course_detail(request, slug, *, bound_qualification_form=None):
     # Issue #1658: tells the gated-access card to render the "Sold
     # separately" pill and open the enroll CTA in a new tab.
     context['gated_entitlement'] = gating.get('gated_entitlement', False)
-    return render(request, 'content/course_detail.html', context)
+    return render(request, 'content/course_detail.html', course_video_context(context, video_variant))
 
 
 @login_required(login_url='/accounts/login/')

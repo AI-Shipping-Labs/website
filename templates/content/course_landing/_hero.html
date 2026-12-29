@@ -55,7 +55,10 @@ primary action for a visitor who cannot open the course yet
     <span class="max-w-full truncate rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">{{ tag }}</span>
     {% endfor %}
   </div>
-  {% endif %}
+  {% endif %}{% if course_video_hero_id %}
+
+  <!-- Reserved hero video slot -->
+  <div id="{{ course_video_hero_id }}" data-video-slot="{{ course_video_hero_id }}" class="mt-6 aspect-video w-full rounded-lg border border-border bg-muted"></div>{% endif %}
 
   {% if landing_hero_cta %}
   <div class="mt-6">

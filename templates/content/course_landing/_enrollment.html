@@ -45,7 +45,7 @@
     </div>
   </div>
   {% elif course.slug != 'aihero' or request.user.email_verified %}
-  <form method="post" action="{% url 'enroll_course' slug=course.slug %}" {% if aihero_qualification_form %}novalidate{% endif %} class="flex flex-col rounded-lg border border-accent/30 bg-accent/5 p-5 {% if aihero_qualification_form %}gap-4{% else %}gap-3 sm:flex-row sm:items-center sm:justify-between{% endif %}">
+  <form method="post" action="{% if course_video_enroll_url %}{{ course_video_enroll_url }}{% else %}{% url 'enroll_course' slug=course.slug %}{% endif %}" {% if aihero_qualification_form %}novalidate{% endif %} class="flex flex-col rounded-lg border border-accent/30 bg-accent/5 p-5 {% if aihero_qualification_form %}gap-4{% else %}gap-3 sm:flex-row sm:items-center sm:justify-between{% endif %}">
     {% csrf_token %}
     <div class="min-w-0">
       <p class="text-base font-semibold text-foreground">Ready to start?</p>

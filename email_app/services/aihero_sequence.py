@@ -1,4 +1,4 @@
-"""Site policy for the single-recipient AI Hero email sequence."""
+"""Site policy for the AI Hero email sequence."""
 
 from pathlib import Path
 
@@ -12,22 +12,23 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.services.email_resolution import normalize_email
-from content.models.enrollment import Enrollment
+from content.models.enrollment import SOURCE_MANUAL, Enrollment
 from email_app.services.email_buttons import prepare_campaign_body_markdown
 from email_app.services.email_classification import (
     get_sender_for_email_type,
     relay_sender_id,
 )
-from integrations.config import get_config
+from integrations.config import get_config, is_enabled
 
 COURSE_SLUG = "aihero"
 SEQUENCE_KEY = "aihero"
 PURPOSE = "aihero_sequence"
 PILOT_SETTING = "AIHERO_SEQUENCE_PILOT_EMAIL"
+ROLLOUT_SETTING = "AIHERO_SEQUENCE_ROLLOUT_ENABLED"
 COPY_DIRECTORY = Path(__file__).resolve().parent.parent / "aihero_emails"
 
 
-def _single_email(value):
+def single_email(value):
     if not isinstance(value, str) or "," in value or ";" in value:
         return ""
     email = normalize_email(value)
@@ -39,17 +40,26 @@ def _single_email(value):
 
 
 def _pilot_email():
-    return _single_email(get_config(PILOT_SETTING, database_only=True))
+    return single_email(get_config(PILOT_SETTING, database_only=True))
 
 
 def _active_enrollments():
     return Enrollment.objects.filter(course__slug=COURSE_SLUG, unenrolled_at__isnull=True)
 
 
-def _account_eligibility(user, pilot_email):
-    if not pilot_email or user is None or normalize_email(user.email) != pilot_email:
+def rollout_enabled():
+    return is_enabled(ROLLOUT_SETTING)
+
+
+def _pilot_matches(user):
+    pilot_email = _pilot_email()
+    return bool(pilot_email and user is not None and normalize_email(user.email) == pilot_email)
+
+
+def _account_eligibility(user):
+    if user is None or not user.is_active or user.unsubscribed:
         return Eligibility.STOP
-    if not user.is_active or user.unsubscribed:
+    if user.bounce_state == user.BounceState.PERMANENT:
         return Eligibility.STOP
     if not user.email_verified:
         return Eligibility.WAIT
@@ -58,9 +68,9 @@ def _account_eligibility(user, pilot_email):
 
 def eligibility(*, key, user):
     """Recheck the current account and active course enrollment before queuing and sending."""
-    if key != SEQUENCE_KEY:
+    if key != SEQUENCE_KEY or not (rollout_enabled() or _pilot_matches(user)):
         return Eligibility.STOP
-    decision = _account_eligibility(user, _pilot_email())
+    decision = _account_eligibility(user)
     if decision is Eligibility.READY and not _active_enrollments().filter(user=user).exists():
         return Eligibility.STOP
     return decision
@@ -68,10 +78,10 @@ def eligibility(*, key, user):
 
 def mail_preference(*, purpose, category, to, user):
     if purpose == PURPOSE:
-        pilot_email = _pilot_email()
-        if category != "newsletter" or not pilot_email or _single_email(to) != pilot_email:
-            return "sequence_ineligible"
-        if _account_eligibility(user, pilot_email) is not Eligibility.READY:
+        if (
+            category != "newsletter" or user is None or single_email(to) != normalize_email(user.email)
+            or eligibility(key=SEQUENCE_KEY, user=user) is not Eligibility.READY
+        ):
             return "sequence_ineligible"
 
     from email_app.hooks import preference_resolver
@@ -102,17 +112,17 @@ def _start(user, started_at):
 def start_for_new_enrollment(enrollment):
     if enrollment.course.slug != COURSE_SLUG:
         return
-    pilot_email = _pilot_email()
-    if _account_eligibility(enrollment.user, pilot_email) is Eligibility.STOP:
+    accepts_new_signup = enrollment.source == SOURCE_MANUAL and rollout_enabled()
+    if not accepts_new_signup and not _pilot_matches(enrollment.user):
         return
     user = get_user_model().objects.select_for_update().get(pk=enrollment.user_id)
-    if _account_eligibility(user, pilot_email) is not Eligibility.STOP:
+    if eligibility(key=SEQUENCE_KEY, user=user) is not Eligibility.STOP:
         _start(user, enrollment.enrolled_at)
 
 
 def authorized_email(recipient):
     pilot_email = _pilot_email()
-    if pilot_email and _single_email(recipient) == pilot_email:
+    if pilot_email and single_email(recipient) == pilot_email:
         return pilot_email
     return ""
 
@@ -126,9 +136,16 @@ def start_pilot(recipient):
         .filter(user__email__iexact=recipient)
         .first()
     )
-    if enrollment is None or eligibility(key=SEQUENCE_KEY, user=enrollment.user) is not Eligibility.READY:
+    if enrollment is None or not _pilot_matches(enrollment.user):
+        return None
+    if _account_eligibility(enrollment.user) is not Eligibility.READY:
         return None
     return _start(enrollment.user, timezone.now())
+
+
+def start_for_past_enrollment(user):
+    if rollout_enabled() and eligibility(key=SEQUENCE_KEY, user=user) is Eligibility.READY:
+        _start(user, timezone.now())
 
 
 def get_sequence(recipient):

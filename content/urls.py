@@ -12,6 +12,7 @@ from content.course_landing_urls import course_landing_urlpatterns
 from content.standalone_urls import urlpatterns as standalone_urlpatterns
 from content.student_projects import LEGACY_COHORT_1_PROJECT_SLUGS
 from content.views.aihero import aihero_project_submit
+from content.views.aihero_reactivation import aihero_reactivate
 from content.views.challenges import (
     challenge_detail,
     challenge_preview,
@@ -233,6 +234,7 @@ urlpatterns = [
     path('courses/<slug:slug>/unenroll', unenroll_course, name='unenroll_course'),
     # Peer review (must be before the catch-all slug-based unit URL)
     path('courses/aihero/submit', aihero_project_submit, name='aihero_project_submit'),
+    path('courses/aihero/reactivate', aihero_reactivate, name='aihero_reactivate'),
     path('courses/aihero/certificate.html', RedirectView.as_view(pattern_name='aihero_project_submit')),
     path('courses/<slug:slug>/project-criteria', course_project_criteria, name='course_project_criteria'),
     path('courses/<slug:slug>/projects/<slug:attempt_slug>/criteria', course_project_criteria, name='course_project_attempt_criteria'),

@@ -515,6 +515,19 @@ def _replace_native_members(list_key, scope, list_defaults, members, session):
         )
 
 
+def _native_member_context(user, delivery, prepared):
+    from email_app.services.aihero_reactivation import personalize_reactivation_link
+
+    context = {
+        "verify_email_url": prepared.verify_email_url,
+        "client_recipient_key": str(delivery.pk),
+    }
+    body = personalize_reactivation_link(prepared.body_markdown, user, delivery.recipient_email)
+    if body != prepared.body_markdown:
+        context["body_markdown"] = prepare_campaign_body_markdown(body)
+    return context
+
+
 def _native_members(campaign, deliveries):
     from email_app.services.campaign_message import prepare_campaign_message
     from email_app.services.campaign_repermission import (
@@ -553,12 +566,7 @@ def _native_members(campaign, deliveries):
         members.append({
             "source_object_key": f"website-user-{delivery.recipient_user_pk}",
             "email": delivery.recipient_email,
-            "metadata": {
-                "relay_campaign_context": {
-                    "verify_email_url": prepared.verify_email_url,
-                    "client_recipient_key": str(delivery.pk),
-                },
-            },
+            "metadata": {"relay_campaign_context": _native_member_context(user, delivery, prepared)},
         })
         included_delivery_ids.append(delivery.pk)
 

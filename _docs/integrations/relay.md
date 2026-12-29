@@ -167,7 +167,7 @@ Relay has no start timestamp, so msg/s is computed by the reader:
 ## AIHERO_SEQUENCE_PILOT_EMAIL
 
 Set this override in Studio under Email (Relay) to the pilot member's primary account email.
-The pilot accepts one valid address. Clearing this override disables new schedules and delivery.
+The pilot accepts one valid address. Clearing the override removes the pilot exception to the rollout setting.
 
 An eligible pilot member's new AI Hero enrollment schedules eight daily emails. The first is due
 immediately, and delivery waits for email confirmation. For a member with an older active AI Hero
@@ -178,10 +178,37 @@ the original schedule.
 The published `campaign-broadcast` v2 template renders the subject and Markdown body. Mail clients
 generate their inbox preview snippets from the rendered message.
 
-Read the schedule with `GET /api/aihero-sequence/schedule?recipient=<pilot email>`. Both endpoints
-require a staff API token. `scheduled_at` is the nominal due time for each day, and `next_at` is
+Read the schedule with `GET /api/aihero-sequence/schedule?recipient=<email>`. Both endpoints
+require a staff API token. The schedule can be read for any learner when rollout is enabled.
+`scheduled_at` is the nominal due time for each day, and `next_at` is
 the next dispatch time after consent checks and delivery pacing. The schedule shows the Relay ID
 when Relay accepts the message.
+
+## AIHERO_SEQUENCE_ROLLOUT_ENABLED
+
+Enable this setting in Studio under Email (Relay) to start the approved sequence for new
+manual AI Hero course enrollments and skip the generic welcome for accounts created from
+AI Hero. Day 1 is due at enrollment, and the worker sends subsequent steps at least 24
+hours apart. An active enrollment, verified address and newsletter subscription are required
+for delivery. Disabling rollout stops non-pilot runs as the worker encounters them.
+
+For a verified-audience broadcast to past AI Hero starters, include this exact Markdown link
+in the ASL campaign body.
+
+```markdown
+[Get the AI Hero emails](https://aishippinglabs.com/courses/aihero/reactivate)
+```
+
+ASL appends `?token=<signed-token>` per recipient when building Relay’s campaign snapshot.
+Studio test sends to an existing subscriber also personalize the link. Links expire 30 days
+after generation and are tied to the recipient’s current primary account address.
+Opening the URL shows a confirmation. Selecting **Start from Day 1** starts the schedule
+for eligible active learners who have never had an AI Hero sequence run. Everyone sees
+the same confirmation result. Existing runs, including completed, stopped and pilot runs,
+keep their original schedule.
+
+For an individual learner, staff can issue the same link with
+`POST /api/aihero-sequence/reactivation-link` and `{"recipient": "<primary email>"}`.
 
 ## RELAY_CAMPAIGN_STALL_TIMEOUT_MINUTES
 

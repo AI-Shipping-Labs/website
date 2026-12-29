@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from community_base.mail.models import SequenceEnrollment
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from freezegun import freeze_time
 
 from accounts.models import Token
@@ -15,6 +15,7 @@ START = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
 PILOT = "pilot@example.com"
 SCHEDULE = "/api/aihero-sequence/schedule"
 PILOT_START = "/api/aihero-sequence/pilot-start"
+REACTIVATION_LINK = "/api/aihero-sequence/reactivation-link"
 
 
 class AiheroOperatorApiTest(TestCase):
@@ -126,3 +127,15 @@ class AiheroOperatorApiTest(TestCase):
         self.enrollment.save(update_fields=["unenrolled_at"])
         self.assertEqual(self._start(**self.auth).status_code, 409)
         self.assertFalse(SequenceEnrollment.objects.exists())
+
+    @override_settings(AIHERO_SEQUENCE_ROLLOUT_ENABLED=True)
+    def test_rollout_schedule_and_link_endpoints_keep_staff_boundary(self):
+        learner = get_user_model().objects.create_user(email="past@example.com", email_verified=True)
+        Enrollment.objects.create(user=learner, course=self.enrollment.course)
+        target = {"recipient": learner.email}
+        self.assertEqual(self.client.get(SCHEDULE, target, **self.auth).json()["code"], "sequence_not_found")
+        denied = self.client.post(REACTIVATION_LINK, target, content_type="application/json")
+        self.assertEqual(denied.status_code, 401)
+        issued = self.client.post(REACTIVATION_LINK, target, content_type="application/json", **self.auth)
+        self.assertIn("/courses/aihero/reactivate?token=", issued.json()["url"])
+        self.assertFalse(SequenceEnrollment.objects.filter(user=learner).exists())

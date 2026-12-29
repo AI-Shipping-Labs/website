@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load accounts_extras %}
+
+{% block title %}AI Hero course emails | AI Shipping Labs{% endblock %}
+
+{% block body %}
+<section class="mx-auto max-w-xl px-4 py-16">
+  <h1 class="text-3xl font-semibold text-foreground">AI Hero course emails</h1>
+  {% if submitted %}
+    <p class="mt-4 text-muted-foreground" data-testid="aihero-reactivation-result">
+      If you’re eligible, you’ll receive the AI Hero course emails starting with Day 1.
+    </p>
+  {% elif can_confirm %}
+    <p class="mt-4 text-muted-foreground">Get the eight AI Hero course emails, starting with Day 1.</p>
+    <form method="post" action="{% url 'aihero_reactivate' %}" class="mt-6">
+      {% csrf_token %}
+      <button type="submit" class="{% button_classes 'primary' size='md' %}">Start from Day 1</button>
+    </form>
+  {% else %}
+    <p class="mt-4 text-muted-foreground">Use the link in your AI Hero email to start the sequence.</p>
+  {% endif %}
+  <a class="mt-6 inline-block text-accent underline" href="{% url 'course_detail' slug='aihero' %}">Open AI Hero</a>
+</section>
+{% endblock %}

@@ -248,13 +248,21 @@ def _project_relay_group(group):
             "key": "AIHERO_SEQUENCE_PILOT_EMAIL",
             "is_secret": True,
             "description": (
-                "One primary account email authorized for the AI Hero sequence. Clear the override to disable sends."
+                "One primary account email authorized for the AI Hero sequence while general rollout is disabled."
             ),
             "docs_url": "_docs/integrations/relay.md#aihero_sequence_pilot_email",
             "optional": True,
             "is_email": True,
         })
         group["keys"].insert(after_test_recipients + 1, {
+            "key": "AIHERO_SEQUENCE_ROLLOUT_ENABLED",
+            "is_secret": False,
+            "is_boolean": True,
+            "default": False,
+            "description": "Enable the eight-email sequence for new AI Hero signups and signed reactivation links.",
+            "docs_url": "_docs/integrations/relay.md#aihero_sequence_rollout_enabled",
+        })
+        group["keys"].insert(after_test_recipients + 2, {
             "key": "RELAY_CAMPAIGN_STALL_TIMEOUT_MINUTES",
             "is_secret": False,
             "description": (
@@ -336,7 +344,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 197)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 198)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

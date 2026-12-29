@@ -9,6 +9,7 @@ from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
 from content.buildcamp_help import BUILDCAMP_HELP_ROUTES
+from content.canonical_paths import course_canonical_path
 from content.challenge_sitemap import ChallengeSitemap
 from content.knowledge_base_urls import page_url
 from content.models import (
@@ -61,7 +62,7 @@ class CourseSitemap(Sitemap):
         return obj.updated_at
 
     def location(self, obj):
-        return obj.get_absolute_url()
+        return course_canonical_path(obj)
 
 
 class EventSitemap(Sitemap):

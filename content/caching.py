@@ -13,6 +13,7 @@ from django.http import HttpResponse, QueryDict
 from analytics.consent import analytics_consent_state
 from content.cache_facets import known_facet_values
 from content.cache_facets import known_public_tags as _cached_public_tags
+from content.canonical_paths import BUILDCAMP_LANDING_PATH
 from content.utils.tags import parse_bounded_selected_tags
 from integrations.meta.attribution import landing_slug
 from integrations.meta.config import get_meta_config
@@ -41,7 +42,7 @@ _LISTING_QUERY_ALLOWLISTS = {
 
 def _query_allowlist(path):
     """Return query inputs that can change this cached public response."""
-    if path.startswith("/courses/"):
+    if path == BUILDCAMP_LANDING_PATH or path.startswith("/courses/"):
         return frozenset({"cohort", "view"})
     return _LISTING_QUERY_ALLOWLISTS.get(path, frozenset())
 

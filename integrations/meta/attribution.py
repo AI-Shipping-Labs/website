@@ -5,6 +5,7 @@ from time import time
 
 from django.utils.cache import add_never_cache_headers
 
+from content.canonical_paths import BUILDCAMP_LANDING_ROUTE_NAME
 from integrations.models import MetaAttribution
 
 FBC = re.compile(r"fb\.[0-9]{1,2}\.[0-9]{13}\.[A-Za-z0-9_-]{1,256}")
@@ -18,7 +19,7 @@ VISIT_SALT = "aslab.meta.landing"
 
 def landing_slug(request):
     match = getattr(request, "resolver_match", None)
-    if match is None or match.url_name != "course_detail":
+    if match is None or match.url_name not in ("course_detail", BUILDCAMP_LANDING_ROUTE_NAME):
         return ""
     slug = match.kwargs.get("slug")
     if slug in COURSES:

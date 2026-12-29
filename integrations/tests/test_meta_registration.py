@@ -85,8 +85,12 @@ class MetaRegistrationTest(TestCase):
     def test_allowlisted_anon_landing_preserves_valid_click_behind_page_cache(self):
         with override_settings(META_CONVERSIONS_ENABLED=False):
             self._get("/courses/aihero")
-        for slug in ("aihero", "ai-buildcamp"):
-            page = self._get(f"/courses/{slug}?fbclid=SyntheticClick_2")
+        for path, slug in (
+            ("/courses/aihero", "aihero"),
+            ("/courses/ai-buildcamp", "ai-buildcamp"),
+            ("/ai-buildcamp", "ai-buildcamp"),
+        ):
+            page = self._get(f"{path}?fbclid=SyntheticClick_2")
             self.assertContains(page, f'src="/accounts/meta-measurement/{slug}"')
             self.assertIn("no-store", page.headers["Cache-Control"])
             frame = self._get(f"/accounts/meta-measurement/{slug}", **FRAME)

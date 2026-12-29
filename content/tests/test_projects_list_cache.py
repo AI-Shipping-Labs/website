@@ -43,12 +43,17 @@ class CanonicalListingCacheKeyTest(SimpleTestCase):
         self.assertNotEqual(_anonymous_cache_key(highest), _anonymous_cache_key(upcoming))
 
     def test_course_detail_keeps_view_and_cohort_in_its_key(self):
-        first = self.factory.get('/courses/intro?view=overview&cohort=alpha&x=1')
-        second = self.factory.get('/courses/intro?view=overview&cohort=alpha&x=2')
-        other_view = self.factory.get('/courses/intro?view=units&cohort=alpha')
+        for path in ('/courses/intro', '/ai-buildcamp'):
+            with self.subTest(path=path):
+                original = self.factory.get(f'{path}?view=overview&cohort=alpha&x=1')
+                other_tracking = self.factory.get(f'{path}?view=overview&cohort=alpha&x=2')
+                other_view = self.factory.get(f'{path}?view=units&cohort=alpha')
+                other_cohort = self.factory.get(f'{path}?view=overview&cohort=beta')
+                key = _anonymous_cache_key(original)
 
-        self.assertEqual(_anonymous_cache_key(first), _anonymous_cache_key(second))
-        self.assertNotEqual(_anonymous_cache_key(first), _anonymous_cache_key(other_view))
+                self.assertEqual(key, _anonymous_cache_key(other_tracking))
+                self.assertNotEqual(key, _anonymous_cache_key(other_view))
+                self.assertNotEqual(key, _anonymous_cache_key(other_cohort))
 
     @override_settings(ALLOWED_HOSTS=['aishippinglabs.com', 'dev.aishippinglabs.com'])
     def test_cache_keys_separate_dev_and_production_host_responses(self):

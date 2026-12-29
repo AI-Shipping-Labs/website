@@ -14,6 +14,7 @@ from content.models import Article
 from integrations.config import clear_config_cache
 
 HUB_PATH = '/courses/product-shipping-with-ai'
+PREVIEW_PATH = '/product-shipping-with-ai'
 HUB_TEMPLATE = 'content/product_shipping_hub.html'
 SITE_URL = 'https://aishippinglabs.com'
 TITLE = 'Product Shipping with AI: From Idea to Real Users'
@@ -482,6 +483,18 @@ class ProductShippingSeoTest(_PageTestCase):
         self.assertContains(response, '<urlset')
         locations = re.findall(r'<loc>(.*?)</loc>', _html(response))
         self.assertEqual(locations.count(f'{SITE_URL}{HUB_PATH}'), 1)
+        self.assertNotIn(f'{SITE_URL}{PREVIEW_PATH}', locations)
+
+    def test_depth_one_preview_reuses_the_existing_offer_and_destinations(self):
+        preview = self.get_page(PREVIEW_PATH)
+        hub = self.get_page(HUB_PATH)
+        self.assertEqual(_head(preview).canonicals, [f'{SITE_URL}{HUB_PATH}'])
+        for testid in (*SECTION_TESTIDS, *HERO_TESTIDS):
+            with self.subTest(testid=testid):
+                self.assertEqual(_fragment(_html(preview), testid), _fragment(_html(hub), testid))
+        for path in ('/', '/courses', HUB_PATH, PREVIEW_PATH):
+            with self.subTest(path=path):
+                self.assertNotContains(self.get_page(path), f'href="{PREVIEW_PATH}"')
 
     def test_jsonld_is_one_course_node_matching_the_page(self):
         response = self.get_page(HUB_PATH)

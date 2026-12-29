@@ -8,6 +8,7 @@ from django.views.generic import RedirectView
 
 from content.api_urls import api_urlpatterns
 from content.caching import cache_anonymous_page
+from content.course_landing_urls import course_landing_urlpatterns
 from content.standalone_urls import urlpatterns as standalone_urlpatterns
 from content.student_projects import LEGACY_COHORT_1_PROJECT_SLUGS
 from content.views.aihero import aihero_project_submit
@@ -25,7 +26,6 @@ from content.views.course_project_attempts import (
 )
 from content.views.course_video_variant import buildcamp_video_maven, course_video_variant
 from content.views.courses import (
-    course_detail,
     course_home,
     course_homework_step_or_submodule_unit,
     course_submodule_homework_step_detail,
@@ -67,7 +67,6 @@ from content.views.peer_review import (
     review_dashboard,
     review_form,
 )
-from content.views.product_shipping import product_shipping_hub
 from content.views.project_criteria_page import course_project_criteria
 from content.views.request_call import request_a_call
 from content.views.share_links import content_share_link, invalid_content_share_link
@@ -210,10 +209,7 @@ urlpatterns = [
     ),
     # Courses
     path('courses', courses_list, name='courses_list'),
-    # The literal hub path must stay above courses/<slug:slug>, or the
-    # synced-course detail view would claim it and return 404.
-    path('courses/product-shipping-with-ai', product_shipping_hub, name='product_shipping_hub'),
-    path('courses/<slug:slug>', course_detail, name='course_detail'),
+    *course_landing_urlpatterns,
     path('courses/ai-buildcamp/video-b', course_video_variant, {'slug': 'ai-buildcamp'}),
     path('courses/aihero/video-b', course_video_variant, {'slug': 'aihero'}),
     path('courses/ai-buildcamp/video-b/maven', buildcamp_video_maven, name='buildcamp_video_maven'),

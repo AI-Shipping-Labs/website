@@ -6,7 +6,10 @@ from django import template
 from django.utils.html import strip_tags
 from django.utils.safestring import mark_safe
 
+from content.canonical_paths import course_canonical_path
+
 register = template.Library()
+register.simple_tag(course_canonical_path)
 
 
 def build_faq_jsonld(faq):

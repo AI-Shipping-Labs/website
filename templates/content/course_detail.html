@@ -11,7 +11,7 @@
 {% block title %}{{ course.title }} | AI Shipping Labs{% endblock %}
 {% block meta_description %}{% seo_description course %}{% endblock %}
 {% block robots %}{% if course_video_hero_id %}<meta name="robots" content="noindex">{% else %}{{ block.super }}{% endif %}{% endblock %}
-{% block canonical %}<link rel="canonical" href="{{ site_url }}{{ course.get_absolute_url }}">{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ site_url }}{% course_canonical_path course %}">{% endblock %}
 {% block og_tags %}{% og_tags course %}{% endblock %}
 {% block structured_data %}{% structured_data course %}{% course_faq_jsonld landing.faq %}{% endblock %}
 

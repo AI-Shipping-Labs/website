@@ -19,6 +19,7 @@ from django.conf import settings
 from django.utils.safestring import mark_safe
 
 from content.access import LEVEL_OPEN
+from content.canonical_paths import canonical_content_path, course_canonical_path
 from content.seo_course import course_jsonld_extras
 from content.services.course_landing_data import course_landing_data
 from content.templatetags.teaser_tags import strip_markdown
@@ -245,13 +246,6 @@ def _seo_title(content, content_type):
     return title
 
 
-def _canonical_path(content, content_type):
-    """Return the canonical path for a content object or variant page."""
-    if content_type == 'workshop_video':
-        return f'{content.get_absolute_url()}/video'
-    return content.get_absolute_url()
-
-
 def _image_source(content, content_type):
     """Return the record whose banner fields should feed OG/Twitter images."""
     if content_type in ('workshop_page', 'workshoppage'):
@@ -359,7 +353,7 @@ def _build_course_jsonld(course):
             'name': SITE_NAME,
             'url': site_url,
         },
-        'url': f'{site_url}{course.get_absolute_url()}',
+        'url': f'{site_url}{course_canonical_path(course)}',
     }
     if getattr(course, 'is_free', False):
         data['offers'] = {
@@ -847,7 +841,7 @@ def og_tags(context, content=None, content_type=None):
         title = _seo_title(content, resolved_type)
         description = build_seo_description(content, resolved_type)
         og_type = _get_og_type(content, resolved_type)
-        canonical_url = f'{site_url}{_canonical_path(content, resolved_type)}'
+        canonical_url = f'{site_url}{canonical_content_path(content, resolved_type)}'
         image_url = _get_image_url(_image_source(content, resolved_type))
 
     # Use default OG image as fallback when no content-specific image

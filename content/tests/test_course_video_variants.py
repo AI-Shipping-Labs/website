@@ -67,10 +67,10 @@ class CourseVideoVariantTest(TestCase):
                 self.assertLess(match.start(), html.index('data-testid="course-hero-cta"'))
 
     def test_variant_links_are_absent_from_catalog_and_sitemap(self):
-        for path in ('/courses', '/sitemap.xml'):
+        for path, buildcamp_landing in (('/courses', BUILDCAMP_PATH), ('/sitemap.xml', '/ai-buildcamp')):
             with self.subTest(path=path):
                 response = self.client.get(path)
-                self.assertContains(response, BUILDCAMP_PATH)
+                self.assertContains(response, buildcamp_landing)
                 self.assertContains(response, AIHERO_PATH)
                 self.assertNotContains(response, '/video-b')
         self.assertEqual(self.client.get('/courses/product-shipping-with-ai/video-b').status_code, 404)

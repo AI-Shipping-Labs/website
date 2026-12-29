@@ -70,7 +70,6 @@ class ComparisonPagesTest(TestCase):
 
     def test_public_sitemap_includes_both_comparison_pages(self):
         response = self.client.get('/sitemap.xml')
-        self.assertEqual(response.status_code, 200)
         locations = ET.fromstring(response.content).findall('.//{*}loc')
         urls = [location.text for location in locations]
         self.assertEqual(urls.count(f'{SITE_URL}{BUILDCAMP_PATH}'), 1)

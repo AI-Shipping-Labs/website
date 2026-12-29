@@ -22,6 +22,7 @@ from django.conf import settings
 
 from analytics.bots import is_bot
 from analytics.consent import analytics_consent_granted
+from analytics.course_experiment import aihero_control_signup_campaign
 from analytics.referrer_source import normalize_referrer
 from analytics.request_context import (
     clear_current_request,
@@ -213,6 +214,22 @@ def _enqueue_visit(**kwargs):
         record_visit(**kwargs)
 
 
+def _track_campaign_visit(request, anon_id, **utms):
+    user = getattr(request, 'user', None)
+    user_id = None
+    if getattr(user, 'is_authenticated', False):
+        user_id = getattr(user, 'pk', None)
+    _enqueue_visit(
+        **utms,
+        path=(request.path or '')[:_PATH_MAX],
+        referrer=visit_referrer_without_meta_ids(request.META.get('HTTP_REFERER') or '')[:_REFERRER_MAX],
+        user_agent=(request.META.get('HTTP_USER_AGENT', '') or '')[:_USER_AGENT_MAX],
+        ip_hash=_hash_ip(_client_ip(request)),
+        anonymous_id=anon_id,
+        user_id=user_id,
+    )
+
+
 # --- Middleware ----------------------------------------------------------
 
 class CampaignTrackingMiddleware:
@@ -303,28 +320,12 @@ class CampaignTrackingMiddleware:
             except Exception:  # pragma: no cover — defensive
                 logger.exception('Failed to set last-touch on session')
 
-            # 5. Enqueue visit row write.
-            user_id = None
-            try:
-                if request.user.is_authenticated:
-                    user_id = request.user.pk
-            except AttributeError:
-                # AuthenticationMiddleware not active; treat as anonymous.
-                pass
+            _track_campaign_visit(request, anon_id, **utms)
 
-            _enqueue_visit(
-                utm_source=utms['utm_source'],
-                utm_medium=utms['utm_medium'],
-                utm_campaign=utms['utm_campaign'],
-                utm_content=utms['utm_content'],
-                utm_term=utms['utm_term'],
-                path=(request.path or '')[:_PATH_MAX],
-                referrer=visit_referrer_without_meta_ids(request.META.get('HTTP_REFERER') or '')[:_REFERRER_MAX],
-                user_agent=(request.META.get('HTTP_USER_AGENT', '') or '')[:_USER_AGENT_MAX],
-                ip_hash=_hash_ip(_client_ip(request)),
-                anonymous_id=anon_id,
-                user_id=user_id,
-            )
+        # Count opted-in control signup clicks without changing attribution cookies.
+        control_campaign = aihero_control_signup_campaign(request, utms['utm_campaign'])
+        if control_campaign:
+            _track_campaign_visit(request, anon_id, utm_campaign=control_campaign)
 
         # 6. Capture organic referrer (no UTM required). See #772.
         first_touch_referrer_payload = None

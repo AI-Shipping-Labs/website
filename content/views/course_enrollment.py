@@ -11,6 +11,7 @@ from content.models.aihero_qualification import PROJECT_MAX_LENGTH, CallConsent,
 from content.services.aihero_certificates import AI_HERO_SLUG
 from content.services.aihero_qualification import asks_qualification, enroll_with_qualification
 from content.services.course_navigation import course_home_url
+from content.services.course_video_variant import AIHERO_VIDEO_CAMPAIGN
 from content.services.enrollment import ensure_enrollment, unenroll
 
 
@@ -78,7 +79,8 @@ def enroll_course(request, slug):
             # The same landing card renders bound fields and errors.
             from content.views.courses import course_detail
 
-            return course_detail(request, slug, bound_qualification_form=form)
+            video_variant = slug == AI_HERO_SLUG and request.GET.get('utm_campaign') == AIHERO_VIDEO_CAMPAIGN
+            return course_detail(request, slug, bound_qualification_form=form, video_variant=video_variant)
         _, created = enroll_with_qualification(user, course, form.cleaned_data)
     else:
         _, created = ensure_enrollment(user, course)

@@ -21,7 +21,7 @@ opens with a dangling "or" that refers to nothing.
 
 <div class="space-y-4" data-auth-oauth-providers>
   {% if oauth_google_enabled %}
-  <a href="{% url 'google_login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}"
+  <a href="{% if oauth_google_url %}{{ oauth_google_url }}{% else %}{% url 'google_login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}{% endif %}"
      rel="nofollow"
      class="{% button_classes 'secondary' size='md' extra='w-full' %}"
      data-testid="oauth-google-action"
@@ -37,7 +37,7 @@ opens with a dangling "or" that refers to nothing.
   {% endif %}
 
   {% if oauth_github_enabled %}
-  <a href="{% url 'github_login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}"
+  <a href="{% if oauth_github_url %}{{ oauth_github_url }}{% else %}{% url 'github_login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}{% endif %}"
      rel="nofollow"
      class="{% button_classes 'secondary' size='md' extra='w-full' %}"
      data-testid="oauth-github-action"

@@ -22,6 +22,7 @@ from content.views.course_project_attempts import (
     attempt_reviews,
     attempt_submit,
 )
+from content.views.course_video_variant import buildcamp_video_maven, course_video_variant
 from content.views.courses import (
     course_detail,
     course_home,
@@ -211,6 +212,13 @@ urlpatterns = [
     # synced-course detail view would claim it and return 404.
     path('courses/product-shipping-with-ai', product_shipping_hub, name='product_shipping_hub'),
     path('courses/<slug:slug>', course_detail, name='course_detail'),
+    path('courses/ai-buildcamp/video-b', course_video_variant, {'slug': 'ai-buildcamp'}),
+    path('courses/aihero/video-b', course_video_variant, {'slug': 'aihero'}),
+    path('courses/ai-buildcamp/video-b/maven', buildcamp_video_maven, name='buildcamp_video_maven'),
+    path(
+        'courses/ai-buildcamp/video-b/maven/editorial', buildcamp_video_maven,
+        {'editorial': True}, name='buildcamp_video_maven_editorial',
+    ),
     path('courses/<slug:slug>/home', course_home, name='course_home'),
     path(
         'courses/<slug:slug>/home/announcements',

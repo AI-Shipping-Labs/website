@@ -28,6 +28,10 @@ APPROVED_DISALLOW_PATHS = (
     '/workshops/catalog?*topic=',
     '/events?*filter=',
     '/events?*tag=',
+    '/workshops/coding-agent-skills-commands?page=',
+    '/workshops/coding-agent-skills-commands?*&page=',
+    '/workshops/youtube-ai-agent-temporal?page=',
+    '/workshops/youtube-ai-agent-temporal?*&page=',
 )
 
 

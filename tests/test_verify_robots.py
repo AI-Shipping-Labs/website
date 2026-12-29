@@ -38,6 +38,10 @@ VALID_BODY = (
     b'Disallow: /workshops/catalog?*topic=\n'
     b'Disallow: /events?*filter=\n'
     b'Disallow: /events?*tag=\n'
+    b'Disallow: /workshops/coding-agent-skills-commands?page=\n'
+    b'Disallow: /workshops/coding-agent-skills-commands?*&page=\n'
+    b'Disallow: /workshops/youtube-ai-agent-temporal?page=\n'
+    b'Disallow: /workshops/youtube-ai-agent-temporal?*&page=\n'
     b'\n'
     b'Sitemap: https://aishippinglabs.com/sitemap.xml\n'
 )
@@ -54,7 +58,7 @@ class RobotsValidationTest(SimpleTestCase):
 
         self.assertEqual(result['user-agent'], 1)
         self.assertEqual(result['allow'], 1)
-        self.assertEqual(result['disallow'], 16)
+        self.assertEqual(result['disallow'], 20)
         self.assertEqual(result['sitemap'], 1)
 
     def test_rejects_non_plain_text_and_invalid_utf8(self):
@@ -77,18 +81,18 @@ class RobotsValidationTest(SimpleTestCase):
     def test_rejects_unapproved_disallow_and_invalid_allow_all_group(self):
         cases = (
             (
-                VALID_BODY + b'Disallow: /private\n',
-                'unexpected Disallow directives',
-            ),
-            (
-                VALID_BODY.replace(b'Disallow: /accounts/\n', b''),
+                VALID_BODY + b'Disallow: /workshops/*?*page=\n',
                 'unexpected Disallow directives',
             ),
             (
                 VALID_BODY.replace(
-                    b'Disallow: /accounts/\n',
-                    b'Disallow: /accounts/\nDisallow: /accounts/\n',
+                    b'Disallow: /workshops/coding-agent-skills-commands?page=\n',
+                    b'',
                 ),
+                'unexpected Disallow directives',
+            ),
+            (
+                VALID_BODY + b'Disallow: /workshops/youtube-ai-agent-temporal?*&page=\n',
                 'unexpected Disallow directives',
             ),
             (
@@ -149,7 +153,7 @@ class RobotsValidationTest(SimpleTestCase):
             EXPECTED_SITEMAP,
         )
 
-        self.assertEqual(result['disallow'], 16)
+        self.assertEqual(result['disallow'], 20)
 
     def test_rejects_missing_duplicate_or_unexpected_sitemap(self):
         wrong_targets = (

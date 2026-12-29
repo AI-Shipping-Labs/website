@@ -30,6 +30,10 @@ PRODUCTION_ROBOTS_DIRECTIVES = PUBLIC_CRAWL_DIRECTIVES + (
     ('disallow', '/workshops/catalog?*topic='),
     ('disallow', '/events?*filter='),
     ('disallow', '/events?*tag='),
+    ('disallow', '/workshops/coding-agent-skills-commands?page='),
+    ('disallow', '/workshops/coding-agent-skills-commands?*&page='),
+    ('disallow', '/workshops/youtube-ai-agent-temporal?page='),
+    ('disallow', '/workshops/youtube-ai-agent-temporal?*&page='),
     ('sitemap', 'https://aishippinglabs.com/sitemap.xml'),
 )
 

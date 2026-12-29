@@ -10,10 +10,25 @@ from website.search_indexing import (
     request_targets_dev_host,
 )
 
+_PRIVATE_DISALLOW_PATHS = (
+    '/accounts/',
+    '/register',
+    '/api/',
+    '/events/calendar/',
+)
+
+# Only these workshop detail paths were observed with redundant page queries.
+_WORKSHOP_DETAIL_PAGE_DISALLOW_PATHS = (
+    '/workshops/coding-agent-skills-commands?page=',
+    '/workshops/coding-agent-skills-commands?*&page=',
+    '/workshops/youtube-ai-agent-temporal?page=',
+    '/workshops/youtube-ai-agent-temporal?*&page=',
+)
+
 
 @require_GET
 def robots_txt(request):
-    """Keep public pages crawlable while excluding private and facet URLs."""
+    """Keep public pages crawlable while excluding private and duplicate URLs."""
     lines = [
         'User-agent: *',
         'Allow: /',
@@ -24,16 +39,12 @@ def robots_txt(request):
     # configuration still points at production; otherwise dev looks
     # indexable and advertises the production sitemap.
     if production_search_indexing_enabled() and not request_targets_dev_host(request):
-        lines.extend([
-            'Disallow: /accounts/',
-            'Disallow: /register',
-            'Disallow: /api/',
-            'Disallow: /events/calendar/',
-        ])
-        lines.extend(
-            f'Disallow: {pattern}'
-            for pattern in faceted_listing_robots_disallow_patterns()
+        disallow_paths = (
+            *_PRIVATE_DISALLOW_PATHS,
+            *faceted_listing_robots_disallow_patterns(),
+            *_WORKSHOP_DETAIL_PAGE_DISALLOW_PATHS,
         )
+        lines.extend(f'Disallow: {path}' for path in disallow_paths)
         canonical_base = str(site_base_url()).strip().rstrip('/')
         lines.extend(('', f'Sitemap: {canonical_base}/sitemap.xml'))
 

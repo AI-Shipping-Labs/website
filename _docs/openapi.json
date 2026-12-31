@@ -7723,6 +7723,8 @@
                       "notes": [],
                       "onboarding_responses": [],
                       "plans": [],
+                      "signup_gclid": "test-2026-06-25",
+                      "signup_gclid_ts": "2026-06-25T09:30:00+00:00",
                       "signup_source": "signup",
                       "sprint_enrollments": [
                         {

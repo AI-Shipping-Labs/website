@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 from allauth.socialaccount.models import SocialAccount, SocialLogin
 from django.contrib.sessions.backends.db import SessionStore
-from django.test import RequestFactory, TestCase
+from django.core.cache import cache
+from django.test import RequestFactory, TestCase, override_settings
 
 from accounts.adapters import SocialAccountAdapter
 from accounts.models import SignupGoogleClick, Token, User
@@ -44,7 +45,12 @@ class SignupGclidTest(TestCase):
                 content_type="application/json", secure=True,
             )
 
+    @override_settings(PUBLIC_PAGE_CACHE_ENABLED=True)
     def test_buildcamp_landing_survives_organic_visit_and_reaches_crm_export(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        warmup = self.client.get(BUILDCAMP_PATH, secure=True)
+        self.assertContains(warmup, "Buildcamp")
         landing = self._land()
         self.assertIn("no-store", landing["Cache-Control"])
         self.assertEqual(landing.cookies["asl_gclid"].value, CLICK_ID)

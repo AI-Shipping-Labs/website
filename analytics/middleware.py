@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 
-from accounts.services.signup_gclid import capture_landing_gclid
+from accounts.services.signup_gclid import capture_landing_gclid, landing_gclid
 from analytics.bots import is_bot
 from analytics.consent import analytics_consent_granted
 from analytics.course_experiment import aihero_control_signup_campaign
@@ -249,7 +249,8 @@ class CampaignTrackingMiddleware:
         # (skipped because POST != GET) still has access to UTM cookies.
         set_current_request(request)
         try:
-            return capture_landing_gclid(request, self._dispatch(request))
+            gclid = landing_gclid(request)
+            return capture_landing_gclid(request, self._dispatch(request), gclid)
         finally:
             clear_current_request()
 

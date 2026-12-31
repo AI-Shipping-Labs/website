@@ -6,9 +6,10 @@ from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
-from website.middleware import (
+from website.load_shed import (
     AnonymousRequestLoadShedMiddleware,
     _new_anonymous_request_semaphore,
+    _new_course_reserve,
 )
 
 
@@ -22,7 +23,7 @@ class AnonymousRequestLoadShedTest(SimpleTestCase):
         return request
 
     def test_capacity_is_derived_from_worker_thread_budget(self):
-        with patch('website.middleware.gunicorn_thread_count', return_value=8):
+        with patch('website.load_shed.gunicorn_thread_count', return_value=8):
             semaphore = _new_anonymous_request_semaphore()
 
         capacity = 0
@@ -74,6 +75,22 @@ class AnonymousRequestLoadShedTest(SimpleTestCase):
         self.assertEqual(response.content, b'catalog response')
         self.assertTrue(semaphore.acquire(blocking=False))
         semaphore.release()
+
+    def test_course_landing_can_use_one_reserved_slot_when_shared_pool_is_full(self):
+        shared = threading.BoundedSemaphore(0)
+        with patch('website.load_shed.gunicorn_thread_count', return_value=4):
+            reserve = _new_course_reserve()
+        with (
+            patch.object(AnonymousRequestLoadShedMiddleware, '_semaphore', shared),
+            patch.object(AnonymousRequestLoadShedMiddleware, '_course_reserve', reserve),
+        ):
+            middleware = AnonymousRequestLoadShedMiddleware(lambda request: HttpResponse('course'))
+            for path in ('/courses/aihero', '/ai-buildcamp'):
+                self.assertEqual(middleware(self._request(path)).content, b'course')
+            self.assertEqual(middleware(self._request('/courses/aihero/home')).status_code, 429)
+            self.assertTrue(reserve.acquire(blocking=False))
+            self.assertEqual(middleware(self._request('/courses/aihero')).status_code, 429)
+            reserve.release()
 
     def test_exception_releases_acquired_slot(self):
         semaphore = threading.BoundedSemaphore(1)

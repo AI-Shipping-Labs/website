@@ -92,10 +92,7 @@ class RecipientTokenSafeLogger(Logger):
 
     def atoms(self, resp, req, environ, request_time):  # type: ignore[no-untyped-def]
         values = super().atoms(resp, req, environ, request_time)
-        values['h'] = client_network_for_logging(
-            environ.get('REMOTE_ADDR', ''),
-            environ.get('HTTP_X_FORWARDED_FOR', ''),
-        )
+        values['h'] = client_network_for_logging(environ)
         values['q'] = redact_query_string(values.get('q', ''))
         values['a'] = _single_line(values.get('a', ''))
         if is_token_bearing_path(environ.get('PATH_INFO')):

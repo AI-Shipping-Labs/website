@@ -300,7 +300,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # AuthenticationMiddleware must run first so only real signed-in users
     # bypass the anonymous cap; HealthCheckMiddleware short-circuits /ping.
-    'website.middleware.AnonymousRequestLoadShedMiddleware',
+    'website.load_shed.AnonymousRequestLoadShedMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',

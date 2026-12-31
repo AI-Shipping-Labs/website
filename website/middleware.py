@@ -1,7 +1,6 @@
 """Server-level middleware that runs before host validation."""
 
 import re
-import threading
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -9,7 +8,6 @@ from django.http import HttpResponse, HttpResponsePermanentRedirect
 from django.http.request import split_domain_port
 from django.utils.cache import patch_vary_headers
 
-from scripts.gunicorn_runtime import gunicorn_thread_count
 from website.search_indexing import (
     NOINDEX_ROBOTS_DIRECTIVE,
     request_indexing_disabled,
@@ -190,55 +188,6 @@ class HealthCheckMiddleware:
                 content_type='text/plain',
             )
         return self.get_response(request)
-
-
-def _new_anonymous_request_semaphore():
-    """Limit anonymous work to half of this worker's configured threads."""
-    return threading.BoundedSemaphore(
-        max(1, gunicorn_thread_count() // 2),
-    )
-
-
-class AnonymousRequestLoadShedMiddleware:
-    """Reserve part of each worker's request slots for operational traffic.
-
-    Saturated anonymous bursts get ``429`` (not ``503``): this is client-side
-    backpressure, not a server failure, so it must not page
-    ``UF_app_5xx_any``. ``Retry-After: 1`` + ``no-store`` keep well-behaved
-    crawlers retrying without caching the rejection.
-    """
-
-    EXEMPT_PREFIXES = ('/studio/', '/admin/', '/api/webhooks/')
-    _semaphore = _new_anonymous_request_semaphore()
-
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        path = request.path_info
-        user = getattr(request, 'user', None)
-        bypass = (
-            request.method not in ('GET', 'HEAD')
-            or getattr(user, 'is_authenticated', False)
-            or path == HealthCheckMiddleware.PATH
-            or path == '/api/ses-events'
-            or path.startswith(self.EXEMPT_PREFIXES)
-        )
-        if bypass:
-            return self.get_response(request)
-        if not self._semaphore.acquire(blocking=False):
-            response = HttpResponse(
-                'Temporarily busy. Retry shortly.\n',
-                status=429,
-                content_type='text/plain; charset=utf-8',
-            )
-            response['Retry-After'] = '1'
-            response['Cache-Control'] = 'no-store'
-            return response
-        try:
-            return self.get_response(request)
-        finally:
-            self._semaphore.release()
 
 
 def _production_canonical_redirect_config():

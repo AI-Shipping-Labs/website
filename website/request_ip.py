@@ -2,9 +2,10 @@
 
 import ipaddress
 
-# Production is behind one Traefik proxy hop. The proxy appends the observed
-# source to X-Forwarded-For; anything to its left is untrusted client input.
+# Traefik appends the observed peer to X-Forwarded-For. On the production
+# CloudFront path that peer is an edge address.
 TRUSTED_PROXY_HOPS = 1
+PRODUCTION_EDGE_HOSTS = {'aishippinglabs.com', 'www.aishippinglabs.com'}
 
 
 def _valid_ip(value):
@@ -15,20 +16,37 @@ def _valid_ip(value):
 
 
 def client_ip_from_request(request):
-    """Resolve the trusted proxy's client without trusting prepended XFF hops."""
+    """Resolve the viewer on production or the observed peer on other paths."""
+    return client_ip_from_environ(request.META)
+
+
+def _cloudfront_viewer(environ):
+    # These public hosts reach Gunicorn through the Traefik router that checks
+    # the origin secret. CloudFront inserts that secret and overwrites the
+    # viewer header. Dev and direct connections retain the one-hop policy.
+    host = environ.get('HTTP_HOST', '').lower()
+    if host not in PRODUCTION_EDGE_HOSTS or not environ.get('HTTP_X_ORIGIN_VERIFY'):
+        return ''
+    return _valid_ip(environ.get('HTTP_X_AISL_VIEWER_IP'))
+
+
+def client_ip_from_environ(environ):
     return client_ip_from_addresses(
-        request.META.get('REMOTE_ADDR'),
-        request.META.get('HTTP_X_FORWARDED_FOR', ''),
+        environ.get('REMOTE_ADDR'),
+        environ.get('HTTP_X_FORWARDED_FOR', ''),
+        viewer=_cloudfront_viewer(environ),
     )
 
 
-def client_ip_from_addresses(remote_address, forwarded_for=''):
+def client_ip_from_addresses(remote_address, forwarded_for='', *, viewer=''):
     """Resolve one trusted proxy hop from a remote address and forwarded list."""
     remote = _valid_ip(remote_address)
     if not remote:
         return ''
     parsed_remote = ipaddress.ip_address(remote)
     if parsed_remote.is_private or parsed_remote.is_loopback:
+        if viewer:
+            return viewer
         forwarded = str(forwarded_for or '').split(',')
         if len(forwarded) >= TRUSTED_PROXY_HOPS:
             # Do not search leftward when the trusted position is malformed:
@@ -38,9 +56,9 @@ def client_ip_from_addresses(remote_address, forwarded_for=''):
     return remote
 
 
-def client_network_for_logging(remote_address, forwarded_for=''):
+def client_network_for_logging(environ):
     """Return a coarse IPv4 /24 or IPv6 /64 for request logs, never a raw IP."""
-    address = client_ip_from_addresses(remote_address, forwarded_for)
+    address = client_ip_from_environ(environ)
     if not address:
         return 'unknown'
     parsed_address = ipaddress.ip_address(address)

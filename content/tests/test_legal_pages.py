@@ -122,7 +122,7 @@ class PrivacyContentTests(TestCase):
     def test_contains_last_updated_stamp(self):
         self.assertContains(
             self.response,
-            '<p class="text-sm text-muted-foreground">Last updated: December 26, 2026</p>',
+            '<p class="text-sm text-muted-foreground">Last updated: December 31, 2026</p>',
             html=True,
         )
 

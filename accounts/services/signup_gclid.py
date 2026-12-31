@@ -27,16 +27,21 @@ def _valid_cookie_click(request, now):
     return gclid, timestamp
 
 
-def capture_landing_gclid(request, response):
+def landing_gclid(request):
+    """Read the click before public views normalize their query parameters."""
+    if request.method == "GET":
+        clicks = request.GET.getlist("gclid")
+        if clicks and _GCLID_VALUE.fullmatch(clicks[0]):
+            return clicks[0]
+    return ""
+
+
+def capture_landing_gclid(request, response, gclid):
     """Record a click once in host-only cookies on a successful HTML landing."""
-    if request.method != "GET" or response.status_code != 200:
+    if not gclid or response.status_code != 200:
         return response
     if not response.get("Content-Type", "").lower().startswith("text/html"):
         return response
-    clicks = request.GET.getlist("gclid")
-    if not clicks or not _GCLID_VALUE.fullmatch(clicks[0]):
-        return response
-    gclid = clicks[0]
     # Even a repeat click must stay out of shared caches so a visitor
     # arriving at the same URL can still get their own cookies.
     add_never_cache_headers(response)

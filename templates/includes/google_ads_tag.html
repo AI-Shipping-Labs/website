@@ -1,0 +1,45 @@
+<template id="asl-google-ads-tag">
+  <script>
+    window.dataLayer = [];
+    function gtag() { window.dataLayer.push(arguments); }
+
+    var landing = new URL('https://aishippinglabs.com/');
+    var click = document.querySelector('meta[name="asl-google-click"]').content;
+    if (click) {
+      landing.searchParams.set('gclid', click);
+    }
+
+    gtag('consent', 'default', {
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      analytics_storage: 'denied'
+    });
+    gtag('js', new Date());
+    gtag('config', '{{ tag_id|escapejs }}', {
+      allow_ad_personalization_signals: false,
+      page_location: landing.href,
+      page_referrer: '',
+      send_page_view: false
+    });
+  </script>
+  <script async referrerpolicy="no-referrer"
+          src="https://www.googletagmanager.com/gtag/js?id={{ tag_id }}"></script>
+</template>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // Give Ads an opaque document so it cannot inspect ASL forms, URLs or GA4 events.
+    var click = new URLSearchParams(window.location.search).get('gclid') || '';
+    if (click.length > 256 || /[^A-Za-z0-9_-]/.test(click)) {
+      click = '';
+    }
+    var tag = document.getElementById('asl-google-ads-tag');
+    var markup = '<meta name="asl-google-click" content="' + click + '">' + tag.innerHTML;
+    var frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.referrerPolicy = 'no-referrer';
+    frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(markup);
+    document.body.appendChild(frame);
+  });
+</script>

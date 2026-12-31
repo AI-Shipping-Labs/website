@@ -592,6 +592,7 @@ def _post_privacy_slack(channel_id, event, email, old_user_id):
 
 
 def _account_profile(user):
+    click = getattr(user, "signup_google_click", None)
     return {
         "email": user.email,
         "first_name": user.first_name,
@@ -607,6 +608,8 @@ def _account_profile(user):
         "signup_utm_campaign": user.signup_utm_campaign,
         "signup_utm_content": user.signup_utm_content,
         "signup_utm_term": user.signup_utm_term,
+        "signup_gclid": getattr(click, "signup_gclid", ""),
+        "signup_gclid_ts": _plain(getattr(click, "signup_gclid_ts", None)),
         "account_activated": user.account_activated,
         "import_source": user.import_source,
         "imported_at": _plain(user.imported_at),

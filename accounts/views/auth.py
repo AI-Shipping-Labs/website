@@ -38,6 +38,7 @@ from accounts.services.auth_throttle import (
 )
 from accounts.services.email_resolution import resolve_user_by_email
 from accounts.services.free_welcome import is_aihero_signup, send_free_welcome_email
+from accounts.services.signup_gclid import remember_signup_gclid
 from accounts.services.user_creation import create_user_conflict_safe
 from accounts.services.verification import resolve_unverified_ttl_days
 from accounts.utils.tokens import (
@@ -377,6 +378,7 @@ def _register_email_user(request, email, password, verification_expires_at, next
             signed_up_for_aihero=is_aihero_signup(next_url),
         )
         if created:
+            remember_signup_gclid(request, user)
             remember_signup(request, user)
     return user, created
 

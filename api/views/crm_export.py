@@ -193,6 +193,8 @@ _MEMBER_EXAMPLE = {
     "tier": {"slug": "main", "level": 20, "source": "override"},
     "tags": ["early-adopter"],
     "signup_source": "signup",
+    "signup_gclid": "test-2026-06-25",
+    "signup_gclid_ts": "2026-06-25T09:30:00+00:00",
     "account_activated": True,
     "account_lifecycle": "full_account",
     "crm_record": {
@@ -259,6 +261,7 @@ def _base_queryset():
             "membership__tier",
             "membership__pending_tier",
             "attribution",
+            "signup_google_click",
         )
         .prefetch_related(
             "plans",
@@ -421,6 +424,9 @@ def _serialize_member(
 
     crm_record = getattr(user, "crm_record", None)
     payload["crm_record"] = serialize_crm_record_full(crm_record)
+    click = getattr(user, "signup_google_click", None)
+    payload["signup_gclid"] = getattr(click, "signup_gclid", "")
+    payload["signup_gclid_ts"] = isoformat_or_none(getattr(click, "signup_gclid_ts", None))
 
     payload["notes"] = [serialize_interview_note(n) for n in notes_by_member.get(user.id, [])]
 

@@ -527,6 +527,7 @@ def _strategy_member_extra(
 # related model carrying a concrete ``key_hash`` field.
 _SPECIAL_STRATEGIES = {
     ("accounts.MemberAPIKey", "user"): _strategy_member_api_key,
+    ("accounts.SignupGoogleClick", "user"): _strategy_reader_profile,
     ("accounts.Token", "user"): _strategy_operator_token,
     ("cb_api.APIKey", "user"): _strategy_package_api_key,
     ("payments.Membership", "user"): _strategy_membership,

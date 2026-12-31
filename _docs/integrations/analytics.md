@@ -287,3 +287,37 @@ Production records no pageviews while `GOOGLE_ANALYTICS_ID` stays blank.
 - After changing the measurement ID, verify in GA4 Realtime or
   DebugView that `signup_start` and `sign_up` arrive with the documented
   parameters before relying on the reports.
+
+## GOOGLE_ADS_TAG_ID
+
+Set this Studio Analytics field to the `AW-` or `GT-` tag ID issued by the
+dedicated Buildcamp Google Ads account. The tag is off by default. After
+configuration, use a browser session that has allowed analytics to fetch
+`/courses/ai-buildcamp`, `/courses/aihero`, and the AI Hero registration page.
+Confirm that the issued ID appears in one Google Ads loader in each response.
+The loader runs only on `aishippinglabs.com`, in a sandboxed document that
+receives the current click ID and cannot access the parent page or GA4 data layer.
+Advertising user data, ad storage, and personalization are denied.
+Verify the issued tag's browser network requests before campaign traffic.
+Use synthetic query parameters and confirm they are absent from Ads requests
+except for `gclid`. Set the field to `off` if those requests contain other data
+from the visit URL or registration page.
+
+Click capture is first-party and independent of the loader. A landing with a
+valid `gclid` stores the click and its Unix timestamp for 90 days. The staff CRM
+export exposes the captured signup fields as `signup_gclid` and
+`signup_gclid_ts`. Setting the Google Ads tag field to `off` removes the loader
+without removing the local click fields or affecting registration.
+
+## GOOGLE_ADS_AI_HERO_REGISTRATION_ACTION_ID
+
+Optional Studio field for the account-issued action ID for `AI Hero registration`.
+The site has no registration conversion sender in this release.
+
+## GOOGLE_ADS_BUILDCAMP_PAID_ENROLMENT_ACTION_ID
+
+Optional Studio field for the account-issued action ID for
+`Buildcamp paid enrolment`. The site has no Data Manager connection, import
+job, or import ledger in this release. Enhanced conversions and the import
+require a separately recorded verification of the served privacy policy
+from issue #2196.

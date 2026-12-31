@@ -26,10 +26,12 @@ import logging
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from django.db import transaction
 
 from accounts.return_context import sanitize_verification_return_path
 from accounts.services.email_resolution import resolve_user_by_email
 from accounts.services.free_welcome import is_aihero_signup
+from accounts.services.signup_gclid import remember_signup_gclid
 from website.request_ip import client_ip_from_request
 
 logger = logging.getLogger(__name__)
@@ -51,10 +53,13 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     duplicate user be created for an aliased email.
     """
 
+    @transaction.atomic
     def save_user(self, request, sociallogin, form=None):
         next_url = sanitize_verification_return_path(sociallogin.get_redirect_url(request), request=request)
         sociallogin.user.signed_up_for_aihero = is_aihero_signup(next_url)
-        return super().save_user(request, sociallogin, form=form)
+        user = super().save_user(request, sociallogin, form=form)
+        remember_signup_gclid(request, user)
+        return user
 
     def pre_social_login(self, request, sociallogin):
         # A login that already maps to a user (e.g. a SocialAccount repointed to

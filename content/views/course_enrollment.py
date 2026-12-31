@@ -2,9 +2,11 @@
 
 from django import forms
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
+from accounts.services.signup_gclid import remember_signup_gclid
 from content.access import can_access
 from content.models import Course
 from content.models.aihero_qualification import PROJECT_MAX_LENGTH, CallConsent, Payer
@@ -73,6 +75,7 @@ def enroll_course(request, slug):
     if not can_access(user, course) or (slug == AI_HERO_SLUG and not user.email_verified):
         return redirect(course.get_absolute_url())
 
+    form = None
     if asks_qualification(course, user):
         form = AiHeroQualificationForm(request.POST)
         if not form.is_valid():
@@ -81,9 +84,13 @@ def enroll_course(request, slug):
 
             video_variant = slug == AI_HERO_SLUG and request.GET.get('utm_campaign') == AIHERO_VIDEO_CAMPAIGN
             return course_detail(request, slug, bound_qualification_form=form, video_variant=video_variant)
-        _, created = enroll_with_qualification(user, course, form.cleaned_data)
-    else:
-        _, created = ensure_enrollment(user, course)
+    with transaction.atomic():
+        if form is None:
+            _, created = ensure_enrollment(user, course)
+        else:
+            _, created = enroll_with_qualification(user, course, form.cleaned_data)
+        if created and slug == AI_HERO_SLUG:
+            remember_signup_gclid(request, user)
     return _enrollment_success(request, course, created)
 
 

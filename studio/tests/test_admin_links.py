@@ -137,9 +137,11 @@ ALLOWED_RUNTIME_LINES = {
         "- the request is for /studio/... or /admin/... (banner is public-only).",
         "if path.startswith('/studio/') or path.startswith('/admin/'):",
     },
+    "website/load_shed.py": {
+        "EXEMPT_PREFIXES = ('/studio/', '/admin/', '/api/webhooks/')",
+    },
     "website/middleware.py": {
         "'/admin/',",
-        "EXEMPT_PREFIXES = ('/studio/', '/admin/', '/api/webhooks/')",
     },
     "website/urls.py": {
         "path('admin/', admin.site.urls),",

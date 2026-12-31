@@ -177,6 +177,10 @@
   </script>
   {% endif %}
 
+  {% if google_ads_tag_id and not draft_preview %}
+  {% include "includes/google_ads_tag.html" with tag_id=google_ads_tag_id only %}
+  {% endif %}
+
   <!-- Structured Data -->
   {% block structured_data %}{% structured_data %}{% endblock %}
 

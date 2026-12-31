@@ -75,6 +75,9 @@ _GROUP_ORDER = (
 _KEY_ORDER = {
     "analytics": (
         "GOOGLE_ANALYTICS_ID",
+        "GOOGLE_ADS_TAG_ID",
+        "GOOGLE_ADS_AI_HERO_REGISTRATION_ACTION_ID",
+        "GOOGLE_ADS_BUILDCAMP_PAID_ENROLMENT_ACTION_ID",
         "USER_ACTIVITY_RETENTION_DAYS",
         "META_CONVERSIONS_ENABLED",
         "META_CONVERSIONS_MODE",
@@ -1735,6 +1738,39 @@ GOOGLE_ANALYTICS_ID = declare(
     secret=False,
     optional=True,
     docs_url="_docs/integrations/analytics.md#google_analytics_id",
+)
+GOOGLE_ADS_TAG_ID = declare(
+    key="GOOGLE_ADS_TAG_ID",
+    group="analytics",
+    label="Google Ads Tag ID",
+    description="Google tag ID (AW or GT) from the dedicated Buildcamp test Google Ads account. Set to off to disable the loader.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/analytics.md#google_ads_tag_id",
+)
+GOOGLE_ADS_AI_HERO_REGISTRATION_ACTION_ID = declare(
+    key="GOOGLE_ADS_AI_HERO_REGISTRATION_ACTION_ID",
+    group="analytics",
+    label="Google Ads AI Hero Registration Action ID",
+    description="ID assigned to AI Hero registration in the Buildcamp test Google Ads account. Reserved for the registration conversion.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/analytics.md#google_ads_ai_hero_registration_action_id",
+)
+GOOGLE_ADS_BUILDCAMP_PAID_ENROLMENT_ACTION_ID = declare(
+    key="GOOGLE_ADS_BUILDCAMP_PAID_ENROLMENT_ACTION_ID",
+    group="analytics",
+    label="Google Ads Buildcamp Paid Enrolment Action ID",
+    description="ID assigned to Buildcamp paid enrolment in the Buildcamp test Google Ads account. Reserved for the Data Manager import.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/analytics.md#google_ads_buildcamp_paid_enrolment_action_id",
 )
 USER_ACTIVITY_RETENTION_DAYS = declare(
     key="USER_ACTIVITY_RETENTION_DAYS",

@@ -4,5 +4,6 @@ from .email_change_request import *
 from .import_batch import *
 from .member_api_key import *
 from .privacy import *
+from .signup_google_click import *
 from .token import *
 from .user import *

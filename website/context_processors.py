@@ -17,6 +17,7 @@ from content.nav_availability import (
     has_published_topics_for_nav,
 )
 from integrations.config import get_config, site_base_url
+from integrations.google_ads_tag import google_ads_tag_id
 from integrations.middleware import get_announcement_banner
 from payments.models import Membership
 from website.search_indexing import (
@@ -456,6 +457,7 @@ def site_context(request):
         'search_canonical_disabled': dev_serving_disabled(request),
         'stripe_customer_portal_url': get_config('STRIPE_CUSTOMER_PORTAL_URL', ''),
         'google_analytics_id': google_analytics_id,
+        'google_ads_tag_id': google_ads_tag_id(request, consent_granted),
         'analytics_consent_state': consent_state,
         # Cacheable sessionless HTML omits per-visitor consent tokens. The
         # consent UI fetches a private token after load; other pages keep

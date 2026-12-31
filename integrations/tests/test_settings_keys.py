@@ -70,6 +70,7 @@ def _project_email_cleanup(groups):
         if group["name"] == "relay":
             _project_relay_group(group)
         if group["name"] == "analytics":
+            _project_google_ads_settings(group)
             _project_meta_settings(group)
         if group["name"] == "slack":
             _project_slack_group(group)
@@ -81,6 +82,26 @@ def _project_email_cleanup(groups):
             _project_stripe_group(group)
         _project_email_descriptions(group)
     return groups
+
+
+def _project_google_ads_settings(group):
+    expected = (
+        ("GOOGLE_ADS_TAG_ID",
+         "Google tag ID (AW or GT) from the dedicated Buildcamp test Google Ads account. Set to off to disable the loader."),
+        ("GOOGLE_ADS_AI_HERO_REGISTRATION_ACTION_ID",
+         "ID assigned to AI Hero registration in the Buildcamp test Google Ads account. "
+         "Reserved for the registration conversion."),
+        ("GOOGLE_ADS_BUILDCAMP_PAID_ENROLMENT_ACTION_ID",
+         "ID assigned to Buildcamp paid enrolment in the Buildcamp test Google Ads account. "
+         "Reserved for the Data Manager import."),
+    )
+    keys = group["keys"]
+    start = next(index for index, key in enumerate(keys) if key["key"] == "GOOGLE_ANALYTICS_ID") + 1
+    for offset, (key, description) in enumerate(expected):
+        keys.insert(start + offset, {
+            "key": key, "is_secret": False, "optional": True, "default": "",
+            "docs_url": f"_docs/integrations/analytics.md#{key.lower()}", "description": description,
+        })
 
 
 def _project_meta_settings(group):
@@ -344,7 +365,7 @@ class DonorInventoryEquivalenceTest(SimpleTestCase):
 
     def test_group_and_key_counts(self):
         self.assertEqual(len(INTEGRATION_GROUPS), 21)
-        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 198)
+        self.assertEqual(sum(len(group["keys"]) for group in INTEGRATION_GROUPS), 201)
 
 
 class DeclarationIdempotenceTest(SimpleTestCase):

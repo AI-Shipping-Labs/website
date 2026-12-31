@@ -8,7 +8,7 @@ issue #368.
 from django.shortcuts import render
 
 LAST_UPDATED = 'July 15, 2026'
-PRIVACY_LAST_UPDATED = 'December 26, 2026'
+PRIVACY_LAST_UPDATED = 'December 31, 2026'
 LAST_UPDATED_DE = '27. April 2026'
 
 

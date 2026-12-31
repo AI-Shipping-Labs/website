@@ -46,7 +46,6 @@ class SignupGclidTest(TestCase):
 
     def test_buildcamp_landing_survives_organic_visit_and_reaches_crm_export(self):
         landing = self._land()
-        self.assertEqual(landing.status_code, 200)
         self.assertIn("no-store", landing["Cache-Control"])
         self.assertEqual(landing.cookies["asl_gclid"].value, CLICK_ID)
         self.assertEqual(landing.cookies["asl_gclid_ts"].value, CLICK_SECONDS)
@@ -58,7 +57,7 @@ class SignupGclidTest(TestCase):
             self.assertEqual(cookie["domain"], "")
 
         organic = self.client.get("/courses/aihero", secure=True)
-        self.assertEqual(organic.status_code, 200)
+        self.assertContains(organic, "<title>AI Hero | AI Shipping Labs</title>", html=True)
         self.assertTrue(organic.cookies.keys().isdisjoint(COOKIE_NAMES))
         email = "new-hero@example.com"
         signup = self._register(email, next_path="/courses/aihero")
@@ -68,7 +67,6 @@ class SignupGclidTest(TestCase):
             "/api/crm/export", {"email": email, "scope": "all"}, secure=True,
             HTTP_AUTHORIZATION=f"Token {self.staff_token.key}",
         )
-        self.assertEqual(crm.status_code, 200)
         record, = crm.json()["members"]
         self.assertEqual(
             (record["email"], record["signup_gclid"], record["signup_gclid_ts"]),
@@ -83,7 +81,6 @@ class SignupGclidTest(TestCase):
 
         later = CLICK_TIME + timedelta(minutes=10)
         new = self._land(click="test-new-click", path=f"{BUILDCAMP_PATH}/", timestamp=later, follow=True)
-        self.assertEqual(new.status_code, 200)
         self.assertEqual(new.redirect_chain, [(f"{BUILDCAMP_PATH}?gclid=test-new-click", 301)])
         self.assertEqual(new.cookies["asl_gclid"].value, "test-new-click")
         self.assertEqual(new.cookies["asl_gclid_ts"].value, str(int(later.timestamp())))

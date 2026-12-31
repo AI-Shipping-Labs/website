@@ -35,9 +35,9 @@ class GoogleAdsTagTest(TestCase):
         for path in REQUIRED_PAGES:
             with self.subTest(path=path):
                 response = self.client.get(path, secure=True, HTTP_HOST=PROD_HOST, follow=True)
-                self.assertEqual(response.status_code, 200)
                 head = response.content.split(b"</head>", 1)[0].decode()
-                self.assertEqual(head.count(LOADER), 1)
+                self.assertContains(response, LOADER, count=1)
+                self.assertIn(LOADER, head)
                 self.assertIn(f"gtag('config', '{escapejs(TEST_TAG)}'", head)
 
     @override_settings(GOOGLE_ADS_TAG_ID=TEST_TAG)

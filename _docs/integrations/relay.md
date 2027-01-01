@@ -220,6 +220,11 @@ A send paused at Relay never times out, and a Relay-reported `failed` or
 `cancelled` is raised immediately. Attention clears by itself when Relay reports
 all keys `sent` or `sent_count` rises.
 
+A partly sent campaign with pending recipients also raises a `stuck partial
+send` alert after this timeout. Recipients in monitored waves that are not
+released yet are waiting for an operator and do not count. Releasing a wave
+restarts the clock.
+
 The watchdog sends one attention alert per stalled Relay key and retries on the
 next run if no route accepted it. Relay failure alerts post to the staff Slack
 channel first, so they still arrive while Relay itself is failing; the email to

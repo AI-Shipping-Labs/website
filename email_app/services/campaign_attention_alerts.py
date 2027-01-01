@@ -174,9 +174,14 @@ def _stuck_partial_candidates():
                 "deliveries",
                 filter=Q(deliveries__state=CampaignDelivery.State.SENT),
             ),
+            # Unreleased waves wait for an operator, so they are not stuck.
             pending_deliveries=Count(
                 "deliveries",
-                filter=Q(deliveries__state=CampaignDelivery.State.PENDING),
+                filter=Q(deliveries__state=CampaignDelivery.State.PENDING)
+                & (
+                    Q(deliveries__wave__isnull=True)
+                    | Q(deliveries__wave__released_at__isnull=False)
+                ),
             ),
             latest_sent_at=Max(
                 "deliveries__updated_at",

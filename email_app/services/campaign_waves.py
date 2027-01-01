@@ -264,6 +264,11 @@ def release_initial_wave(wave, *, actor_id=None, source, now=None):
     wave.released_at = now
     wave.released_by_id = actor_id
     wave.save(update_fields=["state", "released_at", "released_by"])
+    # A release is a new send: its stall clock and alerts start over.
+    EmailCampaign.objects.filter(pk=wave.campaign_id).update(
+        relay_campaign_progress_at=now,
+        relay_campaign_attention_alerted_at=None,
+    )
     return _schedule_wave(wave, source=source, now=now)
 
 

@@ -6,7 +6,8 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.utils import timezone
 
-from email_app.models import CampaignDelivery, EmailCampaign
+from email_app.models import CampaignDelivery, CampaignWave, EmailCampaign
+from email_app.services.campaign_waves import release_initial_wave
 from email_app.tasks.relay_campaign_watchdog import (
     DEFAULT_STALL_TIMEOUT_MINUTES,
     run_relay_campaign_watchdog,
@@ -178,6 +179,68 @@ class CampaignAttentionAlertsTest(TierSetupMixin, TestCase):
 
         self.assertEqual(result, {"checked": 0, "failed": 0})
         mock_mail.assert_not_called()
+
+    def test_stuck_partial_ignores_unreleased_waves_until_released(self):
+        stale = timezone.now() - timedelta(minutes=DEFAULT_STALL_TIMEOUT_MINUTES + 10)
+        campaign = self._make_campaign(
+            status="sending",
+            relay_campaign_state="sent",
+            audience_verification=EmailCampaign.AUDIENCE_VERIFICATION_UNVERIFIED_ONLY,
+            relay_campaign_progress_at=stale,
+        )
+        pilot = CampaignWave.objects.create(
+            campaign=campaign, number=1, released_at=stale,
+        )
+        followup = CampaignWave.objects.create(campaign=campaign, number=2)
+        waiting_user = create_user_with_membership(
+            email="c45-waiting@example.com", email_verified=False,
+        )
+        for user, wave, state in (
+            (self.user, pilot, CampaignDelivery.State.SENT),
+            (waiting_user, followup, CampaignDelivery.State.PENDING),
+        ):
+            CampaignDelivery.objects.create(
+                campaign=campaign,
+                wave=wave,
+                user=user,
+                recipient_user_pk=user.pk,
+                recipient_email=user.email,
+                state=state,
+            )
+        campaign.deliveries.update(updated_at=stale)
+
+        with (
+            patch(
+                "email_app.services.relay_campaign_alerts.slack_api_enabled",
+                return_value=False,
+            ),
+            patch(
+                "email_app.services.relay_campaign_alerts.send_mail",
+                return_value=1,
+            ) as mock_mail,
+        ):
+            self.assertEqual(
+                run_relay_campaign_watchdog(), {"checked": 0, "failed": 0},
+            )
+            mock_mail.assert_not_called()
+
+            # Releasing restarts the clock, so the queued task gets its time.
+            EmailCampaign.objects.filter(pk=campaign.pk).update(
+                relay_campaign_attention_alerted_at=timezone.now(),
+            )
+            release_initial_wave(followup, source="test")
+            run_relay_campaign_watchdog()
+            mock_mail.assert_not_called()
+
+            # A released wave that never moves is still reported.
+            EmailCampaign.objects.filter(pk=campaign.pk).update(
+                relay_campaign_progress_at=stale,
+            )
+            run_relay_campaign_watchdog()
+
+        # Slack is off, so the alert reaches dev@ and the failure mailbox.
+        self.assertTrue(mock_mail.called)
+        self.assertIn("pending=1", mock_mail.call_args.kwargs["message"])
 
     def test_queue_failure_alert_suppresses_duplicate_needs_attention_alert(self):
         from email_app.services.relay_campaigns import RelayCampaignApiError

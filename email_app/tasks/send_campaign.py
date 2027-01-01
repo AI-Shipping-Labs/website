@@ -80,6 +80,13 @@ def _chunk(items, size):
         yield items[index:index + size]
 
 
+def _record_attention_alerted(campaign):
+    EmailCampaign.objects.filter(
+        pk=campaign.pk,
+        relay_campaign_attention_alerted_at__isnull=True,
+    ).update(relay_campaign_attention_alerted_at=timezone.now())
+
+
 def _queue_native_campaign_batch(
     campaign, delivery_ids, *, wave_id=None, external_key=None,
 ):
@@ -117,7 +124,8 @@ def _queue_native_campaign_batch(
                 retry_native_campaign_delivery(external_key, delivery.pk)
     except Exception as exc:
         record_native_queue_failure(campaign, exc)
-        alert_relay_campaign_failure(campaign, "queue", exc)
+        if alert_relay_campaign_failure(campaign, "queue", exc):
+            _record_attention_alerted(campaign)
         raise
 
     included_ids = set(result.get("included_delivery_ids", []))
@@ -176,11 +184,12 @@ def _alert_legacy_quarantined_campaign_once(campaign_id):
             campaign.save(update_fields=["relay_campaign_error"])
             should_alert = True
     if should_alert:
-        alert_relay_campaign_failure(
+        if alert_relay_campaign_failure(
             campaign,
             "legacy quarantine",
             RelayCampaignApiError(message),
-        )
+        ):
+            _record_attention_alerted(campaign)
     return campaign
 
 
@@ -461,7 +470,8 @@ def send_campaign_batch(
     campaign.relay_campaign_state = "failed"
     campaign.relay_campaign_error = str(error)
     campaign.save(update_fields=["relay_campaign_state", "relay_campaign_error"])
-    alert_relay_campaign_failure(campaign, "queue", error)
+    if alert_relay_campaign_failure(campaign, "queue", error):
+        _record_attention_alerted(campaign)
     raise error
 
 

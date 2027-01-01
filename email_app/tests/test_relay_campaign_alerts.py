@@ -228,3 +228,33 @@ class RelayCampaignAlertTest(TestCase):
             mock_caches.__getitem__.side_effect = RuntimeError("cache down")
             self.assertTrue(self._alert())
         self.assertEqual(mock_post.call_count, 1)
+
+    def test_already_prefixed_error_message_is_not_double_wrapped(self):
+        from email_app.services.relay_campaigns import RelayCampaignApiError
+
+        with (
+            patch(
+                "email_app.services.relay_campaign_alerts.slack_api_enabled",
+                return_value=False,
+            ),
+            patch(
+                "email_app.services.relay_campaign_alerts.send_mail",
+                return_value=1,
+            ) as mock_mail,
+        ):
+            accepted = alert_relay_campaign_failure(
+                self.campaign,
+                "needs_attention",
+                RelayCampaignApiError(
+                    "RelayCampaignApiError: Relay campaign preflight recipient count mismatch"
+                ),
+                bypass_cooldown=True,
+            )
+
+        self.assertTrue(accepted)
+        body = mock_mail.call_args.kwargs["message"]
+        self.assertIn(
+            "Error: RelayCampaignApiError: Relay campaign preflight recipient count mismatch",
+            body,
+        )
+        self.assertNotIn("RelayCampaignApiError: RelayCampaignApiError:", body)

@@ -192,3 +192,86 @@ class RelayContactVerifyResilienceTests(TestCase):
         self.assertTrue(result["relay_queued"])
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.relay_campaign_state, "queued")
+
+    @override_settings(
+        RELAY_BASE_URL="https://relay.test.datatalks.club",
+        RELAY_API_KEY="test-relay-key-123",
+    )
+    @patch("email_app.services.relay_campaigns.requests.Session.request")
+    def test_preflight_allows_relay_side_skipped_above_ten_percent(
+        self, mock_request,
+    ):
+        extra_deliveries = []
+        for idx in range(3, 11):
+            extra_user = User.objects.create_user(
+                email=f"resilience-extra-{idx}@example.com",
+                password="pw",
+                email_verified=True,
+            )
+            extra_deliveries.append(
+                CampaignDelivery.objects.create(
+                    campaign=self.campaign,
+                    user=extra_user,
+                    recipient_user_pk=extra_user.pk,
+                    recipient_email=extra_user.email,
+                    state=CampaignDelivery.State.PENDING,
+                )
+            )
+        all_ids = [self.delivery1.pk, self.delivery2.pk, *[d.pk for d in extra_deliveries]]
+        mock_request.side_effect = [
+            _mock_response(404, {}),  # GET /api/campaigns/{key}
+            _mock_response(200, {"recipient_list": {}}),  # reconcile
+            _mock_response(200, {"recipient_list": {}}),  # bulk-upsert
+            _mock_response(201, {"campaign": {"status": "draft"}}),  # PUT campaign
+            _mock_response(200, {
+                "recipient_count": 7,
+                "skipped_count": 3,
+                "skip_reason_counts": {"suppressed": 2, "global_unsubscribe": 1},
+            }),  # recount (30% skipped, explained)
+            _mock_response(200, {
+                "queued": True,
+                "recipient_count": 7,
+                "skipped_count": 3,
+                "skip_reason_counts": {"suppressed": 2, "global_unsubscribe": 1},
+            }),  # queue
+        ]
+
+        result = send_campaign_batch(
+            self.campaign.pk,
+            delivery_ids=all_ids,
+            external_key="aishl-campaign-test-relay-skipped-30pct",
+            send_delay=0,
+        )
+
+        self.assertTrue(result["relay_queued"])
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.relay_campaign_state, "queued")
+
+    @override_settings(
+        RELAY_BASE_URL="https://relay.test.datatalks.club",
+        RELAY_API_KEY="test-relay-key-123",
+    )
+    @patch("email_app.services.relay_campaigns.requests.Session.request")
+    def test_preflight_still_rejects_silent_drop_with_skipped_recipients(
+        self, mock_request,
+    ):
+        from email_app.services.relay_campaigns import RelayCampaignApiError
+
+        mock_request.side_effect = [
+            _mock_response(404, {}),  # GET /api/campaigns/{key}
+            _mock_response(200, {"recipient_list": {}}),  # reconcile
+            _mock_response(200, {"recipient_list": {}}),  # bulk-upsert
+            _mock_response(201, {"campaign": {"status": "draft"}}),  # PUT campaign
+            _mock_response(200, {"recipient_count": 1, "skipped_count": 0}),  # 1+0 != 2 (silent drop)
+        ]
+
+        with (
+            patch("email_app.tasks.send_campaign.alert_relay_campaign_failure"),
+            self.assertRaisesRegex(RelayCampaignApiError, "preflight recipient count mismatch"),
+        ):
+            send_campaign_batch(
+                self.campaign.pk,
+                delivery_ids=[self.delivery1.pk, self.delivery2.pk],
+                external_key="aishl-campaign-test-silent-drop",
+                send_delay=0,
+            )

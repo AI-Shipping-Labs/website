@@ -102,12 +102,20 @@ def _post_alert_to_slack(campaign, operation, subject, body):
     return False
 
 
+def _format_error_line(error):
+    prefix = f"{type(error).__name__}: "
+    text = str(error)
+    if text.startswith(prefix):
+        return f"Error: {text}"
+    return f"Error: {prefix}{text}"
+
+
 def _deliver_alert(campaign, operation, error, relay_key, *, also_email_dev=False):
     subject = f"AISHL campaign {operation} failed: {campaign.pk}"
     body = (
         f"AISHL campaign {campaign.pk} Relay {operation} failed.\n"
         f"Relay key: {relay_key or campaign.relay_campaign_key or '(not assigned)'}\n"
-        f"Error: {type(error).__name__}: {error}"
+        f"{_format_error_line(error)}"
     )
     slack_ok = _post_alert_to_slack(campaign, operation, subject, body)
     if slack_ok and not also_email_dev:

@@ -178,3 +178,47 @@ class CampaignAttentionAlertsTest(TierSetupMixin, TestCase):
 
         self.assertEqual(result, {"checked": 0, "failed": 0})
         mock_mail.assert_not_called()
+
+    def test_queue_failure_alert_suppresses_duplicate_needs_attention_alert(self):
+        from email_app.services.relay_campaigns import RelayCampaignApiError
+        from email_app.tasks.send_campaign import send_campaign_batch
+
+        campaign = self._make_campaign(
+            status="sending",
+            relay_campaign_state="pending",
+        )
+        delivery = CampaignDelivery.objects.create(
+            campaign=campaign,
+            user=self.user,
+            recipient_user_pk=self.user.pk,
+            recipient_email=self.user.email,
+            state=CampaignDelivery.State.PENDING,
+        )
+
+        with (
+            patch(
+                "email_app.tasks.send_campaign.queue_native_campaign",
+                side_effect=RelayCampaignApiError(
+                    "Relay campaign preflight recipient count mismatch: expected 1, Relay reported 0 recipients and 1 skipped."
+                ),
+            ),
+            patch(
+                "email_app.services.relay_campaign_alerts.slack_api_enabled",
+                return_value=False,
+            ),
+            patch(
+                "email_app.services.relay_campaign_alerts.send_mail",
+                return_value=1,
+            ) as mock_mail,
+        ):
+            with self.assertRaises(RelayCampaignApiError):
+                send_campaign_batch(campaign.pk, delivery_ids=[delivery.pk], send_delay=0)
+
+            watchdog_result = run_relay_campaign_watchdog()
+
+        self.assertEqual(mock_mail.call_count, 1)
+        self.assertEqual(watchdog_result, {"checked": 1, "failed": 0})
+        campaign.refresh_from_db()
+        self.assertEqual(campaign.status, "needs_attention")
+        self.assertEqual(campaign.relay_campaign_state, "failed")
+        self.assertIsNotNone(campaign.relay_campaign_attention_alerted_at)

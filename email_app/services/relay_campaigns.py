@@ -41,6 +41,12 @@ RELAY_CAMPAIGN_RETRYABLE_GET_STATUSES = frozenset({429, 502, 503, 504})
 RELAY_CAMPAIGN_AUDIENCE = "aisl"
 RELAY_CAMPAIGN_CLIENT = "aisl-website"
 RELAY_CAMPAIGN_MEMBER_BATCH_SIZE = 50
+# Eligibility exclusions from Relay's CampaignRecipientSkipReason.
+RELAY_DELIVERY_EXCLUSION_REASONS = frozenset({
+    "suppressed", "unverified", "global_unsubscribe", "audience_unsubscribe",
+    "client_unsubscribe", "hard_bounce", "complaint", "invalid_email", "duplicate",
+    "duplicate_blocked",
+})
 RELAY_TEST_CAMPAIGN_MIN_RECIPIENTS = 200
 RELAY_TEST_CAMPAIGN_MAX_RECIPIENTS = 500
 RELAY_TEST_CAMPAIGN_ALLOWED_DOMAINS = frozenset({
@@ -437,30 +443,70 @@ def _member_batches(members):
         yield members[offset:offset + RELAY_CAMPAIGN_MEMBER_BATCH_SIZE]
 
 
-def validate_native_campaign_recipient_counts(
-    expected_count,
-    recipient_count,
-    skipped_count,
-    *,
-    stage,
-    max_skipped=0,
-):
+def _explained_skip_count(skip_reason_counts, skipped_count):
+    if not isinstance(skip_reason_counts, dict):
+        return 0
+    explained = 0
+    reported = 0
+    for reason, count in skip_reason_counts.items():
+        if type(count) is not int or count < 0:
+            return 0
+        reported += count
+        if reason in RELAY_DELIVERY_EXCLUSION_REASONS:
+            explained += count
+    if reported > skipped_count:
+        return 0
+    return explained
+
+
+def validate_native_campaign_recipient_counts(expected_count, response, *, stage, max_skipped=None):
+    recipient_count = response.get("recipient_count")
+    skipped_count = response.get("skipped_count")
     valid_ints = (
         isinstance(recipient_count, int)
         and not isinstance(recipient_count, bool)
         and isinstance(skipped_count, int)
         and not isinstance(skipped_count, bool)
     )
-    if not valid_ints or skipped_count < 0 or skipped_count > max_skipped:
-        raise RelayCampaignApiError(
-            f"Relay campaign {stage} recipient count mismatch: expected {expected_count}, "
-            f"Relay reported {recipient_count!r} recipients and {skipped_count!r} skipped."
-        )
-    if recipient_count + skipped_count != expected_count or (expected_count > 0 and recipient_count <= 0):
-        raise RelayCampaignApiError(
-            f"Relay campaign {stage} recipient count mismatch: expected {expected_count}, "
-            f"Relay reported {recipient_count!r} recipients and {skipped_count!r} skipped."
-        )
+    if max_skipped is None:
+        max_skipped = max(10, expected_count // 10)
+    if (
+        valid_ints
+        and skipped_count >= 0
+        and recipient_count + skipped_count == expected_count
+        and (expected_count <= 0 or recipient_count > 0)
+        and skipped_count - _explained_skip_count(response.get("skip_reason_counts"), skipped_count) <= max_skipped
+    ):
+        return
+    raise RelayCampaignApiError(
+        f"Relay campaign {stage} recipient count mismatch: expected {expected_count}, "
+        f"Relay reported {recipient_count!r} recipients and {skipped_count!r} skipped."
+    )
+
+
+def _recount_and_queue_native_campaign(key, scope, expected_count, *, session, stage_prefix="", max_skipped=None):
+    recount = _campaign_api_request(
+        "POST", f"/api/campaigns/{key}/recount", payload=scope, session=session,
+    )
+    validate_native_campaign_recipient_counts(
+        expected_count, recount, stage=f"{stage_prefix}preflight", max_skipped=max_skipped,
+    )
+    queued = _campaign_api_request(
+        "POST", f"/api/campaigns/{key}/queue", payload=scope, session=session,
+    )
+    # Older queue responses contain only totals. Carry the preflight breakdown
+    # through to the task validator only when Relay queued the same totals.
+    if (
+        "skip_reason_counts" not in queued
+        and "skip_reason_counts" in recount
+        and queued.get("recipient_count") == recount.get("recipient_count")
+        and queued.get("skipped_count") == recount.get("skipped_count")
+    ):
+        queued["skip_reason_counts"] = recount["skip_reason_counts"]
+    validate_native_campaign_recipient_counts(
+        expected_count, queued, stage=f"{stage_prefix}queue", max_skipped=max_skipped,
+    )
+    return queued
 
 
 def _confirmed_delivery_ids_for_queued_campaign(key, scope, expected_delivery_ids, *, session):
@@ -627,9 +673,6 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
         sync_wave_members(key, scope, list_defaults, members, session)
     else:
         _replace_native_members(list_key, scope, list_defaults, members, session)
-    # Relay owns eligibility. Retain the existing cap for Relay-side skips
-    # and require every member to appear in the recount before queueing.
-    allowed_skipped = max(10, len(included_delivery_ids) // 10)
     campaign_payload = scope | {
         "subject": campaign.subject,
         "preview_text": "",
@@ -659,34 +702,10 @@ def queue_native_campaign(campaign, deliveries, *, external_key=None, session=No
         payload=campaign_payload,
         session=session,
     )
-    recount = _campaign_api_request(
-        "POST",
-        f"/api/campaigns/{key}/recount",
-        payload=scope,
-        session=session,
-    )
-    validate_native_campaign_recipient_counts(
-        len(included_delivery_ids),
-        recount.get("recipient_count"),
-        recount.get("skipped_count"),
-        stage="preflight",
-        max_skipped=allowed_skipped,
-    )
-    queued = _campaign_api_request(
-        "POST",
-        f"/api/campaigns/{key}/queue",
-        payload=scope,
-        session=session,
-    )
-    validate_native_campaign_recipient_counts(
-        len(included_delivery_ids),
-        queued.get("recipient_count"),
-        queued.get("skipped_count"),
-        stage="queue",
-        max_skipped=allowed_skipped,
+    queued = _recount_and_queue_native_campaign(
+        key, scope, len(included_delivery_ids), session=session,
     )
     queued["included_delivery_ids"] = included_delivery_ids
-    queued["allowed_skipped_count"] = allowed_skipped
     return queued
 
 
@@ -854,24 +873,13 @@ def queue_native_test_campaign(campaign, *, campaign_key=None, session=None):
             "metadata": {"website_campaign_id": campaign.pk, "is_test_campaign": True},
         }
         _campaign_api_request("PUT", f"/api/campaigns/{key}", payload=payload, session=session)
-        recount = _campaign_api_request(
-            "POST", f"/api/campaigns/{key}/recount", payload=scope, session=session,
-        )
-        validate_native_campaign_recipient_counts(
-            len(recipients), recount.get("recipient_count"), recount.get("skipped_count"),
-            stage="test preflight",
-        )
-        queued = _campaign_api_request(
-            "POST", f"/api/campaigns/{key}/queue", payload=scope, session=session,
-        )
-        validate_native_campaign_recipient_counts(
-            len(recipients), queued.get("recipient_count"), queued.get("skipped_count"),
-            stage="test queue",
+        queued = _recount_and_queue_native_campaign(
+            key, scope, len(recipients), session=session, stage_prefix="test ", max_skipped=0,
         )
         return {
             "campaign_key": key,
             "recipient_list_key": list_key,
-            "recipient_count": len(recipients),
+            "recipient_count": queued["recipient_count"],
             "domain_counts": plan["domain_counts"],
             "queued": True,
         }

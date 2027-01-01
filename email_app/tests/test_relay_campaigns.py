@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 from django.contrib.auth import get_user_model
 from django.core.cache import caches
 from django.core.management import call_command
-from django.test import TestCase, override_settings, tag
+from django.test import SimpleTestCase, TestCase, override_settings, tag
 from django.urls import reverse
 from django.utils import timezone
 
@@ -19,7 +19,9 @@ from email_app.services.relay_campaigns import (
     _campaign_api_request,
     alert_relay_campaign_failure,
     preview_native_test_campaign,
+    queue_native_campaign,
     queue_native_test_campaign,
+    validate_native_campaign_recipient_counts,
 )
 from email_app.tasks.send_campaign import (
     send_campaign_batch,
@@ -27,6 +29,39 @@ from email_app.tasks.send_campaign import (
 from tests.fixtures import TierSetupMixin, create_user_with_membership
 
 User = get_user_model()
+
+
+@tag("core")
+class RelayCampaignRecipientCountTest(SimpleTestCase):
+    def test_unknown_and_unreported_skips_share_the_legacy_tolerance(self):
+        for explained, unknown in ((266, 205), (265, 206)):
+            with self.subTest(unknown=unknown):
+                response = {
+                    "recipient_count": 1584,
+                    "skipped_count": 472,
+                    "skip_reason_counts": {"suppressed": explained, "unknown": unknown},
+                }
+                with self.assertRaisesRegex(RelayCampaignApiError, "preflight recipient count mismatch"):
+                    validate_native_campaign_recipient_counts(2056, response, stage="preflight")
+
+    def test_explained_skips_do_not_excuse_a_total_mismatch(self):
+        response = {
+            "recipient_count": 1583,
+            "skipped_count": 472,
+            "skip_reason_counts": {"suppressed": 472},
+        }
+        with self.assertRaisesRegex(RelayCampaignApiError, "preflight recipient count mismatch"):
+            validate_native_campaign_recipient_counts(2056, response, stage="preflight")
+
+    def test_missing_breakdown_preserves_legacy_tolerance(self):
+        for expected in (50, 2056):
+            limit = max(10, expected // 10)
+            with self.subTest(expected=expected):
+                response = {"recipient_count": expected - limit, "skipped_count": limit}
+                validate_native_campaign_recipient_counts(expected, response, stage="preflight")
+                response = {"recipient_count": expected - limit - 1, "skipped_count": limit + 1}
+                with self.assertRaisesRegex(RelayCampaignApiError, "preflight recipient count mismatch"):
+                    validate_native_campaign_recipient_counts(expected, response, stage="preflight")
 
 
 @tag("core")
@@ -56,6 +91,48 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
             recipient_email=self.user.email,
             state=CampaignDelivery.State.PENDING,
         )
+
+    @patch("email_app.services.relay_campaigns._native_members")
+    @patch("email_app.services.relay_campaigns._campaign_api_request")
+    def test_campaign_with_472_explained_skips_can_queue(self, mock_request, mock_members):
+        self.campaign.relay_campaign_state = "pending"
+        self.campaign.save(update_fields=["relay_campaign_state"])
+        included_ids = list(range(self.delivery.pk, self.delivery.pk + 2056))
+        mock_members.return_value = ([], included_ids)
+        counts = {"recipient_count": 1584, "skipped_count": 472}
+        recount = counts | {"skip_reason_counts": {
+            "suppressed": 335, "unverified": 65, "audience_unsubscribe": 35,
+            "global_unsubscribe": 31, "hard_bounce": 6,
+        }}
+        for queue_response in ({"queued": True} | counts, {"queued": True} | recount):
+            with self.subTest(queue_reports_reasons="skip_reason_counts" in queue_response):
+                mock_request.side_effect = [None, {}, {}, recount, queue_response]
+                result = send_campaign_batch(self.campaign.pk, delivery_ids=[self.delivery.pk])
+                self.assertTrue(result["relay_queued"])
+                self.assertTrue(mock_request.call_args.args[1].endswith("/queue"))
+                self.delivery.refresh_from_db()
+                self.assertEqual(self.delivery.state, CampaignDelivery.State.DISPATCHING)
+                self.delivery.state = CampaignDelivery.State.PENDING
+                self.delivery.save(update_fields=["state"])
+
+    @patch("email_app.services.relay_campaigns._native_members")
+    @patch("email_app.services.relay_campaigns._campaign_api_request")
+    def test_queue_does_not_inherit_recount_reasons_when_queue_evidence_differs(
+        self, mock_request, mock_members,
+    ):
+        mock_members.return_value = ([], list(range(2056)))
+        recount = {
+            "recipient_count": 1584, "skipped_count": 472,
+            "skip_reason_counts": {"suppressed": 472},
+        }
+        for queued in (
+            {"recipient_count": 1584, "skipped_count": 472, "skip_reason_counts": {"unknown": 472}},
+            {"recipient_count": 1583, "skipped_count": 473},
+        ):
+            with self.subTest(queued=queued):
+                mock_request.side_effect = [None, {}, {}, recount, queued]
+                with self.assertRaisesRegex(RelayCampaignApiError, "queue recipient count mismatch"):
+                    queue_native_campaign(self.campaign, [])
 
     @override_settings(
         RELAY_BASE_URL="https://relay.test.datatalks.club",

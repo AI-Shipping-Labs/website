@@ -109,10 +109,8 @@ def _queue_native_campaign_batch(
         if not result.get("already_queued"):
             validate_native_campaign_recipient_counts(
                 len(result.get("included_delivery_ids", [])),
-                result.get("recipient_count"),
-                result.get("skipped_count"),
+                result,
                 stage="queue",
-                max_skipped=result.get("allowed_skipped_count", 0),
             )
         if result.get("already_queued"):
             for delivery in deliveries.filter(resolution=CampaignDelivery.Resolution.RETRY):

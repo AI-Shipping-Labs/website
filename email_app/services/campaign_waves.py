@@ -14,6 +14,9 @@ FOLLOWUP_WAVE_SIZE = 250
 OBSERVATION_WINDOW = timedelta(hours=24)
 BOUNCE_STOP_PERCENT = 2.0
 COMPLAINT_STOP_COUNT = 1
+WAVE_QUEUE_TIMEOUT_SECONDS = 1800
+WAVE_QUEUE_RETRY_SECONDS = 1860
+_PRE_CREATION_RELAY_STATES = frozenset({"pending", "failed", "timed_out", "cancelled"})
 
 UNRESOLVED_STATES = {
     CampaignDelivery.State.FAILED,
@@ -179,39 +182,57 @@ def _refresh_locked(campaign, *, now):
         campaign.save(update_fields=campaign_updates)
 
 
+def _wave_allows_not_found(campaign_snapshot, wave, current_wave_id):
+    """Allow Relay 404 only for the current wave before Relay accepts its queue."""
+    if campaign_snapshot.relay_campaign_state not in _PRE_CREATION_RELAY_STATES:
+        return False
+    if wave.pk != current_wave_id or wave.relay_campaign_stats is not None:
+        return False
+    return not wave.deliveries.filter(
+        state__in=(CampaignDelivery.State.SENT, CampaignDelivery.State.DISPATCHING),
+    ).exists()
+
+
 def refresh_campaign_waves(campaign_id, *, now=None):
     now = now or timezone.now()
     campaign_snapshot = EmailCampaign.objects.get(pk=campaign_id)
+    current = _current_wave(campaign_snapshot)
+    current_wave_id = None
+    if current is not None:
+        current_wave_id = current.pk
     for wave in campaign_snapshot.waves.filter(released_at__isnull=False).exclude(relay_campaign_key=""):
         from email_app.services.relay_campaigns import get_native_campaign_stats
 
         try:
-            if (
-                campaign_snapshot.relay_campaign_state
-                in {"pending", "failed", "timed_out"}
-                and wave.relay_campaign_stats is None
-                and campaign_snapshot.sent_count == 0
-            ):
+            if _wave_allows_not_found(campaign_snapshot, wave, current_wave_id):
                 wave.relay_campaign_stats = get_native_campaign_stats(
-                    wave.relay_campaign_key, allow_not_found=True
+                    wave.relay_campaign_key, allow_not_found=True,
                 )
                 if wave.relay_campaign_stats is None:
                     return campaign_snapshot
             else:
                 wave.relay_campaign_stats = get_native_campaign_stats(
-                    wave.relay_campaign_key
+                    wave.relay_campaign_key,
                 )
             wave.relay_stats_synced_at = now
             wave.save(update_fields=["relay_campaign_stats", "relay_stats_synced_at"])
         except Exception as exc:
-            if not campaign_snapshot.in_relay_attention:
+            if (
+                not campaign_snapshot.in_relay_attention
+                and campaign_snapshot.relay_campaign_state != "failed"
+            ):
                 campaign_snapshot.relay_campaign_error = (
                     f"Relay wave stats refresh failed: {type(exc).__name__}: {exc}"
                 )[:2000]
                 campaign_snapshot.save(update_fields=["relay_campaign_error"])
             from email_app.services.relay_campaigns import alert_relay_campaign_failure
 
-            alert_relay_campaign_failure(campaign_snapshot, "wave stats refresh", exc)
+            alert_relay_campaign_failure(
+                campaign_snapshot,
+                "wave stats refresh",
+                exc,
+                relay_key=wave.relay_campaign_key,
+            )
             raise
     with transaction.atomic():
         campaign = EmailCampaign.objects.select_for_update().get(pk=campaign_id)
@@ -252,7 +273,11 @@ def _schedule_wave(wave, *, source, now):
             "campaign_id": wave.campaign_id,
             "delivery_ids": delivery_ids,
             "wave_id": wave.pk,
-            "q_options": {"task_name": task_name},
+            "q_options": {
+                "task_name": task_name,
+                "timeout": WAVE_QUEUE_TIMEOUT_SECONDS,
+                "retry": WAVE_QUEUE_RETRY_SECONDS,
+            },
         },
     )
     return delivery_ids

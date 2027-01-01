@@ -37,6 +37,8 @@ RELAY_CAMPAIGN_TIMEOUT_SECONDS = 30.0
 RELAY_CAMPAIGN_API_USER_AGENT = "aishl-website/1.0"
 RELAY_CAMPAIGN_GET_MAX_RETRIES = 2
 RELAY_CAMPAIGN_GET_BACKOFF_BASE_SECONDS = 0.5
+RELAY_CAMPAIGN_LOCK_TIMEOUT_MAX_RETRIES = 3
+RELAY_CAMPAIGN_LOCK_TIMEOUT_BACKOFF_BASE_SECONDS = 1.0
 RELAY_CAMPAIGN_RETRYABLE_GET_STATUSES = frozenset({429, 502, 503, 504})
 RELAY_CAMPAIGN_AUDIENCE = "aisl"
 RELAY_CAMPAIGN_CLIENT = "aisl-website"
@@ -323,8 +325,26 @@ def _response_diagnostic_summary(response) -> tuple[bool, str]:
     return is_edge_403, ", ".join(parts)
 
 
+def _is_database_lock_timeout(response) -> bool:
+    """True when Relay returns HTTP 409 database_lock_timeout before any write."""
+    if response.status_code != 409:
+        return False
+    try:
+        data = response.json()
+    except Exception:
+        return False
+    if not isinstance(data, dict):
+        return False
+    error = data.get("error")
+    if not isinstance(error, dict):
+        return False
+    return error.get("code") == "database_lock_timeout"
+
+
 def _is_retryable_campaign_api_response(method: str, response) -> bool:
-    """Retry only idempotent GET calls on transient edge-403 or 429/5xx."""
+    """Retry GET on transient edge-403/429/5xx, and any call on Relay 409 database_lock_timeout."""
+    if _is_database_lock_timeout(response):
+        return True
     if method.upper() != "GET":
         return False
     if response.status_code in RELAY_CAMPAIGN_RETRYABLE_GET_STATUSES:
@@ -337,7 +357,10 @@ def _campaign_api_retry_delay(attempt: int, response) -> float:
     retry_after = headers.get("Retry-After", "") if headers is not None else ""
     if isinstance(retry_after, str) and retry_after.strip().isdigit():
         return min(max(float(retry_after.strip()), 0.1), 5.0)
-    return RELAY_CAMPAIGN_GET_BACKOFF_BASE_SECONDS * (2 ** attempt)
+    base = RELAY_CAMPAIGN_GET_BACKOFF_BASE_SECONDS
+    if _is_database_lock_timeout(response):
+        base = RELAY_CAMPAIGN_LOCK_TIMEOUT_BACKOFF_BASE_SECONDS
+    return base * (2 ** attempt)
 
 
 def _strip_subscription_flags(value):
@@ -383,9 +406,10 @@ def _campaign_api_request(
     if payload is not None:
         headers["Content-Type"] = "application/json"
     client = session or requests.Session()
-    max_attempts = 1
     if method.upper() == "GET":
         max_attempts = 1 + RELAY_CAMPAIGN_GET_MAX_RETRIES
+    else:
+        max_attempts = 1 + RELAY_CAMPAIGN_LOCK_TIMEOUT_MAX_RETRIES
     response = None
     for attempt in range(max_attempts):
         try:

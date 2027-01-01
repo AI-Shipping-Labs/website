@@ -1,14 +1,21 @@
 """Regression coverage for interrupted verification uploads and safe resume."""
 
+import ast
 from datetime import timedelta
-from unittest.mock import ANY, patch
+from unittest.mock import ANY, call, patch
 
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
+from django_q.models import Schedule
 
 from email_app.models import CampaignDelivery, CampaignWave
 from email_app.services.campaign_resume import CampaignResumeConflict, resume_pending_campaign
-from email_app.services.campaign_waves import refresh_campaign_waves
+from email_app.services.campaign_waves import (
+    WAVE_QUEUE_RETRY_SECONDS,
+    WAVE_QUEUE_TIMEOUT_SECONDS,
+    refresh_campaign_waves,
+    release_initial_wave,
+)
 from email_app.services.relay_campaigns import RelayCampaignApiError, queue_native_campaign
 from email_app.services.wave_upload import deadline_members, sync_wave_members
 from email_app.tests.test_campaign_waves_1594 import RepermissionCampaignBase
@@ -108,6 +115,175 @@ class DeadlineWaveTests(RepermissionCampaignBase, TestCase):
         self.assertTrue(lists.call_args.args[1].endswith("/members/bulk-upsert"))
         self.assertTrue(api.call_args_list[1].kwargs["payload"]["allow_unverified"])
         self.assertEqual(api.call_args.args[1], f"/api/campaigns/{self.key}/queue")
+
+
+class MultiWaveStatsRefreshTests(RepermissionCampaignBase, TestCase):
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.campaign = self.make_campaign(
+            status="sending",
+            sent_count=98,
+            relay_campaign_state="pending",
+            audience_snapshotted_at=now,
+        )
+        self.wave1_key = f"aishl-campaign-{self.campaign.pk}-wave-1"
+        self.wave2_key = f"aishl-campaign-{self.campaign.pk}-wave-2"
+        self.campaign.relay_campaign_key = self.wave1_key
+        self.campaign.relay_campaign_keys = [self.wave1_key, self.wave2_key]
+        self.campaign.save()
+        self.wave1_stats = {
+            "status": "sent",
+            "sent_count": 98,
+            "bounce_count": 0,
+            "complaint_count": 0,
+        }
+        self.wave1 = CampaignWave.objects.create(
+            campaign=self.campaign,
+            number=1,
+            state=CampaignWave.State.COMPLETE,
+            released_at=now - timedelta(hours=25),
+            completed_at=now - timedelta(minutes=5),
+            relay_campaign_key=self.wave1_key,
+            relay_campaign_stats=self.wave1_stats,
+        )
+        self.wave2 = CampaignWave.objects.create(
+            campaign=self.campaign,
+            number=2,
+            state=CampaignWave.State.SENDING,
+            released_at=now - timedelta(minutes=2),
+            relay_campaign_key=self.wave2_key,
+            relay_campaign_stats=None,
+        )
+        u1 = self.make_user("w1-sent")
+        u2 = self.make_user("w2-pending")
+        self.d1 = CampaignDelivery.objects.create(
+            campaign=self.campaign,
+            wave=self.wave1,
+            user=u1,
+            recipient_email=u1.email,
+            recipient_user_pk=u1.pk,
+            state=CampaignDelivery.State.SENT,
+        )
+        self.d2 = CampaignDelivery.objects.create(
+            campaign=self.campaign,
+            wave=self.wave2,
+            user=u2,
+            recipient_email=u2.email,
+            recipient_user_pk=u2.pk,
+            state=CampaignDelivery.State.PENDING,
+        )
+
+    @patch("email_app.services.relay_campaigns.alert_relay_campaign_failure")
+    @patch("email_app.services.relay_campaigns.get_native_campaign_stats")
+    def test_pending_wave2_missing_in_relay_does_not_fail_when_wave1_already_sent(
+        self, mock_stats, mock_alert,
+    ):
+        mock_stats.side_effect = [self.wave1_stats, None]
+
+        snapshot = refresh_campaign_waves(self.campaign.pk)
+
+        self.wave1.refresh_from_db()
+        self.wave2.refresh_from_db()
+        self.assertEqual(
+            mock_stats.call_args_list,
+            [
+                call(self.wave1_key),
+                call(self.wave2_key, allow_not_found=True),
+            ],
+        )
+        self.assertIsNotNone(self.wave1.relay_stats_synced_at)
+        self.assertIsNone(self.wave2.relay_campaign_stats)
+        self.assertIsNone(self.wave2.relay_stats_synced_at)
+        self.assertEqual(snapshot.status, "sending")
+        self.assertEqual(snapshot.relay_campaign_error, "")
+        mock_alert.assert_not_called()
+
+    @patch("email_app.services.relay_campaigns.alert_relay_campaign_failure")
+    @patch("email_app.services.relay_campaigns.get_native_campaign_stats")
+    def test_queued_wave2_404_still_fails_loudly_and_alerts_wave2_key(
+        self, mock_stats, mock_alert,
+    ):
+        self.campaign.relay_campaign_state = "queued"
+        self.campaign.save(update_fields=["relay_campaign_state"])
+        error = RelayCampaignApiError("HTTP 404 external_key=not_found", status_code=404)
+        mock_stats.side_effect = [self.wave1_stats, error]
+
+        with self.assertRaises(RelayCampaignApiError):
+            refresh_campaign_waves(self.campaign.pk)
+
+        self.assertEqual(
+            mock_stats.call_args_list,
+            [call(self.wave1_key), call(self.wave2_key)],
+        )
+        mock_alert.assert_called_once_with(
+            self.campaign, "wave stats refresh", error, relay_key=self.wave2_key,
+        )
+
+    @patch("email_app.services.relay_campaigns.alert_relay_campaign_failure")
+    @patch("email_app.services.relay_campaigns.get_native_campaign_stats")
+    def test_dispatched_wave2_timed_out_404_still_fails_loudly(
+        self, mock_stats, mock_alert,
+    ):
+        self.campaign.relay_campaign_state = "timed_out"
+        self.campaign.save(update_fields=["relay_campaign_state"])
+        self.d2.state = CampaignDelivery.State.DISPATCHING
+        self.d2.save(update_fields=["state"])
+        error = RelayCampaignApiError("HTTP 404 external_key=not_found", status_code=404)
+        mock_stats.side_effect = [self.wave1_stats, error]
+
+        with self.assertRaises(RelayCampaignApiError):
+            refresh_campaign_waves(self.campaign.pk)
+
+        self.assertEqual(
+            mock_stats.call_args_list,
+            [call(self.wave1_key), call(self.wave2_key)],
+        )
+        mock_alert.assert_called_once_with(
+            self.campaign, "wave stats refresh", error, relay_key=self.wave2_key,
+        )
+
+    @patch("email_app.services.relay_campaigns.alert_relay_campaign_failure")
+    @patch("email_app.services.relay_campaigns.get_native_campaign_stats")
+    def test_wave1_404_still_fails_loudly_while_wave2_is_pending(
+        self, mock_stats, mock_alert,
+    ):
+        error = RelayCampaignApiError("HTTP 404 external_key=not_found", status_code=404)
+        mock_stats.side_effect = error
+
+        with self.assertRaises(RelayCampaignApiError):
+            refresh_campaign_waves(self.campaign.pk)
+
+        mock_stats.assert_called_once_with(self.wave1_key)
+        mock_alert.assert_called_once_with(
+            self.campaign, "wave stats refresh", error, relay_key=self.wave1_key,
+        )
+
+    def test_release_initial_wave_sets_extended_q_timeout(self):
+        wave3 = CampaignWave.objects.create(campaign=self.campaign, number=3)
+        u3 = self.make_user("w3-pending")
+        CampaignDelivery.objects.create(
+            campaign=self.campaign,
+            wave=wave3,
+            user=u3,
+            recipient_email=u3.email,
+            recipient_user_pk=u3.pk,
+            state=CampaignDelivery.State.PENDING,
+        )
+
+        release_initial_wave(wave3, source="test-release")
+
+        sched = Schedule.objects.get(
+            func="email_app.tasks.send_campaign.send_campaign_batch",
+            name__contains="wave 3",
+        )
+        kwargs = ast.literal_eval(sched.kwargs)
+        self.assertEqual(kwargs["q_options"]["timeout"], WAVE_QUEUE_TIMEOUT_SECONDS)
+        self.assertEqual(kwargs["q_options"]["retry"], WAVE_QUEUE_RETRY_SECONDS)
+        self.assertGreater(
+            kwargs["q_options"]["retry"],
+            kwargs["q_options"]["timeout"],
+        )
 
 
 class WaveUploadTests(SimpleTestCase):

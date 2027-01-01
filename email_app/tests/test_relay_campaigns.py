@@ -238,6 +238,83 @@ class RelayCampaignDeliveryTest(TierSetupMixin, TestCase):
         RELAY_BASE_URL="https://relay.test.datatalks.club",
         RELAY_API_KEY="test-relay-key-123",
     )
+    @patch("email_app.services.relay_campaigns.time.sleep")
+    @patch("email_app.services.relay_campaigns.requests.Session.request")
+    def test_post_retries_relay_409_database_lock_timeout(self, mock_request, mock_sleep):
+        self.campaign.relay_campaign_state = "pending"
+        self.campaign.save(update_fields=["relay_campaign_state"])
+        lock_timeout = MagicMock()
+        lock_timeout.status_code = 409
+        lock_timeout.headers = {"Content-Type": "application/json"}
+        lock_timeout.json.return_value = {
+            "error": {
+                "code": "database_lock_timeout",
+                "message": "The request could not acquire a database lock. Please retry.",
+            },
+        }
+        lock_timeout.text = json.dumps(lock_timeout.json.return_value)
+        responses = []
+        for status, document in [
+            (404, {}),
+            (200, {"recipient_list": {}}),
+            (200, {"recipient_list": {}}),
+            (201, {"campaign": {"status": "draft"}}),
+            (200, {"recipient_count": 1, "skipped_count": 0}),
+            (200, {"queued": True, "recipient_count": 1, "skipped_count": 0}),
+        ]:
+            response = MagicMock()
+            response.status_code = status
+            response.headers = {"Content-Type": "application/json"}
+            response.json.return_value = document
+            responses.append(response)
+        # Inject a transient 409 database_lock_timeout on POST .../members/reconcile.
+        responses.insert(1, lock_timeout)
+        mock_request.side_effect = responses
+
+        result = send_campaign_batch(
+            self.campaign.pk, delivery_ids=[self.delivery.pk], send_delay=0,
+        )
+
+        self.assertEqual(result["queued_count"], 1)
+        self.assertEqual(mock_request.call_count, 7)
+        mock_sleep.assert_called_once_with(1.0)
+
+    @override_settings(
+        RELAY_BASE_URL="https://relay.test.datatalks.club",
+        RELAY_API_KEY="test-relay-key-123",
+    )
+    @patch("email_app.services.relay_campaigns.time.sleep")
+    @patch("email_app.tasks.send_campaign.alert_relay_campaign_failure")
+    @patch("email_app.services.relay_campaigns.requests.Session.request")
+    def test_post_does_not_retry_other_409_conflict_codes(
+        self, mock_request, mock_alert, mock_sleep,
+    ):
+        self.campaign.relay_campaign_state = "pending"
+        self.campaign.save(update_fields=["relay_campaign_state"])
+        not_found = MagicMock()
+        not_found.status_code = 404
+        not_found.headers = {"Content-Type": "application/json"}
+        not_found.json.return_value = {}
+        conflict = MagicMock()
+        conflict.status_code = 409
+        conflict.headers = {"Content-Type": "application/json"}
+        conflict.json.return_value = {"error": {"code": "already_exists"}}
+        conflict.text = json.dumps(conflict.json.return_value)
+        mock_request.side_effect = [not_found, conflict]
+
+        with self.assertRaises(RelayCampaignApiError):
+            send_campaign_batch(
+                self.campaign.pk, delivery_ids=[self.delivery.pk], send_delay=0,
+            )
+
+        self.assertEqual(mock_request.call_count, 2)
+        mock_sleep.assert_not_called()
+        self.assertEqual(mock_alert.call_count, 1)
+
+    @override_settings(
+        RELAY_BASE_URL="https://relay.test.datatalks.club",
+        RELAY_API_KEY="test-relay-key-123",
+    )
     @patch("email_app.services.relay_campaigns.requests.Session.request")
     def test_retry_after_partial_local_persistence_confirms_recipient_key(self, mock_request):
         self.campaign.relay_campaign_state = "pending"

@@ -12,7 +12,7 @@ dependencies = [
     "croniter>=6.0.0",            # django-q2 parses the cron= schedules in jobs/.../setup_schedules.py
     "cryptography>=50.0.0",       # encrypts outbound trigger signing secrets at rest
     "dj-database-url>=3.1.2",     # parses DATABASE_URL into Django DATABASES config (website/settings.py)
-    "django>=6.0.8",              # the web framework
+    "django>=6.0.11",             # the web framework
     "django-allauth>=65.21.1",    # OAuth/social login + account management
     "django-q2>=1.9.0",           # async task queue / scheduled jobs (qcluster worker)
     "gunicorn>=25.1.0",           # production WSGI server (Dockerfile / entrypoint.sh)
@@ -33,6 +33,11 @@ dependencies = [
     "watchdog>=6.0.0",            # filesystem watching — content watch command + dev autoreload
     "whitenoise[brotli]>=6.12.0",         # serves static files in production
 ]
+
+[tool.uv.audit]
+# GHSA-rr9w-vmjp-9cg9: no patched Pillow yet and the app never uses ImageMath.
+# The ignore lapses by itself once a fixed release is published.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
 
 [tool.tmuxctl]
 # Per-session MemoryMax cap for tmux sessions created in this repo (cgroup v2).

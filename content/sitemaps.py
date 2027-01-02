@@ -226,6 +226,7 @@ class StaticViewSitemap(Sitemap):
             'courses_list',
             'product_shipping_hub',
             *BUILDCAMP_HELP_ROUTES,
+            'buildcamp_programme',
             'buildcamp_vs_alternatives',
             'ai_hero_comparison',
             'events_list',

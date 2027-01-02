@@ -73,16 +73,10 @@ def test_header_team_link_lands_on_the_current_team(django_server, page):
 
 
 @browser_journey
-def test_vancesca_card_shows_bio_and_photo(django_server, page):
+def test_vancesca_card_displays_loaded_photo(django_server, page):
     page.goto(f"{django_server}/about", wait_until="domcontentloaded")
     card = _card(page, "Vancesca Dinh")
     card.scroll_into_view_if_needed()
-    for phrase in (
-        "AI Shipping Labs community",
-        "AI Engineering Buildcamp",
-        "DataTalks.Club Academy",
-    ):
-        expect(card).to_contain_text(phrase)
     photo = card.locator("img")
     expect(photo).to_have_attribute("alt", "Vancesca Dinh")
     expect(photo).to_have_attribute("src", re.compile(r"team/vancesca-dinh(\.[0-9a-f]+)?\.jpg$"))

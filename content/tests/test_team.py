@@ -297,7 +297,7 @@ class AboutTeamSectionTest(TestCase):
 
     def test_vancesca_bio_is_rendered(self):
         bio = ' '.join(p['text'] for p in _by_tag(self._cards()['Vancesca Dinh'], 'p'))
-        for phrase in ('AI Shipping Labs community', 'AI Engineering Buildcamp', 'DataTalks.Club Academy'):
+        for phrase in ('statistics and data science from KU Leuven', 'no one builds alone', 'run live sessions'):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, bio)
 

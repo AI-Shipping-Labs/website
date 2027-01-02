@@ -661,3 +661,17 @@ The reminder worker checks published deadlines every five minutes. It emails enr
 ## `CHALLENGES_CONFIG_JSON`
 
 Optional JSON object in Studio > Settings > Site keyed by challenge slug (for example `product-shipping`) to override dates, copy slots, `status` (`draft` or `published`), or define additional challenge instances without a redeploy. Leave it blank to use the bundled defaults in `content/challenge_defaults.py` (`draft` preview only, `noindex`). Invalid JSON or non-object overrides log an error and fall back to the bundled defaults so a malformed edit cannot break live routes or publish an unreviewed draft.
+
+## SITE_DESCRIPTION
+
+Purpose: Default meta description, OpenGraph/Twitter description, and homepage `Organization` JSON-LD description. Read by `website.context_processors.site_context` and `content.templatetags.seo_tags` via `get_config("SITE_DESCRIPTION", settings.SITE_DESCRIPTION)`.
+
+Without it (blank): Falls back to the `SITE_DESCRIPTION` default in `website/settings.py`.
+
+Where to find it: Operator-authored site positioning summary (target 150-160 characters for search snippets).
+
+Prereqs: None.
+
+Rotation: Safe to edit at any time in Studio > Settings > Site (no redeploy).
+
+Test vs live: Set per-environment values if needed, or leave blank to use the default.

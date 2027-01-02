@@ -220,6 +220,7 @@ _KEY_ORDER = {
         "INDEXNOW_KEY",
         "COURSEWORK_DEADLINE_START_AT",
         "CHALLENGES_CONFIG_JSON",
+        "SITE_DESCRIPTION",
     ),
     "slack": (
         "SLACK_ENABLED",
@@ -2604,4 +2605,17 @@ CHALLENGES_CONFIG_JSON = declare(
     ),
     docs_url="_docs/integrations/site.md#challenges_config_json",
     optional=True,
+)
+
+
+SITE_DESCRIPTION = declare(
+    key="SITE_DESCRIPTION",
+    group="site",
+    label="Site Description",
+    description="Default meta description, OpenGraph/Twitter description, and Organization JSON-LD description for the site. Leave blank to use the Django settings default.",
+    value_type="str",
+    default="",
+    secret=False,
+    optional=True,
+    docs_url="_docs/integrations/site.md#site_description",
 )

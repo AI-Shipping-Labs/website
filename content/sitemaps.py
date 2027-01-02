@@ -220,8 +220,10 @@ class StaticViewSitemap(Sitemap):
         return [
             'home',
             'about',
+            'pricing',
+            'sprints_index',
+            'bookclub_index',
             'blog_list',
-            'projects_list',
             'student_projects_list',
             'courses_list',
             'product_shipping_hub',
@@ -233,7 +235,6 @@ class StaticViewSitemap(Sitemap):
             'downloads_list',
             'tutorials_list',
             'workshops_list',
-            'collection_list',
             'faq',
             # Issue #1712: the company-interviews list is open; the gated
             # /interview/companies/<slug> detail pages stay out (open-only

@@ -26,6 +26,7 @@ import uuid
 
 import pytest
 from django.utils import timezone
+from playwright.sync_api import expect
 
 from playwright_tests.conftest import (
     VIEWPORT,
@@ -730,7 +731,7 @@ class TestScenario5SyncedArticlesAppearOnBlog:
 class TestScenario6SoftDeleteOnFileRemoval:
     """Admin verifies that removing a file from repo soft-deletes the article."""
 
-    def test_removed_file_soft_deletes_article(self, django_server, page):
+    def test_removed_file_soft_deletes_article(self, browser, django_server, page):
         """Sync creates an article; second sync without the file soft-deletes it."""
         _clear_content_sources()
         _clear_articles()
@@ -777,20 +778,23 @@ class TestScenario6SoftDeleteOnFileRemoval:
         # "staying-article" still visible
         assert "Staying Article" in body
 
-        # Step 2: Verify in Studio that the source record still exists.
-        _login_admin_via_browser(page, django_server, "admin@test.com")
-        page.goto(
-            f"{django_server}/studio/articles/",
-            wait_until="domcontentloaded",
-        )
-        studio_body = page.content()
-
-        # Article still exists in the database
-        assert "Old Article" in studio_body or "old-article" in studio_body
-        assert page.locator('[href*="/admin/"]').count() == 0
-
-        # It should be marked as draft (soft-deleted)
-        assert "draft" in studio_body.lower()
+        # A separate cookie jar keeps the anonymous consent token request
+        # from replacing the CSRF cookie while the admin login form is open.
+        studio_context = browser.new_context(viewport=VIEWPORT)
+        try:
+            page = studio_context.new_page()
+            _login_admin_via_browser(page, django_server, "admin@test.com")
+            page.goto(
+                f"{django_server}/studio/articles/",
+                wait_until="domcontentloaded",
+            )
+            old_article = page.get_by_role("row").filter(
+                has=page.get_by_role("link", name="Old Article", exact=True),
+            )
+            expect(old_article.get_by_role("cell", name="Draft", exact=True)).to_be_visible()
+            assert page.locator('[href*="/admin/"]').count() == 0
+        finally:
+            studio_context.close()
 # ---------------------------------------------------------------------------
 # Scenario 7: Admin creates an article directly in Studio and it
 #              coexists with synced content

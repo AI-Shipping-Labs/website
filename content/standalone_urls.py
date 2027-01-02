@@ -12,6 +12,7 @@ urlpatterns = [
         path(f'buildcamp/{slug}', buildcamp_help, {'slug': slug}, name=name)
         for name, slug in BUILDCAMP_HELP_ROUTES.items()
     ],
+    path('docs/ai-buildcamp', buildcamp_help, {'slug': 'programme'}, name='buildcamp_programme'),
     path('buildcamp/vs-alternatives', buildcamp_vs_alternatives, name='buildcamp_vs_alternatives'),
     path('ai-hero-comparison', ai_hero_comparison, name='ai_hero_comparison'),
     path('qa/', qa_index, name='qa_index'),

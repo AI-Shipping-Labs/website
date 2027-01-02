@@ -1,14 +1,17 @@
-"""Bound concurrent anonymous work while reserving capacity for course reads."""
+"""Bound concurrent anonymous work while reserving capacity for primary landings."""
 
 import re
 import threading
 
 from django.http import HttpResponse
 
+from content.utils.tags import early_invalid_listing_tag_response
 from scripts.gunicorn_runtime import gunicorn_thread_count
 from website.middleware import HealthCheckMiddleware
 
-COURSE_LANDING_PATH = re.compile(r'/(?:courses(?:/[a-zA-Z0-9_-]+)?|ai-buildcamp|product-shipping-with-ai)')
+COURSE_LANDING_PATH = re.compile(
+    r'/(?:courses(?:/[a-zA-Z0-9_-]+)?|ai-buildcamp|product-shipping-with-ai)'
+)
 
 
 def _new_anonymous_request_semaphore():
@@ -19,6 +22,21 @@ def _new_course_reserve():
     threads = gunicorn_thread_count()
     # Keep one thread for authenticated and operational requests.
     return threading.BoundedSemaphore(int(threads >= 3))
+
+
+def _uses_landing_reserve(path):
+    return path == '/' or bool(COURSE_LANDING_PATH.fullmatch(path))
+
+
+def _busy_response():
+    response = HttpResponse(
+        'Temporarily busy. Retry shortly.\n',
+        status=429,
+        content_type='text/plain; charset=utf-8',
+    )
+    response['Retry-After'] = '1'
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 class AnonymousRequestLoadShedMiddleware:
@@ -32,18 +50,14 @@ class AnonymousRequestLoadShedMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        invalid_tag_response = early_invalid_listing_tag_response(request)
+        if invalid_tag_response is not None:
+            return invalid_tag_response
         if self._bypasses_cap(request):
             return self.get_response(request)
         slot = self._acquire_slot(request.path_info)
         if slot is None:
-            response = HttpResponse(
-                'Temporarily busy. Retry shortly.\n',
-                status=429,
-                content_type='text/plain; charset=utf-8',
-            )
-            response['Retry-After'] = '1'
-            response['Cache-Control'] = 'no-store'
-            return response
+            return _busy_response()
         try:
             return self.get_response(request)
         finally:
@@ -52,7 +66,7 @@ class AnonymousRequestLoadShedMiddleware:
     def _acquire_slot(self, path):
         if self._semaphore.acquire(blocking=False):
             return self._semaphore
-        if COURSE_LANDING_PATH.fullmatch(path) and self._course_reserve.acquire(blocking=False):
+        if _uses_landing_reserve(path) and self._course_reserve.acquire(blocking=False):
             return self._course_reserve
         return None
 

@@ -11,6 +11,15 @@ from django.http import HttpResponse
 CATALOG_MAX_TAGS = 2
 CATALOG_MAX_TAG_LENGTH = 100
 CATALOG_MAX_RAW_TAG_PARAMS = 10
+WORKSHOPS_CATALOG_PATH = '/workshops/catalog'
+WORKSHOP_CATALOG_BAD_TAG_RESPONSE = 'Invalid workshop tag filters.\n'
+BOUNDED_TAG_LISTING_PATHS = frozenset({
+    '/blog',
+    '/courses',
+    '/downloads',
+    '/projects',
+    '/resources',
+})
 
 
 def collect_tag_names(content_configs):
@@ -121,6 +130,57 @@ def invalid_tag_filter_response():
     response['Cache-Control'] = 'no-store'
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
+
+
+def invalid_workshop_tag_filter_response():
+    """Return an uncacheable 400 response for invalid Workshop catalog tags."""
+    response = HttpResponse(
+        WORKSHOP_CATALOG_BAD_TAG_RESPONSE,
+        status=400,
+        content_type='text/plain; charset=utf-8',
+    )
+    response['Cache-Control'] = 'no-store'
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
+
+
+def _workshop_catalog_tags_are_bounded(raw_tags):
+    """Return False when Workshop catalog ``?tag=`` values exceed tag bounds."""
+    seen = set()
+    for raw_tag in raw_tags:
+        tag = str(raw_tag or '').strip()
+        if not tag:
+            continue
+        if _has_invalid_raw_tag(tag):
+            return False
+        if tag in seen:
+            continue
+        if len(seen) >= CATALOG_MAX_TAGS:
+            return False
+        seen.add(tag)
+    return True
+
+
+def early_invalid_listing_tag_response(request):
+    """Reject out-of-bounds listing ``?tag=`` queries before load-shed slots."""
+    if request.method not in ('GET', 'HEAD'):
+        return None
+    path = request.path_info
+    if path != WORKSHOPS_CATALOG_PATH and path not in BOUNDED_TAG_LISTING_PATHS:
+        return None
+    if 'tag' not in request.META.get('QUERY_STRING', '') and 'tag' not in request.GET:
+        return None
+    raw_tags = request.GET.getlist('tag')
+    if not raw_tags:
+        return None
+    if path == WORKSHOPS_CATALOG_PATH:
+        if not _workshop_catalog_tags_are_bounded(raw_tags):
+            return invalid_workshop_tag_filter_response()
+        return None
+    _tags, is_valid = parse_bounded_selected_tags(raw_tags)
+    if not is_valid:
+        return invalid_tag_filter_response()
+    return None
 
 
 def resolve_bounded_selected_tags(request):
